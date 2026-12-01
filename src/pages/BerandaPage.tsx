@@ -32,7 +32,17 @@ export function BerandaPage() {
   const openNewCatatan = useAppStore((s) => s.openNewCatatan);
   const openExistingCatatan = useAppStore((s) => s.openExistingCatatan);
 
+  const googleConnected = useAppStore((s) => s.googleConnected);
+  const googlePhotoUrl = useAppStore((s) => s.googlePhotoUrl);
+  const syncStatus = useAppStore((s) => s.syncStatus);
+  const outboxCount = useAppStore((s) => s.outboxCount);
+  const isOnline = useAppStore((s) => s.isOnline);
+  const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
+  const refreshGoogleSessionAndSync = useAppStore((s) => s.refreshGoogleSessionAndSync);
+  const showSnackbar = useAppStore((s) => s.showSnackbar);
+
   const [kutipan, setKutipan] = useState(() => pilihKutipanAcak());
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
 
   const sekarang = useMemo(() => new Date(), []);
   const sapaan = dapatkanSapaan(sekarang);
@@ -45,6 +55,23 @@ export function BerandaPage() {
 
   const handleGantiKutipan = () => {
     setKutipan((prev) => pilihKutipanAcak(prev.id));
+  };
+
+  const handleGoogleAction = async (mode: 'connect' | 'refresh') => {
+    setIsConnectingGoogle(true);
+    try {
+      if (mode === 'connect') {
+        await connectGoogleAccount();
+      } else {
+        await refreshGoogleSessionAndSync();
+      }
+    } catch (err) {
+      showSnackbar(
+        err instanceof Error ? err.message : 'Gagal menghubungkan ke akun Google.'
+      );
+    } finally {
+      setIsConnectingGoogle(false);
+    }
   };
 
   return (
@@ -60,11 +87,61 @@ export function BerandaPage() {
           type="button"
           onClick={() => setActiveTab('profil')}
           aria-label="Buka halaman Profil"
-          className="w-12 h-12 rounded-full bg-surface-container-high border border-outline-variant text-primary flex items-center justify-center shrink-0 m3-state"
+          className="w-12 h-12 rounded-full bg-surface-container-high border border-outline-variant text-primary flex items-center justify-center shrink-0 overflow-hidden m3-state"
         >
-          <MaterialIcon name="person" />
+          {googlePhotoUrl ? (
+            <img
+              src={googlePhotoUrl}
+              alt="Foto profil Google"
+              className="w-full h-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <MaterialIcon name="person" />
+          )}
         </button>
       </section>
+
+      {/* Pita ajakan hubungkan Google atau perbarui sesi jika token habis */}
+      {!googleConnected ? (
+        <section className="rounded-lg bg-surface-container-high border border-outline-variant/60 p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="m3-title-small text-on-surface">Simpan & sinkronkan ke Google Drive</p>
+            <p className="m3-body-medium text-on-surface-variant">
+              Hubungkan akun Google agar catatan dan PIN 6 angka selaras di HP dan tablet.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isConnectingGoogle || !isOnline}
+            onClick={() => void handleGoogleAction('connect')}
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 m3-state disabled:opacity-45"
+          >
+            <MaterialIcon name="login" className="text-[18px]" />
+            <span>{isConnectingGoogle ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
+          </button>
+        </section>
+      ) : syncStatus === 'perlu-login' && isOnline ? (
+        <section className="rounded-lg bg-tertiary-container text-on-tertiary-container p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="m3-title-small">Sesi Google perlu diperbarui</p>
+            <p className="m3-body-medium opacity-90">
+              {outboxCount > 0
+                ? `${outboxCount} perubahan tetap aman di antrean lokal. Perbarui sesi untuk melanjutkan sinkronisasi.`
+                : 'Masuk ulang singkat untuk menyinkronkan pembaruan dari perangkat lain.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isConnectingGoogle}
+            onClick={() => void handleGoogleAction('refresh')}
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 m3-state disabled:opacity-45"
+          >
+            <MaterialIcon name="refresh" className="text-[18px]" />
+            <span>{isConnectingGoogle ? 'Memproses…' : 'Perbarui sesi'}</span>
+          </button>
+        </section>
+      ) : null}
 
       {/* Kartu Kata Motivasi (primaryContainer + serif miring) */}
       <section
@@ -170,7 +247,7 @@ export function BerandaPage() {
           onCreateForDate={(isoDate) => openNewCatatan(isoDate)}
         />
       ) : isLoadingNotes ? (
-        <div className="grid grid-cols-2 tablet:columns-3 desktop:grid-cols-4 gap-3" aria-busy="true">
+        <div className="grid grid-cols-2 tablet:grid-cols-3 desktop:grid-cols-4 gap-3" aria-busy="true">
           {Array.from({ length: 4 }, (_, idx) => (
             <div key={idx} className="h-36 rounded-md bg-surface-container-high animate-pulse" />
           ))}

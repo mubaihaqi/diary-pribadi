@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
 import { LoadingScreen } from './components/LoadingScreen';
+import { OnboardingScreen } from './components/OnboardingScreen';
 import { PinLockScreen } from './components/PinLockScreen';
 import { SearchView } from './components/SearchView';
+import { SyncStatusDialog } from './components/SyncStatusDialog';
 import { BerandaPage } from './pages/BerandaPage';
 import { EditorPage } from './pages/EditorPage';
 import { ProfilPage } from './pages/ProfilPage';
@@ -14,6 +16,8 @@ export function App() {
   const activeTab = useAppStore((s) => s.activeTab);
   const activeScreen = useAppStore((s) => s.activeScreen);
   const snackbar = useAppStore((s) => s.snackbar);
+  const syncDialogOpen = useAppStore((s) => s.syncDialogOpen);
+  const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
   const dismissSnackbar = useAppStore((s) => s.dismissSnackbar);
   const initializeApp = useAppStore((s) => s.initializeApp);
   const recordBackgroundTime = useAppStore((s) => s.recordBackgroundTime);
@@ -28,7 +32,7 @@ export function App() {
     if (!snackbar) return undefined;
     const timer = window.setTimeout(() => {
       dismissSnackbar();
-    }, 4000);
+    }, 4500);
     return () => window.clearTimeout(timer);
   }, [snackbar, dismissSnackbar]);
 
@@ -75,6 +79,10 @@ export function App() {
     return <LoadingScreen />;
   }
 
+  if (authStage === 'onboarding') {
+    return <OnboardingScreen />;
+  }
+
   if (authStage === 'setup-pin' || authStage === 'locked') {
     return <PinLockScreen />;
   }
@@ -97,6 +105,8 @@ export function App() {
       ) : (
         <AppShell>{activeTab === 'beranda' ? <BerandaPage /> : <ProfilPage />}</AppShell>
       )}
+
+      <SyncStatusDialog open={syncDialogOpen} onClose={() => setSyncDialogOpen(false)} />
 
       {snackbar && (
         <div

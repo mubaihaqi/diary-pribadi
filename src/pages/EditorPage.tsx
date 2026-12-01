@@ -14,6 +14,7 @@ import {
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
 import { ALL_KATEGORI, KategoriChip } from '../components/KategoriChip';
 import { MaterialIcon } from '../components/MaterialIcon';
+import { SyncStatusPill } from '../components/SyncStatusPill';
 
 interface EditorPageProps {
   catatanId: string | null;
@@ -269,7 +270,8 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
           </div>
         </div>
 
-        <div className="flex items-center gap-1 relative">
+        <div className="flex items-center gap-0.5 relative">
+          <SyncStatusPill compact />
           {/* Indikator simpan lokal */}
           <span
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high m3-label-medium text-on-surface-variant"
@@ -285,7 +287,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
               {saveStatus === 'saving'
                 ? 'Menyimpan…'
                 : hasSavedRecord
-                  ? 'Tersimpan lokal'
+                  ? 'Tersimpan'
                   : 'Draf baru'}
             </span>
           </span>

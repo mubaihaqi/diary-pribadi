@@ -72,6 +72,20 @@ export const META_KEYS = {
   PIN_FAILED_ATTEMPTS: 'pin_failed_attempts',
   PIN_COOLDOWN_UNTIL: 'pin_cooldown_until',
   LAST_BACKGROUND_AT: 'last_background_at',
+
+  // Tahap 3 — Google & Sinkronisasi
+  GOOGLE_CONNECTED: 'google_connected',
+  GOOGLE_EMAIL: 'google_email',
+  GOOGLE_NAME: 'google_name',
+  GOOGLE_PHOTO_URL: 'google_photo_url',
+  ONBOARDING_SKIPPED: 'onboarding_skipped',
+  DRIVE_ROOT_FOLDER_ID: 'drive_root_folder_id',
+  DRIVE_FOTO_FOLDER_ID: 'drive_foto_folder_id',
+  DRIVE_AUDIO_FOLDER_ID: 'drive_audio_folder_id',
+  DRIVE_PROFIL_FOLDER_ID: 'drive_profil_folder_id',
+  SHEETS_SPREADSHEET_ID: 'sheets_spreadsheet_id',
+  SYNCED_NOTE_VERSIONS: 'synced_note_versions',
+  LAST_SYNC_AT: 'last_sync_at',
 } as const;
 
 export async function getMetaValue(key: string): Promise<string | null> {

@@ -8,12 +8,24 @@ import {
   type SaveCatatanInput,
 } from '../db/catatanRepo';
 import {
+  db,
   deleteMetaValue,
   getMetaValue,
   META_KEYS,
   setMetaValue,
   type CatatanRecord,
 } from '../db/database';
+import {
+  getActiveAccessToken,
+  requestGoogleAccessToken,
+  revokeAndClearAccessToken,
+} from '../google/gisAuth';
+import {
+  initializeGoogleConnection,
+  pushPinHashToRemoteSettings,
+  runFullSync,
+  type SyncHealthStatus,
+} from '../sync/syncEngine';
 import { hashPin, verifyPin } from '../utils/pinCrypto';
 import {
   getCooldownRemainingSeconds,
@@ -25,7 +37,7 @@ import { getTodayIsoDate } from '../utils/tanggal';
 export type TabUtama = 'beranda' | 'profil';
 export type FilterKategori = 'Semua' | 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type ModeTampilanBeranda = 'grid' | 'kalender';
-export type AuthStage = 'loading' | 'setup-pin' | 'locked' | 'unlocked';
+export type AuthStage = 'loading' | 'onboarding' | 'setup-pin' | 'locked' | 'unlocked';
 
 export type ActiveScreen =
   | { name: 'main' }
@@ -51,6 +63,18 @@ interface AppState {
   cooldownUntil: number;
   lastBackgroundAt: number | null;
 
+  googleConnected: boolean;
+  googleEmail: string;
+  googleName: string;
+  googlePhotoUrl: string;
+  spreadsheetId: string | null;
+
+  syncStatus: SyncHealthStatus;
+  syncMessage: string;
+  outboxCount: number;
+  lastSyncAt: string | null;
+  syncDialogOpen: boolean;
+
   activeTab: TabUtama;
   activeScreen: ActiveScreen;
   filterKategori: FilterKategori;
@@ -64,6 +88,13 @@ interface AppState {
   isLoadingNotes: boolean;
 
   initializeApp: () => Promise<void>;
+  skipOnboardingLocal: () => Promise<void>;
+  connectGoogleAccount: (options?: { fromOnboarding?: boolean }) => Promise<void>;
+  refreshGoogleSessionAndSync: () => Promise<void>;
+  disconnectGoogleAccount: () => Promise<void>;
+  syncNow: (options?: { manual?: boolean }) => Promise<void>;
+  setSyncDialogOpen: (open: boolean) => void;
+
   setupPin: (pin: string) => Promise<void>;
   submitPin: (pin: string) => Promise<{ ok: boolean; errorMessage?: string }>;
   lockApp: () => void;
@@ -92,6 +123,7 @@ interface AppState {
 }
 
 const BACKUP_BG_STORAGE_KEY = 'diary_last_bg_at';
+let autoSyncTimer: number | null = null;
 
 function readBackgroundFallback(): number | null {
   try {
@@ -123,6 +155,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   cooldownUntil: 0,
   lastBackgroundAt: null,
 
+  googleConnected: false,
+  googleEmail: '',
+  googleName: '',
+  googlePhotoUrl: '',
+  spreadsheetId: null,
+
+  syncStatus: 'lokal',
+  syncMessage: 'Akun Google belum terhubung.',
+  outboxCount: 0,
+  lastSyncAt: null,
+  syncDialogOpen: false,
+
   activeTab: 'beranda',
   activeScreen: { name: 'main' },
   filterKategori: 'Semua',
@@ -137,10 +181,30 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   initializeApp: async () => {
     try {
-      const [storedPinHash, storedAttempts, storedCooldown] = await Promise.all([
+      const [
+        storedPinHash,
+        storedAttempts,
+        storedCooldown,
+        googleConn,
+        googleEmail,
+        googleName,
+        googlePhoto,
+        onboardingSkipped,
+        spreadsheetId,
+        lastSyncAt,
+        outboxCount,
+      ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
         getMetaValue(META_KEYS.PIN_FAILED_ATTEMPTS),
         getMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL),
+        getMetaValue(META_KEYS.GOOGLE_CONNECTED),
+        getMetaValue(META_KEYS.GOOGLE_EMAIL),
+        getMetaValue(META_KEYS.GOOGLE_NAME),
+        getMetaValue(META_KEYS.GOOGLE_PHOTO_URL),
+        getMetaValue(META_KEYS.ONBOARDING_SKIPPED),
+        getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID),
+        getMetaValue(META_KEYS.LAST_SYNC_AT),
+        db.outbox.count(),
       ]);
 
       const failedAttempts = storedAttempts ? Number.parseInt(storedAttempts, 10) || 0 : 0;
@@ -151,18 +215,190 @@ export const useAppStore = create<AppState>((set, get) => ({
         await deleteMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL);
       }
 
+      const isGoogleConnected = googleConn === 'true';
+      const initialSyncStatus: SyncHealthStatus = !isGoogleConnected
+        ? 'lokal'
+        : outboxCount > 0
+          ? 'menunggu'
+          : getActiveAccessToken()
+            ? 'tersinkron'
+            : 'perlu-login';
+
+      const nextAuthStage: AuthStage = storedPinHash
+        ? 'locked'
+        : isGoogleConnected || onboardingSkipped === 'true'
+          ? 'setup-pin'
+          : 'onboarding';
+
       set({
         pinHash: storedPinHash,
         failedAttempts,
         cooldownUntil: activeCooldownUntil,
-        authStage: storedPinHash ? 'locked' : 'setup-pin',
+        googleConnected: isGoogleConnected,
+        googleEmail: googleEmail ?? '',
+        googleName: googleName ?? '',
+        googlePhotoUrl: googlePhoto ?? '',
+        spreadsheetId,
+        lastSyncAt,
+        outboxCount,
+        syncStatus: initialSyncStatus,
+        syncMessage: isGoogleConnected
+          ? outboxCount > 0
+            ? `${outboxCount} perubahan menunggu sinkronisasi.`
+            : 'Terhubung ke Google.'
+          : 'Akun Google belum terhubung.',
+        authStage: nextAuthStage,
       });
     } catch {
       set({
-        authStage: 'setup-pin',
+        authStage: 'onboarding',
       });
     }
   },
+
+  skipOnboardingLocal: async () => {
+    await setMetaValue(META_KEYS.ONBOARDING_SKIPPED, 'true');
+    set({ authStage: 'setup-pin' });
+  },
+
+  connectGoogleAccount: async (options) => {
+    const prevEmail = get().googleEmail;
+    const accessToken = await requestGoogleAccessToken({
+      prompt: 'select_account',
+      loginHint: prevEmail || undefined,
+    });
+
+    set({ syncStatus: 'menyinkron', syncMessage: 'Menyiapkan folder Drive & spreadsheet…' });
+    const conn = await initializeGoogleConnection(accessToken);
+
+    set({
+      googleConnected: true,
+      googleEmail: conn.email,
+      googleName: conn.name,
+      googlePhotoUrl: conn.photoUrl,
+      spreadsheetId: conn.workspace.spreadsheetId,
+    });
+
+    const localPinHash = get().pinHash;
+
+    if (conn.remotePinHash) {
+      await setMetaValue(META_KEYS.PIN_HASH, conn.remotePinHash);
+      set({ pinHash: conn.remotePinHash });
+
+      await get().syncNow({ manual: true });
+
+      if (options?.fromOnboarding || get().authStage !== 'unlocked') {
+        set({
+          authStage: 'locked',
+          snackbar: {
+            message: 'Akun Google terhubung. Masukkan PIN 6 angka untuk membuka diary.',
+          },
+        });
+      } else {
+        set({
+          snackbar: {
+            message: 'Akun Google terhubung. PIN dan catatan telah diselaraskan.',
+          },
+        });
+      }
+      return;
+    }
+
+    // Belum ada pin_hash di Google Sheets
+    if (localPinHash) {
+      await pushPinHashToRemoteSettings(accessToken, localPinHash);
+      await get().syncNow({ manual: true });
+      set({
+        snackbar: {
+          message: 'Akun Google terhubung dan catatan lokal mulai disinkronkan.',
+        },
+      });
+      return;
+    }
+
+    // Perangkat baru pertama kali: atur PIN 6 angka setelah login Google
+    set({
+      authStage: 'setup-pin',
+      syncStatus: 'tersinkron',
+      syncMessage: 'Akun Google siap. Buat PIN 6 angka.',
+      snackbar: {
+        message: 'Akun Google terhubung. Sekarang buat PIN 6 angka.',
+      },
+    });
+  },
+
+  refreshGoogleSessionAndSync: async () => {
+    const email = get().googleEmail;
+    await requestGoogleAccessToken({
+      prompt: '',
+      loginHint: email || undefined,
+    });
+    await get().syncNow({ manual: true });
+  },
+
+  disconnectGoogleAccount: async () => {
+    revokeAndClearAccessToken();
+    await Promise.all([
+      deleteMetaValue(META_KEYS.GOOGLE_CONNECTED),
+      deleteMetaValue(META_KEYS.GOOGLE_EMAIL),
+      deleteMetaValue(META_KEYS.GOOGLE_NAME),
+      deleteMetaValue(META_KEYS.GOOGLE_PHOTO_URL),
+      deleteMetaValue(META_KEYS.DRIVE_ROOT_FOLDER_ID),
+      deleteMetaValue(META_KEYS.DRIVE_FOTO_FOLDER_ID),
+      deleteMetaValue(META_KEYS.DRIVE_AUDIO_FOLDER_ID),
+      deleteMetaValue(META_KEYS.DRIVE_PROFIL_FOLDER_ID),
+      deleteMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID),
+      deleteMetaValue(META_KEYS.SYNCED_NOTE_VERSIONS),
+      deleteMetaValue(META_KEYS.LAST_SYNC_AT),
+    ]);
+
+    set({
+      googleConnected: false,
+      googleEmail: '',
+      googleName: '',
+      googlePhotoUrl: '',
+      spreadsheetId: null,
+      lastSyncAt: null,
+      syncStatus: 'lokal',
+      syncMessage: 'Akun Google dilepas. Catatan lokal tetap aman.',
+      snackbar: { message: 'Akun Google berhasil dilepas. Data lokal tetap tersimpan.' },
+    });
+  },
+
+  syncNow: async (options) => {
+    if (!get().googleConnected) {
+      const count = await db.outbox.count();
+      set({ syncStatus: 'lokal', outboxCount: count });
+      return;
+    }
+
+    set({ syncStatus: 'menyinkron', syncMessage: 'Menyinkronkan dengan Google…' });
+    const result = await runFullSync(options);
+    await get().loadNotes();
+
+    const lastSyncAt = await getMetaValue(META_KEYS.LAST_SYNC_AT);
+    const spreadsheetId =
+      result.spreadsheetId ?? (await getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID));
+
+    set({
+      syncStatus: result.status,
+      syncMessage: result.message,
+      outboxCount: result.pendingOutboxCount,
+      lastSyncAt,
+      spreadsheetId,
+      pinHash: result.syncedPinHash ?? get().pinHash,
+    });
+
+    if (result.conflictCount > 0) {
+      set({
+        snackbar: {
+          message: `Sinkron selesai. ${result.conflictCount} salinan konflik diamankan agar tidak ada teks hilang.`,
+        },
+      });
+    }
+  },
+
+  setSyncDialogOpen: (open) => set({ syncDialogOpen: open }),
 
   setupPin: async (pin: string) => {
     const hashed = await hashPin(pin);
@@ -182,6 +418,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       authStage: 'unlocked',
       snackbar: { message: 'PIN 6 angka berhasil disimpan.' },
     });
+
+    const token = getActiveAccessToken();
+    if (get().googleConnected && token) {
+      try {
+        await pushPinHashToRemoteSettings(token, hashed);
+        await get().syncNow({ manual: true });
+      } catch {
+        // Jika gagal sementara, tetap aman secara lokal
+      }
+    }
     await get().loadNotes();
   },
 
@@ -217,6 +463,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         authStage: 'unlocked',
       });
       await get().loadNotes();
+      if (get().googleConnected && getActiveAccessToken()) {
+        void get().syncNow();
+      }
       return { ok: true };
     }
 
@@ -321,13 +570,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadNotes: async () => {
     set({ isLoadingNotes: true });
     try {
-      const [active, deleted] = await Promise.all([
+      const [active, deleted, outboxCount] = await Promise.all([
         listActiveCatatan(),
         listDeletedCatatan(),
+        db.outbox.count(),
       ]);
       set({
         catatanList: active,
         sampahList: deleted,
+        outboxCount,
         isLoadingNotes: false,
       });
     } catch {
@@ -337,24 +588,55 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   saveCatatanLocal: async (input) => {
     const saved = await saveCatatan(input);
-    const [active, deleted] = await Promise.all([
+    const [active, deleted, outboxCount] = await Promise.all([
       listActiveCatatan(),
       listDeletedCatatan(),
+      db.outbox.count(),
     ]);
-    set({ catatanList: active, sampahList: deleted });
+
+    const { googleConnected, isOnline } = get();
+    set({
+      catatanList: active,
+      sampahList: deleted,
+      outboxCount,
+      syncStatus: !googleConnected
+        ? 'lokal'
+        : !isOnline
+          ? 'menunggu'
+          : getActiveAccessToken()
+            ? 'menunggu'
+            : 'perlu-login',
+    });
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      if (autoSyncTimer !== null) window.clearTimeout(autoSyncTimer);
+      autoSyncTimer = window.setTimeout(() => {
+        autoSyncTimer = null;
+        void get().syncNow();
+      }, 1200);
+    }
+
     return saved;
   },
 
   trashCatatan: async (id) => {
     await moveCatatanToTrash(id);
-    const [active, deleted] = await Promise.all([
+    const [active, deleted, outboxCount] = await Promise.all([
       listActiveCatatan(),
       listDeletedCatatan(),
+      db.outbox.count(),
     ]);
+
     set({
       catatanList: active,
       sampahList: deleted,
+      outboxCount,
       activeScreen: { name: 'main' },
+      syncStatus: !get().googleConnected
+        ? 'lokal'
+        : getActiveAccessToken()
+          ? 'menunggu'
+          : 'perlu-login',
       snackbar: {
         message: 'Catatan dipindahkan ke Sampah.',
         actionLabel: 'Urungkan',
@@ -363,19 +645,35 @@ export const useAppStore = create<AppState>((set, get) => ({
         },
       },
     });
+
+    if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
   },
 
   restoreCatatan: async (id) => {
     await restoreCatatanFromTrash(id);
-    const [active, deleted] = await Promise.all([
+    const [active, deleted, outboxCount] = await Promise.all([
       listActiveCatatan(),
       listDeletedCatatan(),
+      db.outbox.count(),
     ]);
+
     set({
       catatanList: active,
       sampahList: deleted,
+      outboxCount,
+      syncStatus: !get().googleConnected
+        ? 'lokal'
+        : getActiveAccessToken()
+          ? 'menunggu'
+          : 'perlu-login',
       snackbar: { message: 'Catatan berhasil dipulihkan.' },
     });
+
+    if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
   },
 
   setActiveTab: (tab) => set({ activeTab: tab, activeScreen: { name: 'main' } }),
@@ -406,7 +704,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   setFilterKategori: (kategori) => set({ filterKategori: kategori }),
   setModeTampilan: (mode) => set({ modeTampilan: mode }),
   setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
-  setOnlineStatus: (online) => set({ isOnline: online }),
+
+  setOnlineStatus: (online) => {
+    set({ isOnline: online });
+    if (online && get().googleConnected && get().authStage === 'unlocked') {
+      if (getActiveAccessToken()) {
+        void get().syncNow({ manual: true });
+      } else {
+        set({
+          syncStatus: 'perlu-login',
+          syncMessage: 'Kembali online. Ketuk untuk perbarui sesi Google dan sinkronkan.',
+        });
+      }
+    }
+  },
+
   showSnackbar: (message, actionLabel, onAction) =>
     set({ snackbar: { message, actionLabel, onAction } }),
   dismissSnackbar: () => set({ snackbar: null }),

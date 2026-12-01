@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAppStore, type TabUtama } from '../stores/useAppStore';
 import { MaterialIcon } from './MaterialIcon';
+import { SyncStatusPill } from './SyncStatusPill';
 
 interface AppShellProps {
   children: ReactNode;
@@ -91,22 +92,8 @@ export function AppShell({ children }: AppShellProps) {
             </h1>
           </div>
 
-          <div className="flex items-center gap-1">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full m3-label-medium ${
-                isOnline
-                  ? 'bg-surface-container-high text-ok'
-                  : 'bg-surface-container-high text-warn'
-              }`}
-              title={
-                isOnline
-                  ? 'Perangkat terhubung internet (penyimpanan lokal aktif)'
-                  : 'Mode offline aktif'
-              }
-            >
-              <MaterialIcon name={isOnline ? 'cloud_done' : 'cloud_off'} className="text-[16px]" />
-              <span>{isOnline ? 'Lokal siap' : 'Offline'}</span>
-            </span>
+          <div className="flex items-center gap-0.5">
+            <SyncStatusPill />
 
             {activeTab === 'beranda' && (
               <button

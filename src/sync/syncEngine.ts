@@ -1,0 +1,453 @@
+import { createCatatanId, CatatanSchema } from '../db/catatanRepo';
+import {
+  db,
+  getMetaValue,
+  META_KEYS,
+  setMetaValue,
+  type CatatanRecord,
+  type OutboxRecord,
+} from '../db/database';
+import {
+  ensureDriveAndSpreadsheetWorkspace,
+  fetchGoogleUserProfile,
+  GoogleApiError,
+  readAllNoteRows,
+  readAllSettingsRows,
+  upsertNoteRow,
+  upsertSettingRow,
+  type DriveWorkspaceIds,
+} from '../google/driveSheetsService';
+import { clearActiveAccessToken, getActiveAccessToken } from '../google/gisAuth';
+import { extractPlainText, sanitizeCatatanHtml } from '../utils/catatanHelpers';
+import { computeNextRetryTimestamp, resolveNoteConflict } from './conflictResolver';
+
+export type SyncHealthStatus =
+  | 'lokal'
+  | 'tersinkron'
+  | 'menyinkron'
+  | 'menunggu'
+  | 'perlu-login'
+  | 'gagal';
+
+export interface SyncRunResult {
+  status: SyncHealthStatus;
+  message: string;
+  pulledCount: number;
+  pushedCount: number;
+  conflictCount: number;
+  pendingOutboxCount: number;
+  syncedPinHash?: string;
+  spreadsheetId?: string;
+}
+
+let inFlightSync: Promise<SyncRunResult> | null = null;
+
+async function readSyncedNoteVersions(): Promise<Record<string, string>> {
+  const raw = await getMetaValue(META_KEYS.SYNCED_NOTE_VERSIONS);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeSyncedNoteVersions(versions: Record<string, string>): Promise<void> {
+  await setMetaValue(META_KEYS.SYNCED_NOTE_VERSIONS, JSON.stringify(versions));
+}
+
+async function getCachedWorkspaceIds(): Promise<Partial<DriveWorkspaceIds>> {
+  const [rootFolderId, fotoFolderId, audioFolderId, profilFolderId, spreadsheetId] =
+    await Promise.all([
+      getMetaValue(META_KEYS.DRIVE_ROOT_FOLDER_ID),
+      getMetaValue(META_KEYS.DRIVE_FOTO_FOLDER_ID),
+      getMetaValue(META_KEYS.DRIVE_AUDIO_FOLDER_ID),
+      getMetaValue(META_KEYS.DRIVE_PROFIL_FOLDER_ID),
+      getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID),
+    ]);
+
+  return {
+    rootFolderId: rootFolderId ?? undefined,
+    fotoFolderId: fotoFolderId ?? undefined,
+    audioFolderId: audioFolderId ?? undefined,
+    profilFolderId: profilFolderId ?? undefined,
+    spreadsheetId: spreadsheetId ?? undefined,
+  };
+}
+
+async function saveWorkspaceIdsToMeta(ids: DriveWorkspaceIds): Promise<void> {
+  await Promise.all([
+    setMetaValue(META_KEYS.DRIVE_ROOT_FOLDER_ID, ids.rootFolderId),
+    setMetaValue(META_KEYS.DRIVE_FOTO_FOLDER_ID, ids.fotoFolderId),
+    setMetaValue(META_KEYS.DRIVE_AUDIO_FOLDER_ID, ids.audioFolderId),
+    setMetaValue(META_KEYS.DRIVE_PROFIL_FOLDER_ID, ids.profilFolderId),
+    setMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID, ids.spreadsheetId),
+  ]);
+}
+
+function sanitizeRemoteCatatan(remote: CatatanRecord): CatatanRecord {
+  const cleanHtml = sanitizeCatatanHtml(remote.kontenHtml);
+  const plain = remote.teksPolos || extractPlainText(cleanHtml);
+  return CatatanSchema.parse({
+    ...remote,
+    kontenHtml: cleanHtml,
+    teksPolos: plain,
+  });
+}
+
+async function enqueueOutboxRecord(
+  entitas: OutboxRecord['entitas'],
+  entitasId: string,
+  aksi: OutboxRecord['aksi'],
+  payload: unknown
+): Promise<void> {
+  const existing = await db.outbox.where('entitasId').equals(entitasId).toArray();
+  const staleIds = existing.filter((x) => x.entitas === entitas).map((x) => x.id);
+  if (staleIds.length > 0) {
+    await db.outbox.bulkDelete(staleIds);
+  }
+
+  await db.outbox.put({
+    id: createCatatanId(),
+    entitas,
+    entitasId,
+    aksi,
+    payloadJson: JSON.stringify(payload),
+    percobaan: 0,
+    berikutnyaPada: Date.now(),
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export async function initializeGoogleConnection(accessToken: string): Promise<{
+  email: string;
+  name: string;
+  photoUrl: string;
+  workspace: DriveWorkspaceIds;
+  remotePinHash: string | null;
+}> {
+  const [profile, cachedIds] = await Promise.all([
+    fetchGoogleUserProfile(accessToken),
+    getCachedWorkspaceIds(),
+  ]);
+
+  const workspace = await ensureDriveAndSpreadsheetWorkspace(accessToken, cachedIds);
+  await saveWorkspaceIdsToMeta(workspace);
+
+  await Promise.all([
+    setMetaValue(META_KEYS.GOOGLE_CONNECTED, 'true'),
+    setMetaValue(META_KEYS.GOOGLE_EMAIL, profile.email),
+    setMetaValue(META_KEYS.GOOGLE_NAME, profile.name),
+    setMetaValue(META_KEYS.GOOGLE_PHOTO_URL, profile.photoUrl),
+  ]);
+
+  const settingsRows = await readAllSettingsRows(accessToken, workspace.spreadsheetId);
+  const remotePinHash = settingsRows.get('pin_hash')?.value?.trim() || null;
+
+  return {
+    email: profile.email,
+    name: profile.name,
+    photoUrl: profile.photoUrl,
+    workspace,
+    remotePinHash,
+  };
+}
+
+export async function pushPinHashToRemoteSettings(
+  accessToken: string,
+  pinHash: string
+): Promise<void> {
+  const cachedIds = await getCachedWorkspaceIds();
+  const workspace = await ensureDriveAndSpreadsheetWorkspace(accessToken, cachedIds);
+  await saveWorkspaceIdsToMeta(workspace);
+
+  const settingsRows = await readAllSettingsRows(accessToken, workspace.spreadsheetId);
+  const existing = settingsRows.get('pin_hash');
+  await upsertSettingRow(
+    accessToken,
+    workspace.spreadsheetId,
+    'pin_hash',
+    pinHash,
+    existing?.rowNumber
+  );
+}
+
+export async function runFullSync(options?: { manual?: boolean }): Promise<SyncRunResult> {
+  if (inFlightSync) return inFlightSync;
+
+  inFlightSync = (async (): Promise<SyncRunResult> => {
+    const googleConnected = (await getMetaValue(META_KEYS.GOOGLE_CONNECTED)) === 'true';
+    const currentOutbox = await db.outbox.toArray();
+
+    if (!googleConnected) {
+      return {
+        status: 'lokal',
+        message: 'Akun Google belum terhubung.',
+        pulledCount: 0,
+        pushedCount: 0,
+        conflictCount: 0,
+        pendingOutboxCount: currentOutbox.length,
+      };
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return {
+        status: currentOutbox.length > 0 ? 'menunggu' : 'tersinkron',
+        message:
+          currentOutbox.length > 0
+            ? `${currentOutbox.length} perubahan menunggu koneksi internet.`
+            : 'Offline. Data lokal siap.',
+        pulledCount: 0,
+        pushedCount: 0,
+        conflictCount: 0,
+        pendingOutboxCount: currentOutbox.length,
+      };
+    }
+
+    const accessToken = getActiveAccessToken();
+    if (!accessToken) {
+      return {
+        status: 'perlu-login',
+        message:
+          currentOutbox.length > 0
+            ? `Sesi Google habis. ${currentOutbox.length} perubahan aman di antrean.`
+            : 'Sesi Google perlu diperbarui untuk sinkronisasi.',
+        pulledCount: 0,
+        pushedCount: 0,
+        conflictCount: 0,
+        pendingOutboxCount: currentOutbox.length,
+      };
+    }
+
+    let pulledCount = 0;
+    let pushedCount = 0;
+    let conflictCount = 0;
+    let syncedPinHash: string | undefined;
+
+    try {
+      const cachedIds = await getCachedWorkspaceIds();
+      const workspace = await ensureDriveAndSpreadsheetWorkspace(accessToken, cachedIds);
+      await saveWorkspaceIdsToMeta(workspace);
+
+      // 1. Sinkronkan settings (pin_hash & metadata folder)
+      const [settingsRows, localPinHash] = await Promise.all([
+        readAllSettingsRows(accessToken, workspace.spreadsheetId),
+        getMetaValue(META_KEYS.PIN_HASH),
+      ]);
+
+      const remotePinRow = settingsRows.get('pin_hash');
+      if (remotePinRow?.value && localPinHash !== remotePinRow.value) {
+        if (!localPinHash) {
+          await setMetaValue(META_KEYS.PIN_HASH, remotePinRow.value);
+          syncedPinHash = remotePinRow.value;
+        } else {
+          // Jika perangkat baru saja menghubungkan Google dan remote sudah punya pin_hash,
+          // selaraskan lokal ke pin_hash remote agar konsisten antar perangkat.
+          await setMetaValue(META_KEYS.PIN_HASH, remotePinRow.value);
+          syncedPinHash = remotePinRow.value;
+        }
+      } else if (!remotePinRow?.value && localPinHash) {
+        await upsertSettingRow(
+          accessToken,
+          workspace.spreadsheetId,
+          'pin_hash',
+          localPinHash,
+          remotePinRow?.rowNumber
+        );
+      }
+
+      // 2. Tarik catatan remote & deteksi konflik
+      const [remoteNotes, localNotes, outboxItems, syncedVersions] = await Promise.all([
+        readAllNoteRows(accessToken, workspace.spreadsheetId),
+        db.catatan.toArray(),
+        db.outbox.toArray(),
+        readSyncedNoteVersions(),
+      ]);
+
+      const localMap = new Map(localNotes.map((n) => [n.id, n]));
+      const pendingCatatanOutboxIds = new Set(
+        outboxItems.filter((x) => x.entitas === 'catatan').map((x) => x.entitasId)
+      );
+
+      // Pastikan catatan lokal lama (dari Tahap 2 sebelum hubungkan Google) ikut masuk outbox
+      for (const localNote of localNotes) {
+        if (
+          !remoteNotes.has(localNote.id) &&
+          !pendingCatatanOutboxIds.has(localNote.id) &&
+          !syncedVersions[localNote.id]
+        ) {
+          await enqueueOutboxRecord(
+            'catatan',
+            localNote.id,
+            localNote.isDeleted ? 'delete' : 'upsert',
+            localNote
+          );
+          pendingCatatanOutboxIds.add(localNote.id);
+        }
+      }
+
+      for (const [noteId, remoteRow] of remoteNotes.entries()) {
+        const local = localMap.get(noteId);
+        const sanitizedRemote = sanitizeRemoteCatatan(remoteRow.record);
+        const hasPending = pendingCatatanOutboxIds.has(noteId);
+
+        const resolution = resolveNoteConflict({
+          local,
+          remote: sanitizedRemote,
+          hasPendingLocalOutbox: hasPending,
+          lastSyncedUpdatedAt: syncedVersions[noteId],
+          conflictCopyId: createCatatanId(),
+        });
+
+        if (resolution.action === 'pull-remote') {
+          await db.catatan.put(resolution.winningRecord);
+          syncedVersions[noteId] = resolution.winningRecord.updatedAt;
+          pulledCount += 1;
+        } else if (resolution.action === 'conflict-remote-wins') {
+          await db.catatan.put(resolution.winningRecord);
+          syncedVersions[noteId] = resolution.winningRecord.updatedAt;
+          pulledCount += 1;
+
+          // Hapus outbox lama untuk noteId yang dimenangkan remote, lalu simpan salinan konflik
+          const staleOutbox = outboxItems
+            .filter((x) => x.entitas === 'catatan' && x.entitasId === noteId)
+            .map((x) => x.id);
+          if (staleOutbox.length > 0) {
+            await db.outbox.bulkDelete(staleOutbox);
+          }
+
+          if (resolution.conflictCopy) {
+            await db.catatan.put(resolution.conflictCopy);
+            await enqueueOutboxRecord(
+              'catatan',
+              resolution.conflictCopy.id,
+              'upsert',
+              resolution.conflictCopy
+            );
+            conflictCount += 1;
+          }
+        } else if (resolution.action === 'conflict-local-wins') {
+          if (resolution.conflictCopy) {
+            await db.catatan.put(resolution.conflictCopy);
+            await enqueueOutboxRecord(
+              'catatan',
+              resolution.conflictCopy.id,
+              'upsert',
+              resolution.conflictCopy
+            );
+            conflictCount += 1;
+          }
+        } else if (resolution.action === 'push-local' && !hasPending) {
+          await enqueueOutboxRecord(
+            'catatan',
+            resolution.winningRecord.id,
+            resolution.winningRecord.isDeleted ? 'delete' : 'upsert',
+            resolution.winningRecord
+          );
+        }
+      }
+
+      // 3. Kuras antrean outbox secara berurutan dengan backoff
+      const now = Date.now();
+      const latestOutbox = (await db.outbox.toArray()).sort((a, b) =>
+        a.createdAt.localeCompare(b.createdAt)
+      );
+
+      for (const item of latestOutbox) {
+        if (!options?.manual && item.berikutnyaPada > now) {
+          continue;
+        }
+
+        if (item.entitas === 'catatan') {
+          const freshLocal = await db.catatan.get(item.entitasId);
+          const noteToPush =
+            freshLocal ?? (JSON.parse(item.payloadJson) as CatatanRecord);
+          const existingRow = remoteNotes.get(noteToPush.id);
+
+          await upsertNoteRow(
+            accessToken,
+            workspace.spreadsheetId,
+            noteToPush,
+            existingRow?.rowNumber
+          );
+
+          await db.outbox.delete(item.id);
+          syncedVersions[noteToPush.id] = noteToPush.updatedAt;
+          pushedCount += 1;
+        }
+      }
+
+      await writeSyncedNoteVersions(syncedVersions);
+      await setMetaValue(META_KEYS.LAST_SYNC_AT, new Date().toISOString());
+
+      const remaining = await db.outbox.count();
+      const status: SyncHealthStatus = remaining > 0 ? 'menunggu' : 'tersinkron';
+      const summaryParts: string[] = [];
+      if (pushedCount > 0) summaryParts.push(`${pushedCount} dikirim`);
+      if (pulledCount > 0) summaryParts.push(`${pulledCount} ditarik`);
+      if (conflictCount > 0) summaryParts.push(`${conflictCount} salinan konflik diamankan`);
+
+      return {
+        status,
+        message:
+          summaryParts.length > 0
+            ? `Tersinkron (${summaryParts.join(', ')}).`
+            : remaining > 0
+              ? `${remaining} perubahan menunggu jadwal coba ulang.`
+              : 'Semua catatan tersinkron.',
+        pulledCount,
+        pushedCount,
+        conflictCount,
+        pendingOutboxCount: remaining,
+        syncedPinHash,
+        spreadsheetId: workspace.spreadsheetId,
+      };
+    } catch (err) {
+      if (err instanceof GoogleApiError && err.status === 401) {
+        clearActiveAccessToken();
+        const remaining = await db.outbox.count();
+        return {
+          status: 'perlu-login',
+          message:
+            remaining > 0
+              ? `Token Google habis. ${remaining} catatan di antrean tetap aman—perbarui sesi untuk lanjut.`
+              : 'Token Google habis. Ketuk untuk perbarui sesi.',
+          pulledCount,
+          pushedCount,
+          conflictCount,
+          pendingOutboxCount: remaining,
+        };
+      }
+
+      // Catat retry backoff pada item outbox yang gagal agar dicoba ulang bertahap
+      const failedItems = await db.outbox.toArray();
+      const now = Date.now();
+      await Promise.all(
+        failedItems.map((item) =>
+          db.outbox.update(item.id, {
+            percobaan: item.percobaan + 1,
+            berikutnyaPada: computeNextRetryTimestamp(item.percobaan, now),
+          })
+        )
+      );
+
+      const message =
+        err instanceof Error ? err.message : 'Sinkronisasi gagal. Akan dicoba ulang otomatis.';
+      return {
+        status: 'gagal',
+        message,
+        pulledCount,
+        pushedCount,
+        conflictCount,
+        pendingOutboxCount: failedItems.length,
+      };
+    }
+  })();
+
+  try {
+    return await inFlightSync;
+  } finally {
+    inFlightSync = null;
+  }
+}
