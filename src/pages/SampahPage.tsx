@@ -9,8 +9,8 @@ export function SampahPage() {
   const restoreCatatan = useAppStore((s) => s.restoreCatatan);
 
   return (
-    <div className="min-h-dvh bg-surface text-on-surface flex flex-col">
-      <header className="sticky top-0 z-20 h-16 bg-surface border-b border-outline-variant/40 px-2 tablet:px-4 flex items-center gap-2">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex flex-col">
+      <header className="sticky top-0 z-20 h-16 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-outline-variant/70 px-2 tablet:px-4 flex items-center gap-2">
         <button
           type="button"
           onClick={closeSubScreen}
@@ -19,7 +19,7 @@ export function SampahPage() {
         >
           <MaterialIcon name="arrow_back" />
         </button>
-        <h1 className="m3-title-large text-on-surface">Sampah</h1>
+        <h1 className="m3-title-large font-semibold text-on-surface">Sampah</h1>
       </header>
 
       <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-5 space-y-4">
@@ -28,9 +28,9 @@ export function SampahPage() {
         </p>
 
         {sampahList.length === 0 ? (
-          <div className="rounded-lg bg-surface-container-low border border-outline-variant/40 px-6 py-12 text-center space-y-3">
-            <div className="w-14 h-14 mx-auto rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center">
-              <MaterialIcon name="delete_outline" className="text-[28px]" />
+          <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-6 py-12 text-center space-y-3">
+            <div className="w-16 h-16 mx-auto rounded-3xl bg-primary-container text-primary flex items-center justify-center">
+              <MaterialIcon name="delete_outline" className="text-[30px]" />
             </div>
             <p className="m3-title-medium text-on-surface">Sampah kosong</p>
             <p className="m3-body-medium text-on-surface-variant">
@@ -38,11 +38,11 @@ export function SampahPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3.5">
             {sampahList.map((note) => (
               <article
                 key={note.id}
-                className="rounded-md bg-surface-container-high p-4 flex flex-col justify-between gap-3"
+                className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-4 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -63,7 +63,7 @@ export function SampahPage() {
                   <button
                     type="button"
                     onClick={() => void restoreCatatan(note.id)}
-                    className="h-10 px-4 rounded-full bg-secondary-container text-on-secondary-container m3-label-large inline-flex items-center gap-1.5 m3-state"
+                    className="h-10 px-4 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-1.5 shadow-sm m3-state"
                   >
                     <MaterialIcon name="restore_from_trash" className="text-[18px]" />
                     <span>Pulihkan</span>

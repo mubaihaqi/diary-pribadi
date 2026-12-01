@@ -13,26 +13,11 @@ interface CatatanCardProps {
   highlightQuery?: string;
 }
 
-const CARD_SURFACE_TOKENS: Record<
-  KategoriCatatan,
-  { backgroundColor: string; borderColor: string }
-> = {
-  Lihat: {
-    backgroundColor: 'var(--md-cat-lihat-card)',
-    borderColor: 'var(--md-cat-lihat-border)',
-  },
-  Dengar: {
-    backgroundColor: 'var(--md-cat-dengar-card)',
-    borderColor: 'var(--md-cat-dengar-border)',
-  },
-  Tulis: {
-    backgroundColor: 'var(--md-cat-tulis-card)',
-    borderColor: 'var(--md-cat-tulis-border)',
-  },
-  Makan: {
-    backgroundColor: 'var(--md-cat-makan-card)',
-    borderColor: 'var(--md-cat-makan-border)',
-  },
+const CARD_BORDER_TOKENS: Record<KategoriCatatan, string> = {
+  Lihat: 'var(--md-cat-lihat-border)',
+  Dengar: 'var(--md-cat-dengar-border)',
+  Tulis: 'var(--md-cat-tulis-border)',
+  Makan: 'var(--md-cat-makan-border)',
 };
 
 function HighlightedText({ text, query }: { text: string; query?: string }) {
@@ -118,23 +103,17 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
       ? 0
       : catatan.lampiranIds?.length ?? 0;
 
-  const surfaceStyle = CARD_SURFACE_TOKENS[catatan.kategori];
-
   return (
     <article className="break-inside-avoid mb-3.5 last:mb-0">
       <button
         type="button"
         onClick={() => onOpen(catatan)}
-        style={surfaceStyle}
-        className="w-full text-left rounded-lg border overflow-hidden m3-state block"
+        style={{ borderColor: CARD_BORDER_TOKENS[catatan.kategori] }}
+        className="w-full text-left rounded-3xl bg-surface-container-lowest border shadow-[var(--elevation-card)] overflow-hidden m3-state block"
       >
         {thumbUrl && (
-          <div className="w-full aspect-[16/10] bg-surface-container-highest overflow-hidden">
-            <img
-              src={thumbUrl}
-              alt=""
-              className="w-full h-full object-cover"
-            />
+          <div className="w-full aspect-[16/10] bg-surface-container overflow-hidden">
+            <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
           </div>
         )}
 
@@ -146,7 +125,7 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
             <KategoriChip kategori={catatan.kategori} size="sm" />
           </div>
 
-          <h3 className="m3-title-medium text-on-surface line-clamp-2">
+          <h3 className="text-[16px] leading-[22px] font-semibold text-on-surface line-clamp-2">
             <HighlightedText text={judulTampil} query={highlightQuery} />
           </h3>
 
@@ -155,7 +134,7 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
               <HighlightedText text={previewTeks} query={highlightQuery} />
             </p>
           ) : !thumbUrl ? (
-            <p className="m3-body-medium text-on-surface-variant/65 italic">Belum ada isi teks</p>
+            <p className="m3-body-medium text-on-surface-variant/75 italic">Belum ada isi teks</p>
           ) : null}
 
           {(mediaSummary.photoCount > 0 ||

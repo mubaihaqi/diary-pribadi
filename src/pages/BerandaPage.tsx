@@ -76,10 +76,10 @@ export function BerandaPage() {
 
   return (
     <div className="w-full min-w-0 space-y-5">
-      {/* Header sapaan, tanggal & avatar profil */}
+      {/* Header sapaan tegas, tanggal & avatar profil */}
       <section className="w-full min-w-0 flex items-center justify-between gap-3 pt-1">
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="text-[26px] leading-[32px] font-medium tracking-tight text-on-surface truncate">
+          <h2 className="text-[28px] leading-[34px] font-semibold tracking-tight text-on-surface truncate">
             {sapaan}
           </h2>
           <p className="m3-body-medium text-on-surface-variant capitalize truncate">
@@ -93,7 +93,7 @@ export function BerandaPage() {
           aria-label="Buka halaman Profil"
           className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 m3-state"
         >
-          <span className="w-11 h-11 rounded-full bg-surface-container-high ring-2 ring-primary/30 text-primary flex items-center justify-center overflow-hidden">
+          <span className="w-11 h-11 rounded-full bg-surface-container-lowest ring-2 ring-primary/20 shadow-[var(--elevation-card)] text-primary flex items-center justify-center overflow-hidden">
             {googlePhotoUrl ? (
               <img
                 src={googlePhotoUrl}
@@ -108,12 +108,12 @@ export function BerandaPage() {
         </button>
       </section>
 
-      {/* Banner status Google yang ringkas dan ringan */}
+      {/* Banner status Google berlatar putih bersih */}
       {!googleConnected ? (
-        <section className="w-full rounded-lg bg-surface-container border border-outline-variant/40 p-3.5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+        <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
-              <MaterialIcon name="cloud_upload" className="text-[20px]" />
+            <span className="w-11 h-11 rounded-2xl bg-primary-container text-primary flex items-center justify-center shrink-0">
+              <MaterialIcon name="cloud_upload" className="text-[22px]" />
             </span>
             <div className="min-w-0 space-y-0.5">
               <p className="m3-title-small text-on-surface">Simpan & sinkronkan ke Google Drive</p>
@@ -126,17 +126,17 @@ export function BerandaPage() {
             type="button"
             disabled={isConnectingGoogle || !isOnline}
             onClick={() => void handleGoogleAction('connect')}
-            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto m3-state disabled:opacity-45"
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto shadow-sm m3-state disabled:opacity-45"
           >
             <MaterialIcon name="login" className="text-[18px]" />
             <span>{isConnectingGoogle ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
           </button>
         </section>
       ) : syncStatus === 'perlu-login' && isOnline ? (
-        <section className="w-full rounded-lg bg-surface-container-high border border-tertiary/35 p-3.5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+        <section className="w-full rounded-3xl bg-surface-container-lowest border border-cat-makan-border shadow-[var(--elevation-card)] p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
-              <MaterialIcon name="key_off" className="text-[20px]" />
+            <span className="w-11 h-11 rounded-2xl bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
+              <MaterialIcon name="key_off" className="text-[22px]" />
             </span>
             <div className="min-w-0 space-y-0.5">
               <p className="m3-title-small text-on-surface">Sesi Google perlu diperbarui</p>
@@ -151,7 +151,7 @@ export function BerandaPage() {
             type="button"
             disabled={isConnectingGoogle}
             onClick={() => void handleGoogleAction('refresh')}
-            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto m3-state disabled:opacity-45"
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto shadow-sm m3-state disabled:opacity-45"
           >
             <MaterialIcon name="refresh" className="text-[18px]" />
             <span>{isConnectingGoogle ? 'Memproses…' : 'Perbarui sesi'}</span>
@@ -159,13 +159,18 @@ export function BerandaPage() {
         </section>
       ) : null}
 
-      {/* Kartu Kata Motivasi (primaryContainer + serif miring) */}
+      {/* Hero Kartu Kata Motivasi (gradien pastel cerah ala MindfulMe) */}
       <section
         aria-label="Kata motivasi hari ini"
-        className="w-full rounded-[22px] bg-primary-container text-on-primary-container border border-primary/20 px-5 pt-4 pb-5 space-y-2"
+        style={{
+          background: 'var(--md-hero-gradient)',
+          color: 'var(--md-hero-text)',
+          borderColor: 'var(--md-hero-border)',
+        }}
+        className="w-full rounded-3xl border shadow-[var(--elevation-card)] px-5 pt-4 pb-5 space-y-2.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/20 m3-label-medium">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 text-primary m3-label-medium shadow-xs">
             <MaterialIcon name="auto_awesome" className="text-[15px]" />
             <span>Kata motivasi</span>
           </div>
@@ -175,16 +180,16 @@ export function BerandaPage() {
             onClick={handleGantiKutipan}
             aria-label="Acak kutipan motivasi lain"
             title="Ganti kutipan"
-            className="w-12 h-12 -mr-2.5 -my-2 rounded-full flex items-center justify-center shrink-0 m3-state"
+            className="w-11 h-11 -mr-1.5 -my-1 rounded-full bg-white/70 text-primary flex items-center justify-center shrink-0 m3-state"
           >
             <MaterialIcon name="refresh" className="text-[20px]" />
           </button>
         </div>
 
-        <p className="font-serif italic text-[17px] leading-[26px]">“{kutipan.teks}”</p>
+        <p className="font-serif italic text-[17px] leading-[27px]">“{kutipan.teks}”</p>
       </section>
 
-      {/* Filter chip kategori (wrap tanpa scrollbar) & Segmented button Grid/Kalender */}
+      {/* Filter chip kategori (rounded-full pastel bebas scrollbar) & Segmented button Grid/Kalender */}
       <section className="w-full min-w-0 flex flex-col tablet:flex-row tablet:items-center tablet:justify-between gap-3">
         <div
           className="w-full tablet:w-auto flex flex-wrap items-center gap-2"
@@ -202,21 +207,25 @@ export function BerandaPage() {
                 aria-pressed={selected}
                 style={
                   !selected && meta
-                    ? { backgroundColor: meta.bgVar, color: meta.colorVar }
+                    ? {
+                        backgroundColor: meta.bgVar,
+                        color: meta.colorVar,
+                        borderColor: meta.borderVar,
+                      }
                     : undefined
                 }
-                className={`h-9 min-w-[48px] px-3.5 rounded-sm inline-flex items-center gap-1.5 whitespace-nowrap m3-label-medium transition-colors m3-state ${
+                className={`h-9 min-w-[48px] px-4 rounded-full border inline-flex items-center gap-1.5 whitespace-nowrap m3-label-medium transition-colors m3-state ${
                   selected
-                    ? 'bg-secondary-container text-on-secondary-container'
+                    ? 'bg-primary text-on-primary border-transparent shadow-sm'
                     : kat === 'Semua'
-                      ? 'bg-surface-container-high text-on-surface-variant border border-outline-variant/60'
+                      ? 'bg-surface-container-lowest text-on-surface-variant border-outline-variant shadow-xs'
                       : ''
                 }`}
               >
                 {selected ? (
-                  <MaterialIcon name="check" className="text-[18px]" />
+                  <MaterialIcon name="check" className="text-[17px]" />
                 ) : meta ? (
-                  <MaterialIcon name={meta.icon} className="text-[18px]" />
+                  <MaterialIcon name={meta.icon} className="text-[17px]" />
                 ) : null}
                 <span>{kat}</span>
               </button>
@@ -228,9 +237,9 @@ export function BerandaPage() {
         <div
           role="group"
           aria-label="Mode tampilan daftar catatan"
-          className="w-full tablet:w-auto grid grid-cols-2 tablet:inline-flex h-10 rounded-full border border-outline overflow-hidden shrink-0"
+          className="w-full tablet:w-auto grid grid-cols-2 tablet:inline-grid p-1 h-11 rounded-full bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] shrink-0"
         >
-          {SEGMEN_TAMPILAN.map((segmen, idx) => {
+          {SEGMEN_TAMPILAN.map((segmen) => {
             const active = modeTampilan === segmen.id;
             return (
               <button
@@ -238,12 +247,10 @@ export function BerandaPage() {
                 type="button"
                 onClick={() => setModeTampilan(segmen.id)}
                 aria-pressed={active}
-                className={`px-4 h-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap m3-label-large transition-colors m3-state ${
-                  idx > 0 ? 'border-l border-outline' : ''
-                } ${
+                className={`px-4 h-full rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap m3-label-large transition-colors m3-state ${
                   active
-                    ? 'bg-secondary-container text-on-secondary-container'
-                    : 'bg-transparent text-on-surface'
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'bg-transparent text-on-surface-variant'
                 }`}
               >
                 <MaterialIcon name={active ? 'check' : segmen.icon} className="text-[18px]" />
@@ -266,12 +273,12 @@ export function BerandaPage() {
       ) : isLoadingNotes ? (
         <div className="w-full grid grid-cols-2 tablet:grid-cols-3 desktop:grid-cols-4 gap-3" aria-busy="true">
           {Array.from({ length: 4 }, (_, idx) => (
-            <div key={idx} className="h-36 rounded-md bg-surface-container-high animate-pulse" />
+            <div key={idx} className="h-36 rounded-3xl bg-surface-container-highest/60 animate-pulse" />
           ))}
         </div>
       ) : filteredNotes.length === 0 ? (
-        <section className="w-full rounded-lg bg-surface-container-low border border-outline-variant/50 px-6 py-12 flex flex-col items-center text-center gap-4">
-          <div className="w-16 h-16 rounded-xl bg-surface-container-high text-primary flex items-center justify-center">
+        <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-6 py-12 flex flex-col items-center text-center gap-4">
+          <div className="w-16 h-16 rounded-3xl bg-primary-container text-primary flex items-center justify-center">
             <MaterialIcon name="edit_note" className="text-[32px]" />
           </div>
 
@@ -291,7 +298,7 @@ export function BerandaPage() {
           <button
             type="button"
             onClick={() => openNewCatatan()}
-            className="h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state"
+            className="h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 shadow-[var(--elevation-fab)] m3-state"
           >
             <MaterialIcon name="add" className="text-[20px]" />
             <span>Buat catatan</span>
@@ -303,7 +310,7 @@ export function BerandaPage() {
           className={
             filteredNotes.length === 1
               ? 'w-full grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3'
-              : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3'
+              : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3.5'
           }
         >
           {filteredNotes.map((note) => (

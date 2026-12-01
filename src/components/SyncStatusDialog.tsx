@@ -72,25 +72,25 @@ export function SyncStatusDialog({ open, onClose }: SyncStatusDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sync-dialog-title"
     >
-      <div className="w-full max-w-sm rounded-xl bg-surface-container-high text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+      <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
         <div className="flex items-center gap-3">
-          <span className={`w-10 h-10 rounded-full bg-surface-container flex items-center justify-center ${statusVisual.color}`}>
+          <span className={`w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center ${statusVisual.color}`}>
             <MaterialIcon name={statusVisual.icon} />
           </span>
           <div>
-            <h2 id="sync-dialog-title" className="m3-title-large">
+            <h2 id="sync-dialog-title" className="m3-title-large font-semibold">
               Status Sinkronisasi
             </h2>
             <p className={`m3-label-medium ${statusVisual.color}`}>{statusVisual.label}</p>
           </div>
         </div>
 
-        <div className="rounded-md bg-surface-container p-3.5 space-y-2 m3-body-medium">
+        <div className="rounded-2xl bg-surface-container p-4 space-y-2 m3-body-medium">
           <div className="flex justify-between gap-2">
             <span className="text-on-surface-variant">Akun Google</span>
             <span className="text-on-surface text-right truncate max-w-[190px]">

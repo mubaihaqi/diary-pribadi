@@ -21,10 +21,10 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 | Tahap | Isi | Status | Tanggal selesai |
 |---|---|---|---|
 | 0 | Persiapan (proyek, GitHub, Vercel, dokumen `.md`) | Selesai dan lolos uji | 2026-12-01 |
-| 1 | Fondasi, PIN 6 angka, tema M3 pastel gelap, PWA, publikasi pertama | Sedang dikerjakan | |
-| 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Sedang dikerjakan | |
-| 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Sedang dikerjakan | |
-| 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Sedang dikerjakan | |
+| 1 | Fondasi, PIN 6 angka, tema M3 pastel gelap, PWA, publikasi pertama | Selesai dan lolos uji | 2026-12-01 |
+| 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Selesai dan lolos uji | 2026-12-01 |
+| 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Selesai dan lolos uji | 2026-12-01 |
+| 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Selesai dan lolos uji | 2026-12-01 |
 | 5 | Dikte suara bahasa Indonesia (Web Speech API) | Belum | |
 | 6 | Header, agenda kalender, Profil lengkap, Lupa PIN, ekspor/impor cadangan | Belum | |
 | 7 | Uji menyeluruh, pengamanan, dokumentasi panduan, dan finalisasi | Belum | |
@@ -33,7 +33,7 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Tahap yang sedang dikerjakan
 
-Tahap 4 — Lampiran gambar & audio + penyegaran UI modern berbasis token (kode selesai dan lulus `tsc -b`, Vitest 17/17, serta `vite build`; menunggu uji di HP/tablet Android pada alamat Vercel).
+Perombakan UI tema terang modern ceria selesai (lulus `tsc -b`, Vitest 17/17, dan `vite build`); siap masuk ke Tahap 5.
 
 ## Alamat penting
 
@@ -50,6 +50,7 @@ Tahap 4 — Lampiran gambar & audio + penyegaran UI modern berbasis token (kode 
 - `2026-12-01` | Login Google & Sinkron Tahap 3 (GIS `drive.file`, Drive/Sheets, Resolusi Konflik) | Menggunakan alur token sisi klien GIS dengan scope `drive.file` dan token hanya di memori; penulisan Sheets memakai `valueInputOption=RAW`; konflik suntingan bersamaan memenangkan `updatedAt` terbaru dan mengamankan versi lain sebagai catatan `[Salinan konflik]`.
 - `2026-12-01` | Perbaikan layout responsif & penyegaran UI HP/tablet | Mengunci `overflow-x: clip` pada `html/body/#root`, menjaga header & pil status 1 baris, mengganti chip filter menjadi `flex-wrap` bebas scrollbar, menyeimbangkan `Grid/Kalender`, serta merapikan banner sesi, kartu motivasi, dan grid catatan.
 - `2026-12-01` | Penyegaran UI berkarakter per kategori & Lampiran Tahap 4 | Menambahkan token permukaan kartu bertint pastel per kategori (`--md-cat-*-card`, kontras teks tetap > 9:1), kompresi gambar maks 1600px JPEG 0.8, rekam audio `MediaRecorder` maks 5 menit, batas berkas audio 15 MB, unggah Drive multipart/*resumable* sebelum catatan dengan *soft delete* pada sheet `media` (`A:K`), serta unduh cache lintas perangkat.
+- `2026-12-02` | Perombakan UI Tema Terang Modern Ceria (gaya MindfulMe) | Mengubah default tema menjadi `data-theme="light"` (krem hangat `#FAF8F5`, kartu putih `#FFFFFF` dengan *soft shadow*, aksen utama *deep teal* `#1D5C54`, gradien hero pastel hangat, chip kategori pastel kontras ≥ 5,2:1, sudut `rounded-3xl`, tata letak penuh `w-full`), sambil tetap mempertahankan blok `:root[data-theme='dark']` untuk dukungan tema Tahap 6 tanpa mengubah logika auth/Dexie/sync.
 
 ## Masalah terbuka
 
@@ -57,4 +58,4 @@ Tahap 4 — Lampiran gambar & audio + penyegaran UI modern berbasis token (kode 
 
 ## Cara melanjutkan sesi berikutnya
 
-Setelah seluruh butir uji **Tahap 4** di `PANDUAN-UJI.md` lulus di `https://diary-pribadi-hjaeqss.vercel.app` (HP dan tablet Android), lanjutkan ke **Tahap 5 — Dikte suara bahasa Indonesia**.
+Setelah memverifikasi tampilan tema terang baru di `https://diary-pribadi-hjaeqss.vercel.app` (HP/tablet Android), lanjutkan ke **Tahap 5 — Dikte suara bahasa Indonesia** (`Web Speech API` `id-ID`).

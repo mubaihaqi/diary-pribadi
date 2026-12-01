@@ -231,12 +231,12 @@ export function AudioRecorderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end tablet:items-center justify-center p-0 tablet:p-6 bg-black/60"
+      className="fixed inset-0 z-50 flex items-end tablet:items-center justify-center p-0 tablet:p-6 bg-scrim/45 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="audio-recorder-title"
     >
-      <div className="w-full max-w-md rounded-t-xl tablet:rounded-xl bg-surface-container-high text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-5">
+      <div className="w-full max-w-md rounded-t-3xl tablet:rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-5">
         <div className="w-10 h-1 rounded-full bg-outline-variant mx-auto tablet:hidden" aria-hidden="true" />
 
         <div className="flex items-center justify-between gap-3">

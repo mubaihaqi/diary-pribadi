@@ -256,7 +256,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => galleryInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container-high border border-outline-variant/50 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="photo_library" className="text-[18px] text-cat-lihat" />
             <span>Galeri</span>
@@ -266,7 +266,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => cameraInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container-high border border-outline-variant/50 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="photo_camera" className="text-[18px] text-cat-tulis" />
             <span>Kamera</span>
@@ -276,7 +276,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => setRecorderOpen(true)}
-            className="h-11 px-4 rounded-full bg-surface-container-high border border-outline-variant/50 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="mic" className="text-[18px] text-cat-dengar" />
             <span>Rekam suara</span>
@@ -286,7 +286,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => audioInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container-high border border-outline-variant/50 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="audio_file" className="text-[18px] text-cat-makan" />
             <span>File audio</span>
@@ -305,7 +305,7 @@ export function AttachmentSection({
             return (
               <div
                 key={photo.id}
-                className="relative rounded-md bg-surface-container-high border border-outline-variant/40 overflow-hidden aspect-[4/3] flex flex-col justify-center"
+                className="relative rounded-2xl bg-surface-container border border-outline-variant/70 overflow-hidden aspect-[4/3] flex flex-col justify-center"
               >
                 {url ? (
                   <button
@@ -398,7 +398,7 @@ export function AttachmentSection({
             return (
               <div
                 key={audio.id}
-                className="rounded-md bg-surface-container-high border border-outline-variant/40 p-3.5 space-y-2.5"
+                className="rounded-2xl bg-surface-container border border-outline-variant/70 p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">

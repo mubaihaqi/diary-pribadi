@@ -231,10 +231,10 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
   }
 
   return (
-    <div className="min-h-dvh bg-surface text-on-surface flex flex-col">
-      {/* Top App Bar Editor sesuai DESAIN.md */}
-      <header className="sticky top-0 z-30 h-16 bg-surface border-b border-outline-variant/40 px-2 tablet:px-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex flex-col">
+      {/* Top App Bar Editor */}
+      <header className="sticky top-0 z-30 h-16 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-outline-variant/70 px-2 tablet:px-4 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => void handleBack()}
@@ -248,16 +248,16 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
           <div
             role="group"
             aria-label="Mode editor"
-            className="inline-flex h-10 rounded-full border border-outline overflow-hidden"
+            className="inline-flex h-10 p-1 rounded-full bg-surface-container border border-outline-variant/70"
           >
             <button
               type="button"
               onClick={() => void flushAndSwitchMode('lihat')}
               aria-pressed={mode === 'lihat'}
-              className={`px-3.5 h-full inline-flex items-center gap-1 m3-label-large transition-colors m3-state ${
+              className={`px-3.5 h-full rounded-full inline-flex items-center gap-1 m3-label-large transition-colors m3-state ${
                 mode === 'lihat'
-                  ? 'bg-secondary-container text-on-secondary-container'
-                  : 'text-on-surface'
+                  ? 'bg-primary text-on-primary shadow-xs'
+                  : 'text-on-surface-variant'
               }`}
             >
               {mode === 'lihat' && <MaterialIcon name="check" className="text-[16px]" />}
@@ -267,10 +267,10 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
               type="button"
               onClick={() => void flushAndSwitchMode('edit')}
               aria-pressed={mode === 'edit'}
-              className={`px-3.5 h-full inline-flex items-center gap-1 border-l border-outline m3-label-large transition-colors m3-state ${
+              className={`px-3.5 h-full rounded-full inline-flex items-center gap-1 m3-label-large transition-colors m3-state ${
                 mode === 'edit'
-                  ? 'bg-secondary-container text-on-secondary-container'
-                  : 'text-on-surface'
+                  ? 'bg-primary text-on-primary shadow-xs'
+                  : 'text-on-surface-variant'
               }`}
             >
               {mode === 'edit' && <MaterialIcon name="check" className="text-[16px]" />}
@@ -283,7 +283,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
           <SyncStatusPill compact />
           {/* Indikator simpan lokal */}
           <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high m3-label-medium text-on-surface-variant"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface-container border border-outline-variant/60 m3-label-medium text-on-surface-variant"
             role="status"
           >
             <MaterialIcon
@@ -320,7 +320,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
               />
               <div
                 role="menu"
-                className="absolute right-1 top-14 z-40 w-52 rounded-md bg-surface-container-high py-1.5 shadow-[var(--elevation-dialog)] border border-outline-variant/40"
+                className="absolute right-1 top-14 z-40 w-52 rounded-2xl bg-surface-container-lowest py-1.5 shadow-[var(--elevation-dialog)] border border-outline-variant"
               >
                 <button
                   type="button"
@@ -341,12 +341,13 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
         </div>
       </header>
 
-      {/* Konten Editor / Lihat (maksimal 720px di tablet sesuai DESAIN.md) */}
-      <main className="flex-1 w-full max-w-[720px] mx-auto px-4 tablet:px-6 py-5 space-y-5">
+      {/* Konten Editor / Lihat (lembaran jurnal putih bersih maksimal 720px) */}
+      <main className="flex-1 w-full max-w-[720px] mx-auto px-3.5 tablet:px-6 py-4 tablet:py-6">
+        <div className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 tablet:p-7 space-y-5">
         {/* Tanggal */}
         <div>
           {mode === 'edit' ? (
-            <label className="inline-flex items-center gap-2 rounded-sm bg-surface-container-low px-3 h-11 border border-outline-variant/50">
+            <label className="inline-flex items-center gap-2 rounded-full bg-surface-container px-4 h-11 border border-outline-variant/70">
               <MaterialIcon name="calendar_today" className="text-[18px] text-primary" />
               <input
                 type="date"
@@ -454,13 +455,14 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
             await performSave(nextDraft);
           }}
         />
+        </div>
       </main>
 
       {/* Toolbar Editor menempel di bawah (khusus Mode Edit) */}
       {mode === 'edit' && editor && (
         <aside
           aria-label="Toolbar format dan pilihan font"
-          className="sticky bottom-0 z-20 bg-surface-container-high border-t border-outline-variant/50"
+          className="sticky bottom-0 z-20 w-full bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/80 shadow-[0_-4px_20px_rgb(26_38_37_/_0.06)]"
         >
           {/* Baris pilihan font (Sans / Serif / Script) */}
           <div className="max-w-[720px] mx-auto px-3 pt-2 pb-1 flex items-center justify-between gap-2 border-b border-outline-variant/30">

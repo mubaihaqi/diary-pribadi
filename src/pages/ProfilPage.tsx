@@ -39,12 +39,14 @@ export function ProfilPage() {
   const infoRows = [
     {
       icon: 'sync',
+      badgeClass: 'bg-primary-container text-primary',
       title: 'Status sinkronisasi',
       subtitle: syncMessage,
       onClick: () => setSyncDialogOpen(true),
     },
     {
       icon: 'delete_outline',
+      badgeClass: 'bg-tertiary-container text-tertiary',
       title: 'Sampah',
       subtitle:
         sampahList.length === 0
@@ -54,12 +56,14 @@ export function ProfilPage() {
     },
     {
       icon: 'palette',
+      badgeClass: 'bg-secondary-container text-secondary',
       title: 'Tema tampilan',
-      subtitle: 'Gelap pastel (default) · Pilihan tema lengkap hadir di Tahap 6',
+      subtitle: 'Terang pastel ceria (aktif) · Pengaturan tema lengkap hadir di Tahap 6',
       onClick: () => showSnackbar('Pengaturan tema lengkap akan hadir pada Tahap 6.'),
     },
     {
       icon: 'lock',
+      badgeClass: 'bg-primary-container text-primary',
       title: 'Kunci PIN 6 angka',
       subtitle: googleConnected
         ? 'Tersinkron dengan akun Google · Auto-lock 5 menit'
@@ -68,30 +72,33 @@ export function ProfilPage() {
     },
     {
       icon: 'event',
+      badgeClass: 'bg-tertiary-container text-tertiary',
       title: 'Jadwal Google Calendar',
       subtitle: 'Hadir di Tahap 6 (baca saja acara hari ini & besok)',
       onClick: () => showSnackbar('Jadwal Google Calendar akan hadir pada Tahap 6.'),
     },
     {
       icon: 'archive',
+      badgeClass: 'bg-secondary-container text-secondary',
       title: 'Ekspor & impor cadangan',
       subtitle: 'Hadir di Tahap 6 (ZIP berisi JSON, Markdown, dan lampiran)',
       onClick: () => showSnackbar('Ekspor & impor cadangan ZIP akan hadir pada Tahap 6.'),
     },
     {
       icon: 'info',
+      badgeClass: 'bg-surface-container text-on-surface-variant',
       title: 'Tentang aplikasi',
-      subtitle: `Diary Pribadi · Versi 0.3.0 (Tahap 3 — ${catatanList.length} catatan aktif)`,
-      onClick: () => showSnackbar('Diary Pribadi · Tahap 3 (Login Google & Sinkronisasi).'),
+      subtitle: `Diary Pribadi · Versi 0.4.0 (Tahap 4 — ${catatanList.length} catatan aktif)`,
+      onClick: () => showSnackbar('Diary Pribadi · Tahap 4 (Lampiran Gambar & Audio ke Drive).'),
     },
   ];
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
+    <div className="w-full min-w-0 space-y-5 max-w-2xl mx-auto">
       {/* Kartu identitas pengguna */}
-      <section className="rounded-lg bg-surface-container-high p-5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0 overflow-hidden">
+      <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-16 h-16 rounded-full bg-primary-container text-primary ring-2 ring-primary/15 flex items-center justify-center shrink-0 overflow-hidden">
             {googlePhotoUrl ? (
               <img
                 src={googlePhotoUrl}
@@ -104,7 +111,7 @@ export function ProfilPage() {
             )}
           </div>
           <div className="space-y-0.5 min-w-0">
-            <h2 className="m3-title-medium text-on-surface truncate">
+            <h2 className="text-[18px] leading-[24px] font-semibold text-on-surface truncate">
               {googleConnected && googleName ? googleName : 'Pengguna Diary Pribadi'}
             </h2>
             <p className="m3-body-medium text-on-surface-variant truncate">
@@ -118,18 +125,18 @@ export function ProfilPage() {
         <button
           type="button"
           onClick={lockApp}
-          className="h-12 px-5 rounded-full bg-secondary-container text-on-secondary-container m3-label-large inline-flex items-center justify-center gap-2 shrink-0 m3-state"
+          className="h-11 px-5 rounded-full bg-primary-container text-on-primary-container m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto m3-state"
         >
-          <MaterialIcon name="lock" className="text-[20px]" />
+          <MaterialIcon name="lock" className="text-[19px]" />
           <span>Kunci sekarang</span>
         </button>
       </section>
 
       {/* Kartu Akun Google & Drive */}
-      <section className="rounded-lg bg-surface-container-low border border-outline-variant/40 p-4 space-y-3">
+      <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-full bg-surface-container-high text-primary flex items-center justify-center shrink-0">
+            <span className="w-11 h-11 rounded-2xl bg-primary-container text-primary flex items-center justify-center shrink-0">
               <MaterialIcon name="account_circle" />
             </span>
             <div className="min-w-0">
@@ -144,18 +151,18 @@ export function ProfilPage() {
         </div>
 
         {spreadsheetId && (
-          <p className="m3-label-medium text-on-surface-variant break-all px-1">
+          <p className="m3-label-medium text-on-surface-variant bg-surface-container rounded-2xl px-3.5 py-2 break-all">
             ID Spreadsheet: {spreadsheetId}
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-0.5">
           {!googleConnected ? (
             <button
               type="button"
               disabled={isBusy || !isOnline}
               onClick={() => void handleConnect()}
-              className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+              className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 shadow-sm m3-state disabled:opacity-45"
             >
               <MaterialIcon name="login" className="text-[18px]" />
               <span>{isBusy ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
@@ -165,7 +172,7 @@ export function ProfilPage() {
               <button
                 type="button"
                 onClick={() => setSyncDialogOpen(true)}
-                className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state"
+                className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 shadow-sm m3-state"
               >
                 <MaterialIcon name="sync" className="text-[18px]" />
                 <span>
@@ -189,16 +196,18 @@ export function ProfilPage() {
       {/* Daftar baris pengaturan */}
       <section
         aria-label="Pengaturan dan status tahap"
-        className="rounded-lg bg-surface-container-low divide-y divide-outline-variant/40 overflow-hidden"
+        className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] divide-y divide-outline-variant/60 overflow-hidden"
       >
         {infoRows.map((row) => (
           <button
             key={row.title}
             type="button"
             onClick={row.onClick}
-            className="w-full min-h-[64px] px-4 py-3 flex items-center gap-4 text-left m3-state"
+            className="w-full min-h-[68px] px-4 py-3.5 flex items-center gap-3.5 text-left m3-state"
           >
-            <span className="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+            <span
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${row.badgeClass}`}
+            >
               <MaterialIcon name={row.icon} />
             </span>
             <span className="flex-1 min-w-0">
@@ -212,13 +221,13 @@ export function ProfilPage() {
 
       {confirmDisconnect && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="disconnect-dialog-title"
         >
-          <div className="w-full max-w-sm rounded-xl bg-surface-container-high text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
-            <h2 id="disconnect-dialog-title" className="m3-title-large">
+          <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+            <h2 id="disconnect-dialog-title" className="m3-title-large font-semibold">
               Keluar dari akun Google?
             </h2>
             <p className="m3-body-medium text-on-surface-variant">

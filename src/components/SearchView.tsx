@@ -39,11 +39,11 @@ export function SearchView() {
     query.trim().length > 0 || kategori !== 'Semua' || dateFrom !== '' || dateTo !== '';
 
   return (
-    <div className="min-h-dvh bg-surface text-on-surface flex flex-col">
-      {/* Kolom pil pencarian tinggi 56px sesuai DESAIN.md */}
-      <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant/40 px-4 py-3 space-y-3">
-        <div className="max-w-[1040px] mx-auto space-y-3">
-          <div className="h-14 rounded-full bg-surface-container-high px-2 flex items-center gap-1">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex flex-col">
+      {/* Kolom pil pencarian putih bersih dengan soft shadow */}
+      <header className="sticky top-0 z-20 w-full bg-surface/95 backdrop-blur-md border-b border-outline-variant/60 px-4 py-3.5 space-y-3">
+        <div className="w-full max-w-[1040px] mx-auto space-y-3">
+          <div className="h-14 w-full rounded-full bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-2 flex items-center gap-1">
             <button
               type="button"
               onClick={closeSubScreen}
@@ -84,7 +84,7 @@ export function SearchView() {
               aria-pressed={showDateFilter || Boolean(dateFrom || dateTo)}
               className={`w-12 h-12 rounded-full flex items-center justify-center m3-state shrink-0 ${
                 showDateFilter || dateFrom || dateTo
-                  ? 'text-primary'
+                  ? 'text-primary bg-primary-container/60'
                   : 'text-on-surface-variant'
               }`}
             >
@@ -94,7 +94,7 @@ export function SearchView() {
 
           {/* Filter chip kategori */}
           <div
-            className="flex flex-wrap items-center gap-2"
+            className="flex flex-wrap items-center gap-2 w-full"
             role="group"
             aria-label="Filter kategori pencarian"
           >
@@ -109,21 +109,25 @@ export function SearchView() {
                   aria-pressed={selected}
                   style={
                     !selected && meta
-                      ? { backgroundColor: meta.bgVar, color: meta.colorVar }
+                      ? {
+                          backgroundColor: meta.bgVar,
+                          color: meta.colorVar,
+                          borderColor: meta.borderVar,
+                        }
                       : undefined
                   }
-                  className={`h-8 min-w-[48px] px-3 rounded-sm inline-flex items-center gap-1.5 shrink-0 m3-label-medium m3-state ${
+                  className={`h-9 min-w-[48px] px-4 rounded-full border inline-flex items-center gap-1.5 shrink-0 m3-label-medium m3-state ${
                     selected
-                      ? 'bg-secondary-container text-on-secondary-container'
+                      ? 'bg-primary text-on-primary border-transparent shadow-sm'
                       : item === 'Semua'
-                        ? 'bg-surface-container-high text-on-surface-variant border border-outline-variant'
+                        ? 'bg-surface-container-lowest text-on-surface-variant border-outline-variant shadow-xs'
                         : ''
                   }`}
                 >
                   {selected ? (
-                    <MaterialIcon name="check" className="text-[18px]" />
+                    <MaterialIcon name="check" className="text-[17px]" />
                   ) : meta ? (
-                    <MaterialIcon name={meta.icon} className="text-[18px]" />
+                    <MaterialIcon name={meta.icon} className="text-[17px]" />
                   ) : null}
                   <span>{item}</span>
                 </button>
@@ -133,14 +137,14 @@ export function SearchView() {
 
           {/* Filter rentang tanggal */}
           {showDateFilter && (
-            <div className="rounded-md bg-surface-container p-3 flex flex-wrap items-end gap-3">
+            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-4 flex flex-wrap items-end gap-3">
               <label className="flex-1 min-w-[140px] space-y-1">
                 <span className="block m3-label-medium text-on-surface-variant">Dari tanggal</span>
                 <input
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full h-11 px-3 rounded-sm bg-surface-container-high text-on-surface border border-outline-variant m3-body-medium"
+                  className="w-full h-11 px-3 rounded-2xl bg-surface-container text-on-surface border border-outline-variant m3-body-medium"
                 />
               </label>
 
@@ -150,7 +154,7 @@ export function SearchView() {
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full h-11 px-3 rounded-sm bg-surface-container-high text-on-surface border border-outline-variant m3-body-medium"
+                  className="w-full h-11 px-3 rounded-2xl bg-surface-container text-on-surface border border-outline-variant m3-body-medium"
                 />
               </label>
 
@@ -161,7 +165,7 @@ export function SearchView() {
                     setDateFrom('');
                     setDateTo('');
                   }}
-                  className="h-11 px-4 rounded-full bg-surface-container-high text-primary m3-label-large m3-state"
+                  className="h-11 px-4 rounded-full bg-primary-container text-on-primary-container m3-label-large m3-state"
                 >
                   Reset tanggal
                 </button>
@@ -181,9 +185,9 @@ export function SearchView() {
         </div>
 
         {results.length === 0 ? (
-          <div className="rounded-lg bg-surface-container-low border border-outline-variant/40 px-6 py-12 text-center space-y-3">
-            <div className="w-14 h-14 mx-auto rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center">
-              <MaterialIcon name="search_off" className="text-[28px]" />
+          <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-6 py-12 text-center space-y-3">
+            <div className="w-16 h-16 mx-auto rounded-3xl bg-primary-container text-primary flex items-center justify-center">
+              <MaterialIcon name="search_off" className="text-[30px]" />
             </div>
             <p className="m3-title-medium text-on-surface">Tidak ada catatan yang cocok</p>
             <p className="m3-body-medium text-on-surface-variant">
@@ -195,7 +199,7 @@ export function SearchView() {
             className={
               results.length === 1
                 ? 'w-full grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3'
-                : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3'
+                : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3.5'
             }
           >
             {results.map((note) => (

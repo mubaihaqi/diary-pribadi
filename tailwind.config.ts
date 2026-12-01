@@ -52,6 +52,7 @@ export default {
         md: 'var(--shape-md)',
         lg: 'var(--shape-lg)',
         xl: 'var(--shape-xl)',
+        '3xl': '24px',
         full: 'var(--shape-full)',
       },
       fontFamily: {

@@ -135,14 +135,16 @@ export function PinLockScreen() {
     : `${dapatkanSapaan()}, buka diarimu dengan PIN.`;
 
   return (
-    <main className="min-h-dvh bg-surface text-on-surface flex flex-col items-center justify-between px-6 py-8 select-none">
+    <main className="min-h-dvh w-full bg-surface text-on-surface flex flex-col items-center justify-between px-6 py-8 select-none">
       <header className="w-full max-w-sm flex flex-col items-center text-center pt-4 gap-3">
-        <div className="w-12 h-12 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-primary-container text-primary flex items-center justify-center shadow-sm">
           <MaterialIcon name={isSetup ? 'lock_open' : 'lock'} />
         </div>
         <div className="space-y-1">
           <p className="m3-label-medium text-primary tracking-wide uppercase">Diary Pribadi</p>
-          <h1 className="m3-headline-small text-on-surface">{titleText}</h1>
+          <h1 className="text-[24px] leading-[30px] font-semibold tracking-tight text-on-surface">
+            {titleText}
+          </h1>
           <p className="m3-body-medium text-on-surface-variant">{subtitleText}</p>
         </div>
       </header>
@@ -210,7 +212,7 @@ export function PinLockScreen() {
               disabled={isBusy || cooldownSec > 0}
               onClick={() => handleDigitPress(digit)}
               aria-label={`Angka ${digit}`}
-              className="w-[72px] h-[72px] rounded-full bg-surface-container-high text-on-surface m3-title-large flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
+              className="w-[72px] h-[72px] rounded-full bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] text-on-surface m3-title-large font-medium flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
             >
               {digit}
             </button>
@@ -223,7 +225,7 @@ export function PinLockScreen() {
             disabled={isBusy || cooldownSec > 0}
             onClick={() => handleDigitPress('0')}
             aria-label="Angka 0"
-            className="w-[72px] h-[72px] rounded-full bg-surface-container-high text-on-surface m3-title-large flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
+            className="w-[72px] h-[72px] rounded-full bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] text-on-surface m3-title-large font-medium flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
           >
             0
           </button>
@@ -233,7 +235,7 @@ export function PinLockScreen() {
             disabled={isBusy || cooldownSec > 0 || digits.length === 0}
             onClick={handleBackspace}
             aria-label="Hapus angka"
-            className="w-[72px] h-[72px] rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
+            className="w-[72px] h-[72px] rounded-full bg-surface-container border border-outline-variant/60 text-on-surface-variant flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
           >
             <MaterialIcon name="backspace" />
           </button>
@@ -258,12 +260,12 @@ export function PinLockScreen() {
 
       {showForgotDialog && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="dialog-lupa-pin-title"
         >
-          <div className="w-full max-w-sm rounded-xl bg-surface-container-high text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <h2 id="dialog-lupa-pin-title" className="m3-title-large">
               Lupa PIN?
             </h2>

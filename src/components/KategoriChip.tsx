@@ -3,27 +3,31 @@ import { MaterialIcon } from './MaterialIcon';
 
 export const KATEGORI_META: Record<
   KategoriCatatan,
-  { icon: string; colorVar: string; bgVar: string }
+  { icon: string; colorVar: string; bgVar: string; borderVar: string }
 > = {
   Lihat: {
     icon: 'visibility',
     colorVar: 'var(--md-cat-lihat)',
     bgVar: 'var(--md-cat-lihat-bg)',
+    borderVar: 'var(--md-cat-lihat-border)',
   },
   Dengar: {
     icon: 'hearing',
     colorVar: 'var(--md-cat-dengar)',
     bgVar: 'var(--md-cat-dengar-bg)',
+    borderVar: 'var(--md-cat-dengar-border)',
   },
   Tulis: {
     icon: 'edit',
     colorVar: 'var(--md-cat-tulis)',
     bgVar: 'var(--md-cat-tulis-bg)',
+    borderVar: 'var(--md-cat-tulis-border)',
   },
   Makan: {
     icon: 'restaurant',
     colorVar: 'var(--md-cat-makan)',
     bgVar: 'var(--md-cat-makan-bg)',
+    borderVar: 'var(--md-cat-makan-border)',
   },
 };
 
@@ -48,12 +52,13 @@ export function KategoriChip({
     : {
         backgroundColor: meta.bgVar,
         color: meta.colorVar,
+        borderColor: meta.borderVar,
       };
 
   const baseClass =
     size === 'md'
-      ? 'h-8 min-w-[48px] px-3 rounded-sm inline-flex items-center gap-1.5 m3-label-medium'
-      : 'h-7 px-2.5 rounded-sm inline-flex items-center gap-1 m3-label-medium';
+      ? 'h-9 min-w-[48px] px-3.5 rounded-full border inline-flex items-center gap-1.5 m3-label-medium whitespace-nowrap'
+      : 'h-7 px-2.5 rounded-full border inline-flex items-center gap-1 m3-label-medium whitespace-nowrap';
 
   if (onClick) {
     return (
@@ -63,12 +68,12 @@ export function KategoriChip({
         aria-pressed={selected}
         style={style}
         className={`${baseClass} transition-colors m3-state ${
-          selected ? 'bg-secondary-container text-on-secondary-container' : ''
+          selected ? 'bg-primary text-on-primary border-transparent shadow-sm' : ''
         }`}
       >
         <MaterialIcon
           name={selected ? 'check' : meta.icon}
-          className={size === 'md' ? 'text-[18px]' : 'text-[16px]'}
+          className={size === 'md' ? 'text-[18px]' : 'text-[15px]'}
         />
         <span>{kategori}</span>
       </button>
@@ -77,7 +82,7 @@ export function KategoriChip({
 
   return (
     <span style={style} className={baseClass}>
-      <MaterialIcon name={meta.icon} className="text-[16px]" />
+      <MaterialIcon name={meta.icon} className="text-[15px]" />
       <span>{kategori}</span>
     </span>
   );

@@ -25,15 +25,20 @@ export function OnboardingScreen() {
   };
 
   return (
-    <main className="min-h-dvh bg-surface text-on-surface flex flex-col items-center justify-center px-6 py-10">
-      <div className="w-full max-w-sm flex flex-col items-center text-center gap-7">
-        <div className="w-20 h-20 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shadow-[var(--elevation-fab)]">
+    <main className="min-h-dvh w-full bg-surface text-on-surface flex flex-col items-center justify-center px-6 py-10">
+      <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-7 flex flex-col items-center text-center gap-6">
+        <div
+          style={{ background: 'var(--md-hero-gradient)', color: 'var(--md-primary)' }}
+          className="w-20 h-20 rounded-3xl flex items-center justify-center shadow-sm"
+        >
           <MaterialIcon name="menu_book" filled className="text-[40px]" />
         </div>
 
         <div className="space-y-2">
           <p className="m3-label-medium text-primary uppercase tracking-wider">Diary Pribadi</p>
-          <h1 className="m3-headline-small text-on-surface">Ruang jurnalmu yang tenang</h1>
+          <h1 className="text-[26px] leading-[32px] font-semibold tracking-tight text-on-surface">
+            Ruang jurnalmu yang tenang
+          </h1>
           <p className="m3-body-medium text-on-surface-variant">
             Masuk dengan Google untuk menyelaraskan catatan dan PIN 6 angka lewat Google Drive
             dan Sheets milikmu sendiri—tanpa server tambahan.
@@ -43,19 +48,19 @@ export function OnboardingScreen() {
         {errorMsg && (
           <div
             role="alert"
-            className="w-full rounded-md bg-error-container text-on-error-container px-4 py-3 text-left m3-body-medium flex items-start gap-2.5"
+            className="w-full rounded-2xl bg-error-container text-on-error-container px-4 py-3 text-left m3-body-medium flex items-start gap-2.5"
           >
             <MaterialIcon name="error" className="text-[20px] shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <div className="w-full space-y-3">
+        <div className="w-full space-y-2.5">
           <button
             type="button"
             disabled={isConnecting || !isOnline}
             onClick={() => void handleGoogleLogin()}
-            className="w-full h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2.5 m3-state disabled:opacity-50 disabled:pointer-events-none"
+            className="w-full h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2.5 shadow-[var(--elevation-fab)] m3-state disabled:opacity-50 disabled:pointer-events-none"
           >
             <MaterialIcon name={isConnecting ? 'sync' : 'login'} className="text-[20px]" />
             <span>{isConnecting ? 'Menghubungkan Google…' : 'Masuk dengan Google'}</span>

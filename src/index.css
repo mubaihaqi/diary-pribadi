@@ -25,6 +25,8 @@
   html,
   body {
     background-color: var(--md-surface);
+    background-image: var(--md-ambient-glow);
+    background-attachment: fixed;
     color: var(--md-on-surface);
     font-family: 'Roboto', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;

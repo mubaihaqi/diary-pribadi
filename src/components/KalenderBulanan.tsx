@@ -60,30 +60,30 @@ export function KalenderBulanan({
   const labelBulan = format(bulanAktif, 'MMMM yyyy', { locale: localeId });
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-5">
       <section
         aria-label="Kalender bulanan"
-        className="rounded-lg bg-surface-container-low p-4 border border-outline-variant/40 space-y-3"
+        className="w-full rounded-3xl bg-surface-container-lowest p-4 tablet:p-5 border border-outline-variant/80 shadow-[var(--elevation-card)] space-y-3"
       >
         {/* Header navigasi bulan */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 min-w-0">
             <button
               type="button"
               onClick={() => setBulanAktif((prev) => subMonths(prev, 1))}
               aria-label="Bulan sebelumnya"
-              className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant m3-state"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant m3-state shrink-0"
             >
               <MaterialIcon name="chevron_left" />
             </button>
-            <h3 className="m3-title-medium text-on-surface capitalize min-w-[140px] text-center">
+            <h3 className="m3-title-medium text-on-surface capitalize text-center truncate px-1">
               {labelBulan}
             </h3>
             <button
               type="button"
               onClick={() => setBulanAktif((prev) => addMonths(prev, 1))}
               aria-label="Bulan berikutnya"
-              className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant m3-state"
+              className="w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant m3-state shrink-0"
             >
               <MaterialIcon name="chevron_right" />
             </button>
@@ -96,7 +96,7 @@ export function KalenderBulanan({
               setBulanAktif(startOfMonth(now));
               onSelectDate(getTodayIsoDate(now));
             }}
-            className="h-10 px-4 rounded-full bg-surface-container-high text-primary m3-label-large m3-state"
+            className="h-10 px-4 rounded-full bg-primary-container text-on-primary-container m3-label-large shrink-0 m3-state"
           >
             Hari ini
           </button>
@@ -132,11 +132,11 @@ export function KalenderBulanan({
                 }}
                 aria-label={`${formatTanggalCatatanLengkap(iso)}${hasNotes ? ', ada catatan' : ''}`}
                 aria-pressed={isSelected}
-                className={`min-h-[48px] rounded-md flex flex-col items-center justify-center gap-1 transition-colors m3-state ${
+                className={`min-h-[48px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors m3-state ${
                   isSelected
-                    ? 'bg-secondary-container text-on-secondary-container'
+                    ? 'bg-primary text-on-primary font-medium shadow-sm'
                     : isToday
-                      ? 'border border-primary text-primary'
+                      ? 'bg-primary-container text-on-primary-container font-medium'
                       : inCurrentMonth
                         ? 'text-on-surface'
                         : 'text-on-surface-variant/45'
@@ -145,7 +145,11 @@ export function KalenderBulanan({
                 <span className="m3-body-medium leading-none">{format(day, 'd')}</span>
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    hasNotes ? 'bg-secondary' : 'bg-transparent'
+                    hasNotes
+                      ? isSelected
+                        ? 'bg-on-primary'
+                        : 'bg-tertiary'
+                      : 'bg-transparent'
                   }`}
                   aria-hidden="true"
                 />
@@ -156,15 +160,15 @@ export function KalenderBulanan({
       </section>
 
       {/* Daftar catatan pada tanggal terpilih */}
-      <section className="space-y-3" aria-label="Catatan pada tanggal terpilih">
+      <section className="w-full space-y-3" aria-label="Catatan pada tanggal terpilih">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="m3-title-medium text-on-surface capitalize">
+          <h3 className="m3-title-medium text-on-surface capitalize min-w-0 truncate">
             {formatTanggalCatatanLengkap(selectedDate)}
           </h3>
           <button
             type="button"
             onClick={() => onCreateForDate(selectedDate)}
-            className="h-10 px-4 rounded-full bg-primary-container text-on-primary-container m3-label-large inline-flex items-center gap-1.5 m3-state"
+            className="h-10 px-4 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-1.5 shrink-0 shadow-sm m3-state"
           >
             <MaterialIcon name="add" className="text-[18px]" />
             <span>Tambah</span>
@@ -172,7 +176,7 @@ export function KalenderBulanan({
         </div>
 
         {notesForSelectedDate.length === 0 ? (
-          <div className="rounded-lg bg-surface-container-low border border-outline-variant/40 px-4 py-8 text-center space-y-2">
+          <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-4 py-8 text-center space-y-2">
             <p className="m3-body-medium text-on-surface-variant">
               Belum ada catatan pada tanggal ini.
             </p>
