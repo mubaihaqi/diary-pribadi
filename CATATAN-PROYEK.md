@@ -20,7 +20,7 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 
 | Tahap | Isi | Status | Tanggal selesai |
 |---|---|---|---|
-| 0 | Persiapan (proyek, GitHub, Vercel, dokumen `.md`) | Belum | |
+| 0 | Persiapan (proyek, GitHub, Vercel, dokumen `.md`) | Selesai dan lolos uji | 2026-12-01 |
 | 1 | Fondasi, PIN 6 angka, tema M3 pastel gelap, PWA, publikasi pertama | Belum | |
 | 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Belum | |
 | 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Belum | |
@@ -37,19 +37,19 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Alamat penting
 
-- Repositori GitHub: (isi setelah Tahap 0)
-- Alamat Vercel (produksi): (isi setelah Tahap 0)
+- Repositori GitHub: https://github.com/mubaihaqi/diary-pribadi
+- Alamat Vercel (produksi): https://diary-pribadi-hjaeqss.vercel.app
 - Google Cloud project: (isi setelah Tahap 3)
 - Spreadsheet "Diary Pribadi": (isi setelah Tahap 3)
 
 ## Keputusan dan perubahan selama pengerjaan
 
-(AI mencatat di sini, satu baris per keputusan: tanggal, apa, alasan singkat. Contoh: `2026-12-01 | Penyesuaian token aksen gelap | Kontras teks ditingkatkan agar memenuhi standar 4.5:1`.)
+- `2026-12-01` | Tahap 0 selesai (GitHub, dokumen `.md`, dan Vercel) | Repositori `mubaihaqi/diary-pribadi` pada cabang `main`, 7 berkas dokumentasi lengkap, serta deployment produksi Vercel terhubung ke `https://diary-pribadi-hjaeqss.vercel.app`.
 
 ## Masalah terbuka
 
-(AI mencatat di sini masalah yang belum selesai, satu baris per masalah, dan menghapusnya jika sudah beres.)
+(belum ada)
 
 ## Cara melanjutkan sesi berikutnya
 
-Satu kalimat dari AI di akhir setiap sesi: apa yang harus dilakukan di sesi berikutnya, dan tahap mana.
+Lanjutkan ke **Tahap 1 — Fondasi** pada sesi baru untuk membangun kerangka PWA (`TypeScript`, `React`, `Vite`, `Tailwind`, token M3 pastel gelap, `Zustand`, `Dexie`, `vite-plugin-pwa`), layar loading, kunci PIN 6 angka, dan beranda awal berisi 30 kutipan motivasi.
