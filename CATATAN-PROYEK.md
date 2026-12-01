@@ -1,0 +1,55 @@
+# CATATAN-PROYEK — Diary Pribadi
+
+AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap tahap.
+
+## Keputusan yang sudah tetap
+
+- **Jenis aplikasi:** *Offline-first Progressive Web App* (PWA), hanya frontend (*zero-backend*), target utama **Google Chrome di HP Android dan Tablet Android** (serta tetap dapat dibuka/diuji di browser desktop).
+- **Lingkungan & alur kerja:** Dikembangkan di workspace lokal/editor (Zed) dengan repositori GitHub `diary-pribadi` dan deployment produksi di Vercel.
+- **Tech stack utama:** TypeScript, React, Vite, Tailwind CSS, komponen UI bergaya Material Design 3 (Radix/shadcn atau komponen M3 kustom berbasis token), penyimpanan lokal IndexedDB (Dexie), editor teks kaya (Tiptap), manajemen state (Zustand), validasi skema (Zod), sanitasi HTML (DOMPurify), utilitas tanggal (`date-fns`), kompresi/arsip (`fflate`), plugin PWA (`vite-plugin-pwa`), dan pengujian unit (Vitest). Rincian lengkap di `PRD.md`.
+- **Penyimpanan & layanan Google:**
+  - Google Sheets: penyimpanan data terstruktur catatan, pengaturan/metadata, dan status/indeks media.
+  - Google Drive: penyimpanan berkas lampiran (foto/gambar, rekaman audio/file audio, dan foto profil) dalam folder khusus aplikasi.
+  - Google Calendar: baca saja (*read-only*) dari kalender utama untuk menampilkan agenda hari ini dan besok.
+- **Akun Google utama:** `justnuqthoh@gmail.com` (didaftarkan sebagai *Test user* pada OAuth Consent Screen saat mode Testing).
+- **Kunci keamanan aplikasi:** **PIN 6 angka** (disimpan dalam bentuk *hash* kriptografis di *sheet* `settings` agar konsisten di HP dan tablet Android, serta di-cache secara aman untuk akses offline, dengan *auto-lock* setelah 5 menit di latar belakang dan pemulihan via Login Google).
+- **Tampilan UI:** Material Design 3, nuansa pastel lembut, **tema gelap pastel sebagai default**, dengan dukungan tema terang pastel dan mode ikut sistem. Rincian lengkap di `DESAIN.md`.
+- **Fitur inti & tambahan yang sudah masuk:** Multi-catatan per hari, kategori catatan (`Lihat`, `Dengar`, `Tulis`, `Makan`), pencarian offline (judul, isi teks polos, kategori, rentang tanggal), lampiran gambar & audio, dikte suara bahasa Indonesia, widget motivasi & jadwal kalender, serta ekspor dan impor cadangan (ZIP / JSON / Markdown).
+
+## Status tahap
+
+| Tahap | Isi | Status | Tanggal selesai |
+|---|---|---|---|
+| 0 | Persiapan (proyek, GitHub, Vercel, dokumen `.md`) | Belum | |
+| 1 | Fondasi, PIN 6 angka, tema M3 pastel gelap, PWA, publikasi pertama | Belum | |
+| 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Belum | |
+| 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Belum | |
+| 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Belum | |
+| 5 | Dikte suara bahasa Indonesia (Web Speech API) | Belum | |
+| 6 | Header, agenda kalender, Profil lengkap, Lupa PIN, ekspor/impor cadangan | Belum | |
+| 7 | Uji menyeluruh, pengamanan, dokumentasi panduan, dan finalisasi | Belum | |
+
+Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
+
+## Tahap yang sedang dikerjakan
+
+(belum ada)
+
+## Alamat penting
+
+- Repositori GitHub: (isi setelah Tahap 0)
+- Alamat Vercel (produksi): (isi setelah Tahap 0)
+- Google Cloud project: (isi setelah Tahap 3)
+- Spreadsheet "Diary Pribadi": (isi setelah Tahap 3)
+
+## Keputusan dan perubahan selama pengerjaan
+
+(AI mencatat di sini, satu baris per keputusan: tanggal, apa, alasan singkat. Contoh: `2026-12-01 | Penyesuaian token aksen gelap | Kontras teks ditingkatkan agar memenuhi standar 4.5:1`.)
+
+## Masalah terbuka
+
+(AI mencatat di sini masalah yang belum selesai, satu baris per masalah, dan menghapusnya jika sudah beres.)
+
+## Cara melanjutkan sesi berikutnya
+
+Satu kalimat dari AI di akhir setiap sesi: apa yang harus dilakukan di sesi berikutnya, dan tahap mana.
