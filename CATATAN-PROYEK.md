@@ -22,7 +22,7 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 |---|---|---|---|
 | 0 | Persiapan (proyek, GitHub, Vercel, dokumen `.md`) | Selesai dan lolos uji | 2026-12-01 |
 | 1 | Fondasi, PIN 6 angka, tema M3 pastel gelap, PWA, publikasi pertama | Sedang dikerjakan | |
-| 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Belum | |
+| 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Sedang dikerjakan | |
 | 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Belum | |
 | 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Belum | |
 | 5 | Dikte suara bahasa Indonesia (Web Speech API) | Belum | |
@@ -33,7 +33,7 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Tahap yang sedang dikerjakan
 
-Tahap 1 — Fondasi (kode selesai dan lulus `tsc -b`, Vitest, serta `vite build`; menunggu uji di HP Android pada alamat Vercel).
+Tahap 2 — Catatan lokal (kode selesai dan lulus `tsc -b`, Vitest 10/10, serta `vite build`; menunggu uji di HP Android pada alamat Vercel).
 
 ## Alamat penting
 
@@ -46,6 +46,7 @@ Tahap 1 — Fondasi (kode selesai dan lulus `tsc -b`, Vitest, serta `vite build`
 
 - `2026-12-01` | Tahap 0 selesai (GitHub, dokumen `.md`, dan Vercel) | Repositori `mubaihaqi/diary-pribadi` pada cabang `main`, 7 berkas dokumentasi lengkap, serta deployment produksi Vercel terhubung ke `https://diary-pribadi-hjaeqss.vercel.app`.
 - `2026-12-01` | Fondasi Tahap 1 (React 18 + Tailwind v3 + Dexie + PBKDF2 PIN) | Menggunakan React 18.3.1 agar kompatibel mulus dengan Tiptap di Tahap 2; hash PIN memakai PBKDF2-SHA256 100.000 iterasi + salt acak; ikon `material-symbols/rounded.css` dan font `Roboto`/`Lora`/`Caveat` dibundel offline (`maximumFileSizeToCacheInBytes` 5 MiB di Workbox).
+- `2026-12-01` | Catatan lokal Tahap 2 (Tiptap + DOMPurify + Zod + Outbox) | Indent memakai atribut aman `data-indent` (1..6) dan `DOMPurify` membatasi `style` hanya untuk `text-align`; setiap tulis/hapus mencatat entri `outbox` idempoten per catatan; Sampah hanya menggunakan *soft delete* dengan tombol Pulihkan.
 
 ## Masalah terbuka
 
@@ -53,4 +54,4 @@ Tahap 1 — Fondasi (kode selesai dan lulus `tsc -b`, Vitest, serta `vite build`
 
 ## Cara melanjutkan sesi berikutnya
 
-Setelah semua butir **Tahap 1** di `PANDUAN-UJI.md` lulus pada `https://diary-pribadi-hjaeqss.vercel.app` di HP/tablet Android, lanjutkan ke **Tahap 2 — Catatan Lokal** untuk membangun penyimpanan catatan Dexie, editor Tiptap, kategori, tampilan grid/kalender, pencarian offline, dan Sampah.
+Setelah seluruh butir **Tahap 1 dan Tahap 2** di `PANDUAN-UJI.md` lulus pada `https://diary-pribadi-hjaeqss.vercel.app` di HP/tablet Android, lanjutkan ke **Tahap 3 — Login Google & Sinkron** (termasuk menyiapkan `SETUP-GOOGLE-CLOUD.md` dan memasang `VITE_GOOGLE_CLIENT_ID` di Vercel).

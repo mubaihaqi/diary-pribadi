@@ -1,25 +1,18 @@
 import { useMemo, useState } from 'react';
+import { CatatanCard } from '../components/CatatanCard';
+import { KalenderBulanan } from '../components/KalenderBulanan';
+import { KATEGORI_META } from '../components/KategoriChip';
+import { MaterialIcon } from '../components/MaterialIcon';
 import { pilihKutipanAcak } from '../data/kutipan';
 import {
   useAppStore,
   type FilterKategori,
   type ModeTampilanBeranda,
 } from '../stores/useAppStore';
+import { filterNotes } from '../utils/catatanHelpers';
 import { dapatkanSapaan, formatTanggalLengkap } from '../utils/tanggal';
-import { MaterialIcon } from '../components/MaterialIcon';
 
-const KATEGORI_LIST: ReadonlyArray<{
-  id: FilterKategori;
-  icon?: string;
-  colorVar?: string;
-  bgVar?: string;
-}> = [
-  { id: 'Semua' },
-  { id: 'Lihat', icon: 'visibility', colorVar: 'var(--md-cat-lihat)', bgVar: 'var(--md-cat-lihat-bg)' },
-  { id: 'Dengar', icon: 'hearing', colorVar: 'var(--md-cat-dengar)', bgVar: 'var(--md-cat-dengar-bg)' },
-  { id: 'Tulis', icon: 'edit', colorVar: 'var(--md-cat-tulis)', bgVar: 'var(--md-cat-tulis-bg)' },
-  { id: 'Makan', icon: 'restaurant', colorVar: 'var(--md-cat-makan)', bgVar: 'var(--md-cat-makan-bg)' },
-];
+const KATEGORI_LIST: readonly FilterKategori[] = ['Semua', 'Lihat', 'Dengar', 'Tulis', 'Makan'];
 
 const SEGMEN_TAMPILAN: ReadonlyArray<{ id: ModeTampilanBeranda; label: string; icon: string }> = [
   { id: 'grid', label: 'Grid', icon: 'grid_view' },
@@ -27,12 +20,17 @@ const SEGMEN_TAMPILAN: ReadonlyArray<{ id: ModeTampilanBeranda; label: string; i
 ];
 
 export function BerandaPage() {
+  const catatanList = useAppStore((s) => s.catatanList);
+  const isLoadingNotes = useAppStore((s) => s.isLoadingNotes);
   const filterKategori = useAppStore((s) => s.filterKategori);
   const setFilterKategori = useAppStore((s) => s.setFilterKategori);
   const modeTampilan = useAppStore((s) => s.modeTampilan);
   const setModeTampilan = useAppStore((s) => s.setModeTampilan);
+  const selectedCalendarDate = useAppStore((s) => s.selectedCalendarDate);
+  const setSelectedCalendarDate = useAppStore((s) => s.setSelectedCalendarDate);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
-  const showSnackbar = useAppStore((s) => s.showSnackbar);
+  const openNewCatatan = useAppStore((s) => s.openNewCatatan);
+  const openExistingCatatan = useAppStore((s) => s.openExistingCatatan);
 
   const [kutipan, setKutipan] = useState(() => pilihKutipanAcak());
 
@@ -40,12 +38,13 @@ export function BerandaPage() {
   const sapaan = dapatkanSapaan(sekarang);
   const tanggalLabel = formatTanggalLengkap(sekarang);
 
+  const filteredNotes = useMemo(
+    () => filterNotes(catatanList, { kategori: filterKategori }),
+    [catatanList, filterKategori]
+  );
+
   const handleGantiKutipan = () => {
     setKutipan((prev) => pilihKutipanAcak(prev.id));
-  };
-
-  const handleBuatCatatan = () => {
-    showSnackbar('Editor catatan akan hadir pada Tahap 2.');
   };
 
   return (
@@ -77,9 +76,7 @@ export function BerandaPage() {
             <MaterialIcon name="auto_awesome" className="text-[16px]" />
             <span>Kata motivasi</span>
           </div>
-          <p className="font-serif italic text-[16px] leading-[24px]">
-            “{kutipan.teks}”
-          </p>
+          <p className="font-serif italic text-[16px] leading-[24px]">“{kutipan.teks}”</p>
         </div>
 
         <button
@@ -101,32 +98,33 @@ export function BerandaPage() {
           aria-label="Filter kategori catatan"
         >
           {KATEGORI_LIST.map((kat) => {
-            const selected = filterKategori === kat.id;
+            const selected = filterKategori === kat;
+            const meta = kat === 'Semua' ? null : KATEGORI_META[kat];
             return (
               <button
-                key={kat.id}
+                key={kat}
                 type="button"
-                onClick={() => setFilterKategori(kat.id)}
+                onClick={() => setFilterKategori(kat)}
                 aria-pressed={selected}
                 style={
-                  !selected && kat.bgVar && kat.colorVar
-                    ? { backgroundColor: kat.bgVar, color: kat.colorVar }
+                  !selected && meta
+                    ? { backgroundColor: meta.bgVar, color: meta.colorVar }
                     : undefined
                 }
                 className={`h-8 min-w-[48px] px-3 rounded-sm inline-flex items-center gap-1.5 shrink-0 m3-label-medium transition-colors m3-state ${
                   selected
                     ? 'bg-secondary-container text-on-secondary-container'
-                    : kat.id === 'Semua'
+                    : kat === 'Semua'
                       ? 'bg-surface-container-high text-on-surface-variant border border-outline-variant'
-                      : 'border border-transparent'
+                      : ''
                 }`}
               >
                 {selected ? (
                   <MaterialIcon name="check" className="text-[18px]" />
-                ) : kat.icon ? (
-                  <MaterialIcon name={kat.icon} className="text-[18px]" />
+                ) : meta ? (
+                  <MaterialIcon name={meta.icon} className="text-[18px]" />
                 ) : null}
-                <span>{kat.id}</span>
+                <span>{kat}</span>
               </button>
             );
           })}
@@ -154,10 +152,7 @@ export function BerandaPage() {
                     : 'bg-transparent text-on-surface'
                 }`}
               >
-                <MaterialIcon
-                  name={active ? 'check' : segmen.icon}
-                  className="text-[18px]"
-                />
+                <MaterialIcon name={active ? 'check' : segmen.icon} className="text-[18px]" />
                 <span>{segmen.label}</span>
               </button>
             );
@@ -165,39 +160,60 @@ export function BerandaPage() {
         </div>
       </section>
 
-      {/* Tampilan kosong ramah sesuai DESAIN.md */}
-      <section className="rounded-lg bg-surface-container-low border border-outline-variant/50 px-6 py-12 flex flex-col items-center text-center gap-4">
-        <div className="w-16 h-16 rounded-xl bg-surface-container-high text-primary flex items-center justify-center">
-          <MaterialIcon
-            name={modeTampilan === 'grid' ? 'edit_note' : 'calendar_month'}
-            className="text-[32px]"
-          />
+      {/* Konten utama: Grid Masonry atau Kalender Bulanan */}
+      {modeTampilan === 'kalender' ? (
+        <KalenderBulanan
+          notes={filteredNotes}
+          selectedDate={selectedCalendarDate}
+          onSelectDate={setSelectedCalendarDate}
+          onOpenCatatan={(note) => openExistingCatatan(note.id)}
+          onCreateForDate={(isoDate) => openNewCatatan(isoDate)}
+        />
+      ) : isLoadingNotes ? (
+        <div className="grid grid-cols-2 tablet:columns-3 desktop:grid-cols-4 gap-3" aria-busy="true">
+          {Array.from({ length: 4 }, (_, idx) => (
+            <div key={idx} className="h-36 rounded-md bg-surface-container-high animate-pulse" />
+          ))}
         </div>
+      ) : filteredNotes.length === 0 ? (
+        <section className="rounded-lg bg-surface-container-low border border-outline-variant/50 px-6 py-12 flex flex-col items-center text-center gap-4">
+          <div className="w-16 h-16 rounded-xl bg-surface-container-high text-primary flex items-center justify-center">
+            <MaterialIcon name="edit_note" className="text-[32px]" />
+          </div>
 
-        <div className="max-w-sm space-y-1.5">
-          <h3 className="m3-title-medium text-on-surface">
-            {modeTampilan === 'grid'
-              ? 'Mulai catatan pertamamu'
-              : 'Tampilan kalender siap digunakan'}
-          </h3>
-          <p className="m3-body-medium text-on-surface-variant">
-            {modeTampilan === 'grid'
-              ? filterKategori === 'Semua'
-                ? 'Fondasi aplikasimu sudah aktif. Fitur menulis dan menyimpan catatan hadir di Tahap 2.'
-                : `Belum ada catatan di kategori ${filterKategori}. Fitur catatan hadir di Tahap 2.`
-              : 'Kalender bulanan dan daftar catatan per tanggal akan aktif pada Tahap 2.'}
-          </p>
-        </div>
+          <div className="max-w-sm space-y-1.5">
+            <h3 className="m3-title-medium text-on-surface">
+              {filterKategori === 'Semua'
+                ? 'Mulai catatan pertamamu'
+                : `Belum ada catatan di kategori ${filterKategori}`}
+            </h3>
+            <p className="m3-body-medium text-on-surface-variant">
+              {filterKategori === 'Semua'
+                ? 'Semua catatanmu tersimpan aman di perangkat meski tanpa koneksi internet.'
+                : 'Kamu bisa membuat catatan baru atau memilih kategori lain.'}
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={handleBuatCatatan}
-          className="h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state"
-        >
-          <MaterialIcon name="add" className="text-[20px]" />
-          <span>Buat catatan</span>
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={() => openNewCatatan()}
+            className="h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state"
+          >
+            <MaterialIcon name="add" className="text-[20px]" />
+            <span>Buat catatan</span>
+          </button>
+        </section>
+      ) : (
+        <section aria-label="Daftar catatan" className="columns-2 tablet:columns-3 desktop:columns-4 gap-3 space-y-3">
+          {filteredNotes.map((note) => (
+            <CatatanCard
+              key={note.id}
+              catatan={note}
+              onOpen={(item) => openExistingCatatan(item.id)}
+            />
+          ))}
+        </section>
+      )}
     </div>
   );
 }

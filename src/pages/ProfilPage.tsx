@@ -3,38 +3,56 @@ import { useAppStore } from '../stores/useAppStore';
 
 export function ProfilPage() {
   const lockApp = useAppStore((s) => s.lockApp);
+  const openSampah = useAppStore((s) => s.openSampah);
+  const catatanList = useAppStore((s) => s.catatanList);
+  const sampahList = useAppStore((s) => s.sampahList);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
   const infoRows = [
     {
+      icon: 'delete_outline',
+      title: 'Sampah',
+      subtitle:
+        sampahList.length === 0
+          ? 'Kosong · Tidak ada catatan terhapus'
+          : `${sampahList.length} catatan di Sampah (dapat dipulihkan)`,
+      onClick: openSampah,
+    },
+    {
       icon: 'palette',
       title: 'Tema tampilan',
       subtitle: 'Gelap pastel (default) · Pilihan tema lengkap hadir di Tahap 6',
+      onClick: () => showSnackbar('Pengaturan tema lengkap akan hadir pada Tahap 6.'),
     },
     {
       icon: 'lock',
       title: 'Kunci PIN 6 angka',
       subtitle: 'Aktif · Auto-lock setelah 5 menit di latar belakang',
+      onClick: () => showSnackbar('Ganti & Lupa PIN via Google akan hadir pada Tahap 6.'),
     },
     {
       icon: 'account_circle',
       title: 'Akun Google & sinkronisasi',
       subtitle: 'Belum terhubung · Integrasi Google Drive & Sheets hadir di Tahap 3',
+      onClick: () => showSnackbar('Login Google & sinkronisasi Sheets/Drive hadir pada Tahap 3.'),
     },
     {
       icon: 'event',
       title: 'Jadwal Google Calendar',
       subtitle: 'Hadir di Tahap 6 (baca saja acara hari ini & besok)',
+      onClick: () => showSnackbar('Jadwal Google Calendar akan hadir pada Tahap 6.'),
     },
     {
       icon: 'archive',
       title: 'Ekspor & impor cadangan',
       subtitle: 'Hadir di Tahap 6 (ZIP berisi JSON, Markdown, dan lampiran)',
+      onClick: () => showSnackbar('Ekspor & impor cadangan ZIP akan hadir pada Tahap 6.'),
     },
     {
       icon: 'info',
       title: 'Tentang aplikasi',
-      subtitle: 'Diary Pribadi · Versi 0.1.0 (Tahap 1 — Fondasi)',
+      subtitle: `Diary Pribadi · Versi 0.2.0 (Tahap 2 — ${catatanList.length} catatan aktif lokal)`,
+      onClick: () => showSnackbar('Diary Pribadi · Tahap 2 (Catatan lokal offline-first).'),
     },
   ];
 
@@ -49,7 +67,7 @@ export function ProfilPage() {
           <div className="space-y-0.5">
             <h2 className="m3-title-medium text-on-surface">Pengguna Diary Pribadi</h2>
             <p className="m3-body-medium text-on-surface-variant">
-              Penyimpanan lokal aktif · Mode offline-first
+              Penyimpanan lokal aktif · {catatanList.length} catatan tersimpan
             </p>
           </div>
         </div>
@@ -64,7 +82,7 @@ export function ProfilPage() {
         </button>
       </section>
 
-      {/* Daftar baris pengaturan kerangka */}
+      {/* Daftar baris pengaturan */}
       <section
         aria-label="Pengaturan dan status tahap"
         className="rounded-lg bg-surface-container-low divide-y divide-outline-variant/40 overflow-hidden"
@@ -73,7 +91,7 @@ export function ProfilPage() {
           <button
             key={row.title}
             type="button"
-            onClick={() => showSnackbar(`${row.title}: ${row.subtitle}`)}
+            onClick={row.onClick}
             className="w-full min-h-[64px] px-4 py-3 flex items-center gap-4 text-left m3-state"
           >
             <span className="w-10 h-10 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">

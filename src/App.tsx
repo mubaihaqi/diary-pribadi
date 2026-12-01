@@ -2,13 +2,19 @@ import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
 import { LoadingScreen } from './components/LoadingScreen';
 import { PinLockScreen } from './components/PinLockScreen';
+import { SearchView } from './components/SearchView';
 import { BerandaPage } from './pages/BerandaPage';
+import { EditorPage } from './pages/EditorPage';
 import { ProfilPage } from './pages/ProfilPage';
+import { SampahPage } from './pages/SampahPage';
 import { useAppStore } from './stores/useAppStore';
 
 export function App() {
   const authStage = useAppStore((s) => s.authStage);
   const activeTab = useAppStore((s) => s.activeTab);
+  const activeScreen = useAppStore((s) => s.activeScreen);
+  const snackbar = useAppStore((s) => s.snackbar);
+  const dismissSnackbar = useAppStore((s) => s.dismissSnackbar);
   const initializeApp = useAppStore((s) => s.initializeApp);
   const recordBackgroundTime = useAppStore((s) => s.recordBackgroundTime);
   const checkAutoLockOnForeground = useAppStore((s) => s.checkAutoLockOnForeground);
@@ -17,6 +23,14 @@ export function App() {
   useEffect(() => {
     void initializeApp();
   }, [initializeApp]);
+
+  useEffect(() => {
+    if (!snackbar) return undefined;
+    const timer = window.setTimeout(() => {
+      dismissSnackbar();
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [snackbar, dismissSnackbar]);
 
   useEffect(() => {
     const onOnline = () => setOnlineStatus(true);
@@ -65,10 +79,59 @@ export function App() {
     return <PinLockScreen />;
   }
 
+  const isMainScreen = activeScreen.name === 'main';
+
   return (
-    <AppShell>
-      {activeTab === 'beranda' ? <BerandaPage /> : <ProfilPage />}
-    </AppShell>
+    <>
+      {activeScreen.name === 'editor' ? (
+        <EditorPage
+          key={activeScreen.catatanId ?? `new-${activeScreen.defaultDate ?? ''}`}
+          catatanId={activeScreen.catatanId}
+          initialMode={activeScreen.initialMode}
+          defaultDate={activeScreen.defaultDate}
+        />
+      ) : activeScreen.name === 'search' ? (
+        <SearchView />
+      ) : activeScreen.name === 'sampah' ? (
+        <SampahPage />
+      ) : (
+        <AppShell>{activeTab === 'beranda' ? <BerandaPage /> : <ProfilPage />}</AppShell>
+      )}
+
+      {snackbar && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-4 right-4 tablet:left-auto tablet:right-6 tablet:max-w-md z-50 rounded-md bg-inverse-surface text-inverse-on-surface px-4 py-3 shadow-[var(--elevation-dialog)] flex items-center justify-between gap-3 ${
+            isMainScreen ? 'bottom-24 tablet:bottom-6' : 'bottom-6'
+          }`}
+        >
+          <span className="m3-body-medium">{snackbar.message}</span>
+          <div className="flex items-center gap-1 shrink-0">
+            {snackbar.actionLabel && snackbar.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = snackbar.onAction;
+                  dismissSnackbar();
+                  fn?.();
+                }}
+                className="m3-label-large text-inverse-primary px-2.5 py-1 min-h-[40px] rounded-full"
+              >
+                {snackbar.actionLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={dismissSnackbar}
+              className="m3-label-large text-inverse-on-surface/80 px-2 py-1 min-h-[40px] rounded-full"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

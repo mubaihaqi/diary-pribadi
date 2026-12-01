@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAppStore, type TabUtama } from '../stores/useAppStore';
 import { MaterialIcon } from './MaterialIcon';
 
@@ -15,20 +15,10 @@ export function AppShell({ children }: AppShellProps) {
   const activeTab = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const isOnline = useAppStore((s) => s.isOnline);
-  const snackbarMessage = useAppStore((s) => s.snackbarMessage);
-  const showSnackbar = useAppStore((s) => s.showSnackbar);
-  const dismissSnackbar = useAppStore((s) => s.dismissSnackbar);
+  const openNewCatatan = useAppStore((s) => s.openNewCatatan);
+  const openSearch = useAppStore((s) => s.openSearch);
 
   const [isScrolled, setIsScrolled] = useState(false);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!snackbarMessage) return undefined;
-    const timer = window.setTimeout(() => {
-      dismissSnackbar();
-    }, 3500);
-    return () => window.clearTimeout(timer);
-  }, [snackbarMessage, dismissSnackbar]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -37,14 +27,6 @@ export function AppShell({ children }: AppShellProps) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  const handleTambahCatatan = () => {
-    showSnackbar('Editor catatan akan hadir pada Tahap 2.');
-  };
-
-  const handleCariCatatan = () => {
-    showSnackbar('Pencarian catatan akan hadir pada Tahap 2.');
-  };
 
   return (
     <div className="min-h-dvh bg-surface text-on-surface flex">
@@ -55,7 +37,7 @@ export function AppShell({ children }: AppShellProps) {
       >
         <button
           type="button"
-          onClick={handleTambahCatatan}
+          onClick={() => openNewCatatan()}
           aria-label="Buat catatan baru"
           className="w-14 h-14 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center shadow-[var(--elevation-fab)] m3-state"
         >
@@ -116,7 +98,11 @@ export function AppShell({ children }: AppShellProps) {
                   ? 'bg-surface-container-high text-ok'
                   : 'bg-surface-container-high text-warn'
               }`}
-              title={isOnline ? 'Perangkat terhubung internet (penyimpanan lokal aktif)' : 'Mode offline aktif'}
+              title={
+                isOnline
+                  ? 'Perangkat terhubung internet (penyimpanan lokal aktif)'
+                  : 'Mode offline aktif'
+              }
             >
               <MaterialIcon name={isOnline ? 'cloud_done' : 'cloud_off'} className="text-[16px]" />
               <span>{isOnline ? 'Lokal siap' : 'Offline'}</span>
@@ -125,7 +111,7 @@ export function AppShell({ children }: AppShellProps) {
             {activeTab === 'beranda' && (
               <button
                 type="button"
-                onClick={handleCariCatatan}
+                onClick={openSearch}
                 aria-label="Cari catatan"
                 className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant m3-state"
               >
@@ -146,10 +132,7 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         )}
 
-        <main
-          ref={scrollContainerRef}
-          className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-2 pb-28 tablet:pb-10 animate-fade-through"
-        >
+        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-2 pb-28 tablet:pb-10 animate-fade-through">
           {children}
         </main>
       </div>
@@ -158,7 +141,7 @@ export function AppShell({ children }: AppShellProps) {
       {activeTab === 'beranda' && (
         <button
           type="button"
-          onClick={handleTambahCatatan}
+          onClick={() => openNewCatatan()}
           aria-label="Buat catatan baru"
           className="tablet:hidden fixed right-4 bottom-24 z-30 w-14 h-14 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center shadow-[var(--elevation-fab)] m3-state"
         >
@@ -201,24 +184,6 @@ export function AppShell({ children }: AppShellProps) {
           );
         })}
       </nav>
-
-      {/* Snackbar M3 */}
-      {snackbarMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed left-4 right-4 tablet:left-auto tablet:right-6 tablet:max-w-md bottom-24 tablet:bottom-6 z-40 rounded-md bg-inverse-surface text-inverse-on-surface px-4 py-3 shadow-[var(--elevation-dialog)] flex items-center justify-between gap-3"
-        >
-          <span className="m3-body-medium">{snackbarMessage}</span>
-          <button
-            type="button"
-            onClick={dismissSnackbar}
-            className="m3-label-large text-inverse-primary px-2 py-1 min-h-[40px] rounded-full shrink-0"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
     </div>
   );
 }

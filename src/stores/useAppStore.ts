@@ -1,16 +1,48 @@
 import { create } from 'zustand';
-import { deleteMetaValue, getMetaValue, META_KEYS, setMetaValue } from '../db/database';
+import {
+  listActiveCatatan,
+  listDeletedCatatan,
+  moveCatatanToTrash,
+  restoreCatatanFromTrash,
+  saveCatatan,
+  type SaveCatatanInput,
+} from '../db/catatanRepo';
+import {
+  deleteMetaValue,
+  getMetaValue,
+  META_KEYS,
+  setMetaValue,
+  type CatatanRecord,
+} from '../db/database';
 import { hashPin, verifyPin } from '../utils/pinCrypto';
 import {
   getCooldownRemainingSeconds,
   registerFailedPinAttempt,
   shouldAutoLock,
 } from '../utils/pinLockPolicy';
+import { getTodayIsoDate } from '../utils/tanggal';
 
 export type TabUtama = 'beranda' | 'profil';
 export type FilterKategori = 'Semua' | 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type ModeTampilanBeranda = 'grid' | 'kalender';
 export type AuthStage = 'loading' | 'setup-pin' | 'locked' | 'unlocked';
+
+export type ActiveScreen =
+  | { name: 'main' }
+  | {
+      name: 'editor';
+      catatanId: string | null;
+      initialMode: 'lihat' | 'edit';
+      defaultDate?: string;
+    }
+  | { name: 'search' }
+  | { name: 'sampah' };
+
+export interface SnackbarState {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
 
 interface AppState {
   authStage: AuthStage;
@@ -20,10 +52,16 @@ interface AppState {
   lastBackgroundAt: number | null;
 
   activeTab: TabUtama;
+  activeScreen: ActiveScreen;
   filterKategori: FilterKategori;
   modeTampilan: ModeTampilanBeranda;
+  selectedCalendarDate: string;
   isOnline: boolean;
-  snackbarMessage: string | null;
+  snackbar: SnackbarState | null;
+
+  catatanList: CatatanRecord[];
+  sampahList: CatatanRecord[];
+  isLoadingNotes: boolean;
 
   initializeApp: () => Promise<void>;
   setupPin: (pin: string) => Promise<void>;
@@ -33,11 +71,23 @@ interface AppState {
   checkAutoLockOnForeground: () => Promise<void>;
   resetLocalPinForTesting: () => Promise<void>;
 
+  loadNotes: () => Promise<void>;
+  saveCatatanLocal: (input: SaveCatatanInput) => Promise<CatatanRecord>;
+  trashCatatan: (id: string) => Promise<void>;
+  restoreCatatan: (id: string) => Promise<void>;
+
   setActiveTab: (tab: TabUtama) => void;
+  openNewCatatan: (defaultDate?: string) => void;
+  openExistingCatatan: (id: string) => void;
+  openSearch: () => void;
+  openSampah: () => void;
+  closeSubScreen: () => void;
+
   setFilterKategori: (kategori: FilterKategori) => void;
   setModeTampilan: (mode: ModeTampilanBeranda) => void;
+  setSelectedCalendarDate: (isoDate: string) => void;
   setOnlineStatus: (online: boolean) => void;
-  showSnackbar: (message: string) => void;
+  showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
   dismissSnackbar: () => void;
 }
 
@@ -74,10 +124,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   lastBackgroundAt: null,
 
   activeTab: 'beranda',
+  activeScreen: { name: 'main' },
   filterKategori: 'Semua',
   modeTampilan: 'grid',
+  selectedCalendarDate: getTodayIsoDate(),
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
-  snackbarMessage: null,
+  snackbar: null,
+
+  catatanList: [],
+  sampahList: [],
+  isLoadingNotes: false,
 
   initializeApp: async () => {
     try {
@@ -90,7 +146,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       const failedAttempts = storedAttempts ? Number.parseInt(storedAttempts, 10) || 0 : 0;
       const cooldownUntil = storedCooldown ? Number.parseInt(storedCooldown, 10) || 0 : 0;
 
-      // Pastikan cooldown yang sudah lewat dibersihkan
       const activeCooldownUntil = cooldownUntil > Date.now() ? cooldownUntil : 0;
       if (cooldownUntil > 0 && activeCooldownUntil === 0) {
         await deleteMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL);
@@ -125,8 +180,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       cooldownUntil: 0,
       lastBackgroundAt: null,
       authStage: 'unlocked',
-      snackbarMessage: 'PIN 6 angka berhasil disimpan.',
+      snackbar: { message: 'PIN 6 angka berhasil disimpan.' },
     });
+    await get().loadNotes();
   },
 
   submitPin: async (pin: string) => {
@@ -160,6 +216,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         lastBackgroundAt: null,
         authStage: 'unlocked',
       });
+      await get().loadNotes();
       return { ok: true };
     }
 
@@ -233,7 +290,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({
         authStage: 'locked',
         lastBackgroundAt: null,
-        snackbarMessage: 'Aplikasi dikunci otomatis setelah 5 menit tidak aktif.',
+        snackbar: { message: 'Aplikasi dikunci otomatis setelah 5 menit tidak aktif.' },
       });
       return;
     }
@@ -257,14 +314,100 @@ export const useAppStore = create<AppState>((set, get) => ({
       cooldownUntil: 0,
       lastBackgroundAt: null,
       authStage: 'setup-pin',
-      snackbarMessage: 'PIN lokal direset. Silakan buat PIN 6 angka baru.',
+      snackbar: { message: 'PIN lokal direset. Silakan buat PIN 6 angka baru.' },
     });
   },
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
+  loadNotes: async () => {
+    set({ isLoadingNotes: true });
+    try {
+      const [active, deleted] = await Promise.all([
+        listActiveCatatan(),
+        listDeletedCatatan(),
+      ]);
+      set({
+        catatanList: active,
+        sampahList: deleted,
+        isLoadingNotes: false,
+      });
+    } catch {
+      set({ isLoadingNotes: false });
+    }
+  },
+
+  saveCatatanLocal: async (input) => {
+    const saved = await saveCatatan(input);
+    const [active, deleted] = await Promise.all([
+      listActiveCatatan(),
+      listDeletedCatatan(),
+    ]);
+    set({ catatanList: active, sampahList: deleted });
+    return saved;
+  },
+
+  trashCatatan: async (id) => {
+    await moveCatatanToTrash(id);
+    const [active, deleted] = await Promise.all([
+      listActiveCatatan(),
+      listDeletedCatatan(),
+    ]);
+    set({
+      catatanList: active,
+      sampahList: deleted,
+      activeScreen: { name: 'main' },
+      snackbar: {
+        message: 'Catatan dipindahkan ke Sampah.',
+        actionLabel: 'Urungkan',
+        onAction: () => {
+          void get().restoreCatatan(id);
+        },
+      },
+    });
+  },
+
+  restoreCatatan: async (id) => {
+    await restoreCatatanFromTrash(id);
+    const [active, deleted] = await Promise.all([
+      listActiveCatatan(),
+      listDeletedCatatan(),
+    ]);
+    set({
+      catatanList: active,
+      sampahList: deleted,
+      snackbar: { message: 'Catatan berhasil dipulihkan.' },
+    });
+  },
+
+  setActiveTab: (tab) => set({ activeTab: tab, activeScreen: { name: 'main' } }),
+
+  openNewCatatan: (defaultDate) =>
+    set({
+      activeScreen: {
+        name: 'editor',
+        catatanId: null,
+        initialMode: 'edit',
+        defaultDate: defaultDate ?? getTodayIsoDate(),
+      },
+    }),
+
+  openExistingCatatan: (id) =>
+    set({
+      activeScreen: {
+        name: 'editor',
+        catatanId: id,
+        initialMode: 'lihat',
+      },
+    }),
+
+  openSearch: () => set({ activeScreen: { name: 'search' } }),
+  openSampah: () => set({ activeScreen: { name: 'sampah' } }),
+  closeSubScreen: () => set({ activeScreen: { name: 'main' } }),
+
   setFilterKategori: (kategori) => set({ filterKategori: kategori }),
   setModeTampilan: (mode) => set({ modeTampilan: mode }),
+  setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
   setOnlineStatus: (online) => set({ isOnline: online }),
-  showSnackbar: (message) => set({ snackbarMessage: message }),
-  dismissSnackbar: () => set({ snackbarMessage: null }),
+  showSnackbar: (message, actionLabel, onAction) =>
+    set({ snackbar: { message, actionLabel, onAction } }),
+  dismissSnackbar: () => set({ snackbar: null }),
 }));

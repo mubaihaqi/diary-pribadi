@@ -26,7 +26,8 @@
 
   button:focus-visible,
   a:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  textarea:focus-visible {
     outline: 2px solid var(--md-primary);
     outline-offset: 2px;
   }
@@ -137,6 +138,69 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
+}
+
+/* Tipografi isi catatan (DESAIN.md bagian 3: isiCatatan 17px/28px; Script 2px lebih besar) */
+.catatan-content {
+  font-size: 17px;
+  line-height: 28px;
+  font-weight: 400;
+  word-break: break-word;
+}
+
+.catatan-content.font-sans {
+  font-family: 'Roboto', system-ui, sans-serif;
+}
+
+.catatan-content.font-serif {
+  font-family: 'Lora', Georgia, serif;
+}
+
+.catatan-content.font-script {
+  font-family: 'Caveat', cursive;
+  font-size: 19px;
+  line-height: 30px;
+}
+
+.catatan-content p {
+  margin: 0 0 0.75em;
+}
+
+.catatan-content p:last-child {
+  margin-bottom: 0;
+}
+
+.catatan-content [data-indent='1'] {
+  padding-left: 1.5rem;
+}
+.catatan-content [data-indent='2'] {
+  padding-left: 3rem;
+}
+.catatan-content [data-indent='3'] {
+  padding-left: 4.5rem;
+}
+.catatan-content [data-indent='4'] {
+  padding-left: 6rem;
+}
+.catatan-content [data-indent='5'] {
+  padding-left: 7.5rem;
+}
+.catatan-content [data-indent='6'] {
+  padding-left: 9rem;
+}
+
+.catatan-content .ProseMirror {
+  outline: none;
+  min-height: 260px;
+}
+
+.catatan-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--md-on-surface-variant);
+  opacity: 0.6;
+  float: left;
+  height: 0;
+  pointer-events: none;
 }
 
 @keyframes pin-shake {
