@@ -1,0 +1,299 @@
+import { useEffect, useState } from 'react';
+import { useAppStore } from '../stores/useAppStore';
+import { getCooldownRemainingSeconds } from '../utils/pinLockPolicy';
+import { dapatkanSapaan } from '../utils/tanggal';
+import { MaterialIcon } from './MaterialIcon';
+
+const DIGIT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+export function PinLockScreen() {
+  const authStage = useAppStore((s) => s.authStage);
+  const cooldownUntil = useAppStore((s) => s.cooldownUntil);
+  const setupPin = useAppStore((s) => s.setupPin);
+  const submitPin = useAppStore((s) => s.submitPin);
+  const resetLocalPinForTesting = useAppStore((s) => s.resetLocalPinForTesting);
+
+  const isSetup = authStage === 'setup-pin';
+  const [setupStep, setSetupStep] = useState<'create' | 'confirm'>('create');
+  const [firstPin, setFirstPin] = useState('');
+  const [digits, setDigits] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [shake, setShake] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [cooldownSec, setCooldownSec] = useState(() => getCooldownRemainingSeconds(cooldownUntil));
+  const [showForgotDialog, setShowForgotDialog] = useState(false);
+
+  useEffect(() => {
+    const updateRemaining = () => {
+      setCooldownSec(getCooldownRemainingSeconds(cooldownUntil));
+    };
+    updateRemaining();
+    if (cooldownUntil <= Date.now()) return undefined;
+    const timer = window.setInterval(updateRemaining, 500);
+    return () => window.clearInterval(timer);
+  }, [cooldownUntil]);
+
+  useEffect(() => {
+    setDigits('');
+    setFirstPin('');
+    setSetupStep('create');
+    setErrorMsg(null);
+  }, [authStage]);
+
+  const triggerShake = (message: string) => {
+    setErrorMsg(message);
+    setShake(true);
+    window.setTimeout(() => setShake(false), 360);
+  };
+
+  const handleCompleteSixDigits = async (pinValue: string) => {
+    if (isBusy) return;
+
+    if (isSetup) {
+      if (setupStep === 'create') {
+        setFirstPin(pinValue);
+        setDigits('');
+        setErrorMsg(null);
+        setSetupStep('confirm');
+        return;
+      }
+
+      if (pinValue !== firstPin) {
+        setFirstPin('');
+        setDigits('');
+        setSetupStep('create');
+        triggerShake('PIN konfirmasi tidak cocok. Silakan buat ulang 6 angka.');
+        return;
+      }
+
+      setIsBusy(true);
+      try {
+        await setupPin(pinValue);
+      } catch {
+        setDigits('');
+        triggerShake('Gagal menyimpan PIN di perangkat. Coba ulangi lagi.');
+      } finally {
+        setIsBusy(false);
+      }
+      return;
+    }
+
+    setIsBusy(true);
+    try {
+      const result = await submitPin(pinValue);
+      if (!result.ok) {
+        setDigits('');
+        triggerShake(result.errorMessage ?? 'PIN tidak sesuai.');
+      }
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleDigitPress = (digit: string) => {
+    if (isBusy || cooldownSec > 0 || showForgotDialog) return;
+    if (digits.length >= 6) return;
+    setErrorMsg(null);
+    const next = digits + digit;
+    setDigits(next);
+    if (next.length === 6) {
+      void handleCompleteSixDigits(next);
+    }
+  };
+
+  const handleBackspace = () => {
+    if (isBusy || cooldownSec > 0 || showForgotDialog) return;
+    setErrorMsg(null);
+    setDigits((prev) => prev.slice(0, -1));
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (showForgotDialog) return;
+      if (/^\d$/.test(event.key)) {
+        event.preventDefault();
+        handleDigitPress(event.key);
+      } else if (event.key === 'Backspace') {
+        event.preventDefault();
+        handleBackspace();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const titleText = isSetup
+    ? setupStep === 'create'
+      ? 'Buat PIN 6 angka'
+      : 'Konfirmasi PIN 6 angka'
+    : 'Masukkan PIN 6 angka';
+
+  const subtitleText = isSetup
+    ? setupStep === 'create'
+      ? 'PIN digunakan untuk menjaga jurnal pribadimu tetap aman.'
+      : 'Masukkan kembali 6 angka PIN yang sama.'
+    : `${dapatkanSapaan()}, buka diarimu dengan PIN.`;
+
+  return (
+    <main className="min-h-dvh bg-surface text-on-surface flex flex-col items-center justify-between px-6 py-8 select-none">
+      <header className="w-full max-w-sm flex flex-col items-center text-center pt-4 gap-3">
+        <div className="w-12 h-12 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
+          <MaterialIcon name={isSetup ? 'lock_open' : 'lock'} />
+        </div>
+        <div className="space-y-1">
+          <p className="m3-label-medium text-primary tracking-wide uppercase">Diary Pribadi</p>
+          <h1 className="m3-headline-small text-on-surface">{titleText}</h1>
+          <p className="m3-body-medium text-on-surface-variant">{subtitleText}</p>
+        </div>
+      </header>
+
+      <section className="w-full max-w-xs flex flex-col items-center gap-6 my-auto py-6">
+        {/* 6 indikator titik PIN */}
+        <div
+          className={`flex items-center justify-center gap-4 ${shake ? 'animate-pin-shake' : ''}`}
+          role="status"
+          aria-label={`Sudah terisi ${digits.length} dari 6 angka PIN`}
+        >
+          {Array.from({ length: 6 }, (_, index) => {
+            const filled = index < digits.length;
+            return (
+              <span
+                key={index}
+                className={`w-4 h-4 rounded-full transition-all duration-150 ${
+                  filled
+                    ? 'bg-primary scale-110'
+                    : 'bg-surface-container-highest border border-outline'
+                }`}
+              />
+            );
+          })}
+        </div>
+
+        {/* Pesan error / jeda */}
+        <div className="min-h-[40px] flex items-center justify-center text-center px-2">
+          {cooldownSec > 0 ? (
+            <p className="m3-body-medium text-error flex items-center gap-1.5" role="alert">
+              <MaterialIcon name="timer" className="text-[18px]" />
+              <span>Terlalu banyak percobaan salah. Tunggu {cooldownSec} detik.</span>
+            </p>
+          ) : errorMsg ? (
+            <p className="m3-body-medium text-error flex items-center gap-1.5" role="alert">
+              <MaterialIcon name="error" className="text-[18px]" />
+              <span>{errorMsg}</span>
+            </p>
+          ) : isSetup && setupStep === 'confirm' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSetupStep('create');
+                setFirstPin('');
+                setDigits('');
+                setErrorMsg(null);
+              }}
+              className="m3-label-large text-primary px-3 py-2 min-h-[48px] rounded-full m3-state"
+            >
+              Ubah PIN pertama
+            </button>
+          ) : (
+            <span className="m3-body-medium text-on-surface-variant opacity-0" aria-hidden="true">
+              .
+            </span>
+          )}
+        </div>
+
+        {/* Keypad 3x4 tombol bulat 72px */}
+        <div className="grid grid-cols-3 gap-x-6 gap-y-4 justify-items-center">
+          {DIGIT_KEYS.map((digit) => (
+            <button
+              key={digit}
+              type="button"
+              disabled={isBusy || cooldownSec > 0}
+              onClick={() => handleDigitPress(digit)}
+              aria-label={`Angka ${digit}`}
+              className="w-[72px] h-[72px] rounded-full bg-surface-container-high text-on-surface m3-title-large flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
+            >
+              {digit}
+            </button>
+          ))}
+
+          <div className="w-[72px] h-[72px]" aria-hidden="true" />
+
+          <button
+            type="button"
+            disabled={isBusy || cooldownSec > 0}
+            onClick={() => handleDigitPress('0')}
+            aria-label="Angka 0"
+            className="w-[72px] h-[72px] rounded-full bg-surface-container-high text-on-surface m3-title-large flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
+          >
+            0
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy || cooldownSec > 0 || digits.length === 0}
+            onClick={handleBackspace}
+            aria-label="Hapus angka"
+            className="w-[72px] h-[72px] rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center m3-state disabled:opacity-40 disabled:pointer-events-none"
+          >
+            <MaterialIcon name="backspace" />
+          </button>
+        </div>
+      </section>
+
+      <footer className="w-full max-w-sm flex justify-center pb-2">
+        {!isSetup ? (
+          <button
+            type="button"
+            onClick={() => setShowForgotDialog(true)}
+            className="m3-label-large text-primary px-4 min-h-[48px] rounded-full m3-state"
+          >
+            Lupa PIN
+          </button>
+        ) : (
+          <p className="m3-body-medium text-on-surface-variant text-center">
+            PIN disimpan aman secara lokal di perangkatmu.
+          </p>
+        )}
+      </footer>
+
+      {showForgotDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dialog-lupa-pin-title"
+        >
+          <div className="w-full max-w-sm rounded-xl bg-surface-container-high text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+            <h2 id="dialog-lupa-pin-title" className="m3-title-large">
+              Lupa PIN?
+            </h2>
+            <p className="m3-body-medium text-on-surface-variant">
+              Pemulihan PIN melalui verifikasi Login Google akan aktif pada tahap integrasi Google
+              (Tahap 3 dan 6). Untuk pengujian lokal pada Tahap 1 saat ini, kamu dapat mengatur
+              ulang PIN lokal di perangkat ini.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowForgotDialog(false)}
+                className="m3-label-large text-primary px-4 h-12 rounded-full m3-state"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForgotDialog(false);
+                  void resetLocalPinForTesting();
+                }}
+                className="m3-label-large bg-error-container text-on-error-container px-4 h-12 rounded-full m3-state"
+              >
+                Reset PIN lokal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

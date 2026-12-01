@@ -1,0 +1,92 @@
+import Dexie, { type Table } from 'dexie';
+
+export type KategoriCatatan = 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
+export type FontCatatan = 'Sans' | 'Serif' | 'Script';
+
+export interface CatatanRecord {
+  id: string;
+  tanggal: string;
+  kategori: KategoriCatatan;
+  judul: string;
+  kontenHtml: string;
+  teksPolos: string;
+  font: FontCatatan;
+  lampiranIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  isDeleted: boolean;
+  deletedAt: string | null;
+}
+
+export interface MediaRecord {
+  id: string;
+  catatanId: string;
+  tipe: 'foto' | 'audio' | 'profil';
+  namaFile: string;
+  mimeType: string;
+  ukuran: number;
+  driveFileId: string | null;
+  statusUnggah: 'lokal' | 'mengunggah' | 'tersinkron' | 'gagal';
+  blob?: Blob;
+  createdAt: string;
+}
+
+export interface OutboxRecord {
+  id: string;
+  entitas: 'catatan' | 'media' | 'settings';
+  entitasId: string;
+  aksi: 'upsert' | 'delete';
+  payloadJson: string;
+  percobaan: number;
+  berikutnyaPada: number;
+  createdAt: string;
+}
+
+export interface MetaRecord {
+  key: string;
+  value: string;
+  updatedAt: number;
+}
+
+class DiaryDatabase extends Dexie {
+  catatan!: Table<CatatanRecord, string>;
+  media!: Table<MediaRecord, string>;
+  outbox!: Table<OutboxRecord, string>;
+  meta!: Table<MetaRecord, string>;
+
+  constructor() {
+    super('diary-pribadi-db');
+    this.version(1).stores({
+      catatan: 'id, tanggal, kategori, updatedAt, isDeleted',
+      media: 'id, catatanId, tipe, statusUnggah',
+      outbox: 'id, entitas, entitasId, berikutnyaPada',
+      meta: 'key',
+    });
+  }
+}
+
+export const db = new DiaryDatabase();
+
+export const META_KEYS = {
+  PIN_HASH: 'pin_hash',
+  PIN_FAILED_ATTEMPTS: 'pin_failed_attempts',
+  PIN_COOLDOWN_UNTIL: 'pin_cooldown_until',
+  LAST_BACKGROUND_AT: 'last_background_at',
+} as const;
+
+export async function getMetaValue(key: string): Promise<string | null> {
+  const row = await db.meta.get(key);
+  return row ? row.value : null;
+}
+
+export async function setMetaValue(key: string, value: string): Promise<void> {
+  await db.meta.put({
+    key,
+    value,
+    updatedAt: Date.now(),
+  });
+}
+
+export async function deleteMetaValue(key: string): Promise<void> {
+  await db.meta.delete(key);
+}
