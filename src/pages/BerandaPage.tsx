@@ -75,67 +75,81 @@ export function BerandaPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-5">
       {/* Header sapaan, tanggal & avatar profil */}
-      <section className="flex items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <h2 className="m3-headline-small text-on-surface">{sapaan}</h2>
-          <p className="m3-body-medium text-on-surface-variant capitalize">{tanggalLabel}</p>
+      <section className="w-full min-w-0 flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <h2 className="m3-headline-small text-on-surface truncate">{sapaan}</h2>
+          <p className="m3-body-medium text-on-surface-variant capitalize truncate">
+            {tanggalLabel}
+          </p>
         </div>
 
         <button
           type="button"
           onClick={() => setActiveTab('profil')}
           aria-label="Buka halaman Profil"
-          className="w-12 h-12 rounded-full bg-surface-container-high border border-outline-variant text-primary flex items-center justify-center shrink-0 overflow-hidden m3-state"
+          className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 m3-state"
         >
-          {googlePhotoUrl ? (
-            <img
-              src={googlePhotoUrl}
-              alt="Foto profil Google"
-              className="w-full h-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <MaterialIcon name="person" />
-          )}
+          <span className="w-11 h-11 rounded-full bg-surface-container-high ring-1 ring-outline-variant/60 text-primary flex items-center justify-center overflow-hidden">
+            {googlePhotoUrl ? (
+              <img
+                src={googlePhotoUrl}
+                alt="Foto profil Google"
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <MaterialIcon name="person" />
+            )}
+          </span>
         </button>
       </section>
 
-      {/* Pita ajakan hubungkan Google atau perbarui sesi jika token habis */}
+      {/* Banner status Google yang ringkas dan ringan */}
       {!googleConnected ? (
-        <section className="rounded-lg bg-surface-container-high border border-outline-variant/60 p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="m3-title-small text-on-surface">Simpan & sinkronkan ke Google Drive</p>
-            <p className="m3-body-medium text-on-surface-variant">
-              Hubungkan akun Google agar catatan dan PIN 6 angka selaras di HP dan tablet.
-            </p>
+        <section className="w-full rounded-lg bg-surface-container border border-outline-variant/40 p-3.5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+              <MaterialIcon name="cloud_upload" className="text-[20px]" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <p className="m3-title-small text-on-surface">Simpan & sinkronkan ke Google Drive</p>
+              <p className="m3-body-medium text-on-surface-variant">
+                Selaraskan catatan dan PIN 6 angka di HP dan tablet.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             disabled={isConnectingGoogle || !isOnline}
             onClick={() => void handleGoogleAction('connect')}
-            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 m3-state disabled:opacity-45"
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto m3-state disabled:opacity-45"
           >
             <MaterialIcon name="login" className="text-[18px]" />
             <span>{isConnectingGoogle ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
           </button>
         </section>
       ) : syncStatus === 'perlu-login' && isOnline ? (
-        <section className="rounded-lg bg-tertiary-container text-on-tertiary-container p-4 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <p className="m3-title-small">Sesi Google perlu diperbarui</p>
-            <p className="m3-body-medium opacity-90">
-              {outboxCount > 0
-                ? `${outboxCount} perubahan tetap aman di antrean lokal. Perbarui sesi untuk melanjutkan sinkronisasi.`
-                : 'Masuk ulang singkat untuk menyinkronkan pembaruan dari perangkat lain.'}
-            </p>
+        <section className="w-full rounded-lg bg-surface-container-high border border-tertiary/35 p-3.5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0">
+              <MaterialIcon name="key_off" className="text-[20px]" />
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <p className="m3-title-small text-on-surface">Sesi Google perlu diperbarui</p>
+              <p className="m3-body-medium text-on-surface-variant">
+                {outboxCount > 0
+                  ? `${outboxCount} perubahan aman di antrean lokal. Perbarui sesi untuk sinkronisasi.`
+                  : 'Masuk ulang singkat untuk menyinkronkan pembaruan perangkat lain.'}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             disabled={isConnectingGoogle}
             onClick={() => void handleGoogleAction('refresh')}
-            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 m3-state disabled:opacity-45"
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto m3-state disabled:opacity-45"
           >
             <MaterialIcon name="refresh" className="text-[18px]" />
             <span>{isConnectingGoogle ? 'Memproses…' : 'Perbarui sesi'}</span>
@@ -146,31 +160,32 @@ export function BerandaPage() {
       {/* Kartu Kata Motivasi (primaryContainer + serif miring) */}
       <section
         aria-label="Kata motivasi hari ini"
-        className="rounded-lg bg-primary-container text-on-primary-container p-4 flex items-start justify-between gap-3"
+        className="w-full rounded-lg bg-primary-container text-on-primary-container border border-primary/15 px-4 pt-3.5 pb-4 tablet:px-5 tablet:py-4 space-y-1.5"
       >
-        <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 m3-label-medium opacity-90">
             <MaterialIcon name="auto_awesome" className="text-[16px]" />
             <span>Kata motivasi</span>
           </div>
-          <p className="font-serif italic text-[16px] leading-[24px]">“{kutipan.teks}”</p>
+
+          <button
+            type="button"
+            onClick={handleGantiKutipan}
+            aria-label="Acak kutipan motivasi lain"
+            title="Ganti kutipan"
+            className="w-12 h-12 -mr-2 -my-2 rounded-full flex items-center justify-center shrink-0 m3-state"
+          >
+            <MaterialIcon name="refresh" className="text-[20px]" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleGantiKutipan}
-          aria-label="Acak kutipan motivasi lain"
-          title="Ganti kutipan"
-          className="w-12 h-12 -mr-2 -mt-1 rounded-full flex items-center justify-center shrink-0 m3-state"
-        >
-          <MaterialIcon name="refresh" />
-        </button>
+        <p className="font-serif italic text-[16px] leading-[25px]">“{kutipan.teks}”</p>
       </section>
 
-      {/* Filter chip kategori & Segmented button Grid/Kalender */}
-      <section className="flex flex-col tablet:flex-row tablet:items-center tablet:justify-between gap-3">
+      {/* Filter chip kategori (wrap tanpa scrollbar) & Segmented button Grid/Kalender */}
+      <section className="w-full min-w-0 flex flex-col tablet:flex-row tablet:items-center tablet:justify-between gap-3">
         <div
-          className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1"
+          className="w-full tablet:w-auto flex flex-wrap items-center gap-2"
           role="group"
           aria-label="Filter kategori catatan"
         >
@@ -188,11 +203,11 @@ export function BerandaPage() {
                     ? { backgroundColor: meta.bgVar, color: meta.colorVar }
                     : undefined
                 }
-                className={`h-8 min-w-[48px] px-3 rounded-sm inline-flex items-center gap-1.5 shrink-0 m3-label-medium transition-colors m3-state ${
+                className={`h-9 min-w-[48px] px-3.5 rounded-sm inline-flex items-center gap-1.5 whitespace-nowrap m3-label-medium transition-colors m3-state ${
                   selected
                     ? 'bg-secondary-container text-on-secondary-container'
                     : kat === 'Semua'
-                      ? 'bg-surface-container-high text-on-surface-variant border border-outline-variant'
+                      ? 'bg-surface-container-high text-on-surface-variant border border-outline-variant/60'
                       : ''
                 }`}
               >
@@ -211,7 +226,7 @@ export function BerandaPage() {
         <div
           role="group"
           aria-label="Mode tampilan daftar catatan"
-          className="inline-flex h-10 rounded-full border border-outline overflow-hidden self-start shrink-0"
+          className="w-full tablet:w-auto grid grid-cols-2 tablet:inline-flex h-10 rounded-full border border-outline overflow-hidden shrink-0"
         >
           {SEGMEN_TAMPILAN.map((segmen, idx) => {
             const active = modeTampilan === segmen.id;
@@ -221,7 +236,7 @@ export function BerandaPage() {
                 type="button"
                 onClick={() => setModeTampilan(segmen.id)}
                 aria-pressed={active}
-                className={`px-4 h-full inline-flex items-center gap-1.5 m3-label-large transition-colors m3-state ${
+                className={`px-4 h-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap m3-label-large transition-colors m3-state ${
                   idx > 0 ? 'border-l border-outline' : ''
                 } ${
                   active
@@ -247,13 +262,13 @@ export function BerandaPage() {
           onCreateForDate={(isoDate) => openNewCatatan(isoDate)}
         />
       ) : isLoadingNotes ? (
-        <div className="grid grid-cols-2 tablet:grid-cols-3 desktop:grid-cols-4 gap-3" aria-busy="true">
+        <div className="w-full grid grid-cols-2 tablet:grid-cols-3 desktop:grid-cols-4 gap-3" aria-busy="true">
           {Array.from({ length: 4 }, (_, idx) => (
             <div key={idx} className="h-36 rounded-md bg-surface-container-high animate-pulse" />
           ))}
         </div>
       ) : filteredNotes.length === 0 ? (
-        <section className="rounded-lg bg-surface-container-low border border-outline-variant/50 px-6 py-12 flex flex-col items-center text-center gap-4">
+        <section className="w-full rounded-lg bg-surface-container-low border border-outline-variant/50 px-6 py-12 flex flex-col items-center text-center gap-4">
           <div className="w-16 h-16 rounded-xl bg-surface-container-high text-primary flex items-center justify-center">
             <MaterialIcon name="edit_note" className="text-[32px]" />
           </div>
@@ -281,7 +296,14 @@ export function BerandaPage() {
           </button>
         </section>
       ) : (
-        <section aria-label="Daftar catatan" className="columns-2 tablet:columns-3 desktop:columns-4 gap-3 space-y-3">
+        <section
+          aria-label="Daftar catatan"
+          className={
+            filteredNotes.length === 1
+              ? 'w-full grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3'
+              : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3'
+          }
+        >
           {filteredNotes.map((note) => (
             <CatatanCard
               key={note.id}

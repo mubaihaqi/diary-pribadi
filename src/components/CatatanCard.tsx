@@ -46,14 +46,14 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
         : 'font-sans';
 
   return (
-    <article className="break-inside-avoid">
+    <article className="break-inside-avoid mb-3 last:mb-0">
       <button
         type="button"
         onClick={() => onOpen(catatan)}
-        className="w-full text-left rounded-md bg-surface-container-high p-3.5 space-y-2.5 m3-state block"
+        className="w-full text-left rounded-md bg-surface-container-high border border-outline-variant/30 p-3.5 space-y-2 m3-state block"
       >
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="m3-label-medium text-on-surface-variant">
+          <span className="m3-label-medium text-on-surface-variant whitespace-nowrap">
             {formatTanggalCatatan(catatan.tanggal)}
           </span>
           <KategoriChip kategori={catatan.kategori} size="sm" />
@@ -68,7 +68,7 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
             <HighlightedText text={previewTeks} query={highlightQuery} />
           </p>
         ) : (
-          <p className="m3-body-medium text-on-surface-variant/60 italic">Belum ada isi teks</p>
+          <p className="m3-body-medium text-on-surface-variant/65 italic">Belum ada isi teks</p>
         )}
       </button>
     </article>

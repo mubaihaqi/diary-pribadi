@@ -94,7 +94,7 @@ export function SearchView() {
 
           {/* Filter chip kategori */}
           <div
-            className="flex items-center gap-2 overflow-x-auto pb-0.5"
+            className="flex flex-wrap items-center gap-2"
             role="group"
             aria-label="Filter kategori pencarian"
           >
@@ -191,7 +191,13 @@ export function SearchView() {
             </p>
           </div>
         ) : (
-          <div className="columns-2 tablet:columns-3 desktop:columns-4 gap-3 space-y-3">
+          <div
+            className={
+              results.length === 1
+                ? 'w-full grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3'
+                : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3'
+            }
+          >
             {results.map((note) => (
               <CatatanCard
                 key={note.id}

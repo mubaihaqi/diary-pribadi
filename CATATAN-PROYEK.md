@@ -48,6 +48,7 @@ Tahap 3 — Login Google & Sinkron (Google Cloud & `VITE_GOOGLE_CLIENT_ID` terpa
 - `2026-12-01` | Fondasi Tahap 1 (React 18 + Tailwind v3 + Dexie + PBKDF2 PIN) | Menggunakan React 18.3.1 agar kompatibel mulus dengan Tiptap di Tahap 2; hash PIN memakai PBKDF2-SHA256 100.000 iterasi + salt acak; ikon `material-symbols/rounded.css` dan font `Roboto`/`Lora`/`Caveat` dibundel offline (`maximumFileSizeToCacheInBytes` 5 MiB di Workbox).
 - `2026-12-01` | Catatan lokal Tahap 2 (Tiptap + DOMPurify + Zod + Outbox) | Indent memakai atribut aman `data-indent` (1..6) dan `DOMPurify` membatasi `style` hanya untuk `text-align`; setiap tulis/hapus mencatat entri `outbox` idempoten per catatan; Sampah hanya menggunakan *soft delete* dengan tombol Pulihkan.
 - `2026-12-01` | Login Google & Sinkron Tahap 3 (GIS `drive.file`, Drive/Sheets, Resolusi Konflik) | Menggunakan alur token sisi klien GIS dengan scope `drive.file` dan token hanya di memori; penulisan Sheets memakai `valueInputOption=RAW`; konflik suntingan bersamaan memenangkan `updatedAt` terbaru dan mengamankan versi lain sebagai catatan `[Salinan konflik]`.
+- `2026-12-01` | Perbaikan layout responsif & penyegaran UI HP/tablet | Mengunci `overflow-x: clip` pada `html/body/#root`, menjaga header & pil status 1 baris, mengganti chip filter menjadi `flex-wrap` bebas scrollbar, menyeimbangkan `Grid/Kalender`, serta merapikan banner sesi, kartu motivasi, dan grid catatan.
 
 ## Masalah terbuka
 

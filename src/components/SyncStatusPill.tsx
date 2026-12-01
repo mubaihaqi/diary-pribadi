@@ -45,16 +45,16 @@ export function SyncStatusPill({ compact = false }: SyncStatusPillProps) {
       type="button"
       onClick={() => setSyncDialogOpen(true)}
       aria-label={`Status sinkronisasi: ${visual.label}. Ketuk untuk rincian.`}
-      className="min-h-[48px] px-2.5 flex items-center justify-center rounded-full m3-state"
+      className="min-h-[48px] px-1 flex items-center justify-center rounded-full shrink-0 m3-state"
     >
       <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high m3-label-medium ${visual.color}`}
+        className={`h-8 px-3 rounded-full bg-surface-container-high border border-outline-variant/40 inline-flex items-center gap-1.5 whitespace-nowrap m3-label-medium ${visual.color}`}
       >
         <MaterialIcon
           name={visual.icon}
-          className={`text-[16px] ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
+          className={`text-[16px] shrink-0 ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
         />
-        <span className={compact ? 'hidden tablet:inline' : ''}>{visual.label}</span>
+        <span className={compact ? 'hidden tablet:inline' : 'leading-none'}>{visual.label}</span>
       </span>
     </button>
   );

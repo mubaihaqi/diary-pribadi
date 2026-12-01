@@ -30,7 +30,7 @@ export function AppShell({ children }: AppShellProps) {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-surface text-on-surface flex">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex">
       {/* Navigation Rail untuk tablet (>= 600px) sesuai DESAIN.md */}
       <aside
         className="hidden tablet:flex flex-col items-center w-20 shrink-0 bg-surface-container border-r border-outline-variant/40 py-4 gap-6 sticky top-0 h-dvh z-30"
@@ -79,32 +79,32 @@ export function AppShell({ children }: AppShellProps) {
       </aside>
 
       {/* Area konten utama */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 w-full min-w-0 flex flex-col">
         {/* Top App Bar (64px) */}
         <header
-          className={`sticky top-0 z-20 h-16 px-4 tablet:px-6 flex items-center justify-between transition-colors duration-200 ${
-            isScrolled ? 'bg-surface-container' : 'bg-surface'
+          className={`sticky top-0 z-20 h-16 w-full transition-colors duration-200 ${
+            isScrolled ? 'bg-surface-container border-b border-outline-variant/30' : 'bg-surface'
           }`}
         >
-          <div className="flex items-center gap-3">
-            <h1 className="m3-title-large text-on-surface">
+          <div className="w-full max-w-[1040px] h-full mx-auto px-4 tablet:px-6 flex items-center justify-between gap-2">
+            <h1 className="text-[20px] leading-[26px] tablet:text-[22px] tablet:leading-[28px] font-normal text-on-surface whitespace-nowrap truncate min-w-0">
               {activeTab === 'beranda' ? 'Diary Pribadi' : 'Profil'}
             </h1>
-          </div>
 
-          <div className="flex items-center gap-0.5">
-            <SyncStatusPill />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <SyncStatusPill />
 
-            {activeTab === 'beranda' && (
-              <button
-                type="button"
-                onClick={openSearch}
-                aria-label="Cari catatan"
-                className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant m3-state"
-              >
-                <MaterialIcon name="search" />
-              </button>
-            )}
+              {activeTab === 'beranda' && (
+                <button
+                  type="button"
+                  onClick={openSearch}
+                  aria-label="Cari catatan"
+                  className="w-12 h-12 -mr-2 rounded-full flex items-center justify-center text-on-surface-variant shrink-0 m3-state"
+                >
+                  <MaterialIcon name="search" />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
@@ -112,14 +112,16 @@ export function AppShell({ children }: AppShellProps) {
         {!isOnline && (
           <div
             role="status"
-            className="bg-tertiary-container text-on-tertiary-container px-4 tablet:px-6 py-2.5 flex items-center gap-2 m3-body-medium"
+            className="w-full bg-tertiary-container text-on-tertiary-container"
           >
-            <MaterialIcon name="wifi_off" className="text-[18px] shrink-0" />
-            <span>Kamu sedang offline. Catatan tetap tersimpan dan akan disinkron nanti.</span>
+            <div className="w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-2.5 flex items-center gap-2 m3-body-medium">
+              <MaterialIcon name="wifi_off" className="text-[18px] shrink-0" />
+              <span>Kamu sedang offline. Catatan tetap tersimpan dan akan disinkron nanti.</span>
+            </div>
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-2 pb-28 tablet:pb-10 animate-fade-through">
+        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-3 pb-28 tablet:pb-10 animate-fade-through">
           {children}
         </main>
       </div>
@@ -139,7 +141,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Navigation Bar untuk HP (< 600px) */}
       <nav
         aria-label="Navigasi utama"
-        className="tablet:hidden fixed bottom-0 inset-x-0 z-30 h-20 bg-surface-container border-t border-outline-variant/40 flex items-center justify-around px-4"
+        className="tablet:hidden fixed bottom-0 inset-x-0 z-30 h-20 w-full bg-surface-container border-t border-outline-variant/40 flex items-center justify-around px-4"
       >
         {NAV_ITEMS.map((item) => {
           const active = activeTab === item.id;
