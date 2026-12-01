@@ -375,6 +375,22 @@ export async function runFullSync(options?: { manual?: boolean }): Promise<SyncR
           await db.outbox.delete(item.id);
           syncedVersions[noteToPush.id] = noteToPush.updatedAt;
           pushedCount += 1;
+        } else if (item.entitas === 'settings') {
+          const payload = JSON.parse(item.payloadJson) as { key?: string; value?: string };
+          const key = payload.key ?? item.entitasId;
+          const value = payload.value ?? '';
+          if (key) {
+            const existingSetting = settingsRows.get(key);
+            await upsertSettingRow(
+              accessToken,
+              workspace.spreadsheetId,
+              key,
+              value,
+              existingSetting?.rowNumber
+            );
+          }
+          await db.outbox.delete(item.id);
+          pushedCount += 1;
         }
       }
 

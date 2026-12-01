@@ -124,6 +124,14 @@ interface AppState {
 
 const BACKUP_BG_STORAGE_KEY = 'diary_last_bg_at';
 let autoSyncTimer: number | null = null;
+let retrySyncTimer: number | null = null;
+
+function clearRetrySyncTimer(): void {
+  if (retrySyncTimer !== null) {
+    window.clearTimeout(retrySyncTimer);
+    retrySyncTimer = null;
+  }
+}
 
 function readBackgroundFallback(): number | null {
   try {
@@ -337,6 +345,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   disconnectGoogleAccount: async () => {
+    clearRetrySyncTimer();
     revokeAndClearAccessToken();
     await Promise.all([
       deleteMetaValue(META_KEYS.GOOGLE_CONNECTED),
@@ -366,6 +375,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   syncNow: async (options) => {
+    clearRetrySyncTimer();
     if (!get().googleConnected) {
       const count = await db.outbox.count();
       set({ syncStatus: 'lokal', outboxCount: count });
@@ -388,6 +398,25 @@ export const useAppStore = create<AppState>((set, get) => ({
       spreadsheetId,
       pinHash: result.syncedPinHash ?? get().pinHash,
     });
+
+    if (
+      (result.status === 'gagal' || result.status === 'menunggu') &&
+      result.pendingOutboxCount > 0 &&
+      get().isOnline &&
+      getActiveAccessToken()
+    ) {
+      const items = await db.outbox.toArray();
+      if (items.length > 0) {
+        const earliest = Math.min(...items.map((item) => item.berikutnyaPada));
+        const delayMs = Math.max(2_000, earliest - Date.now());
+        retrySyncTimer = window.setTimeout(() => {
+          retrySyncTimer = null;
+          if (get().isOnline && getActiveAccessToken()) {
+            void get().syncNow();
+          }
+        }, delayMs);
+      }
+    }
 
     if (result.conflictCount > 0) {
       set({
