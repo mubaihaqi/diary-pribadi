@@ -53,10 +53,21 @@
   --md-cat-tulis-bg: color-mix(in srgb, var(--md-cat-tulis) 16%, transparent);
   --md-cat-makan-bg: color-mix(in srgb, var(--md-cat-makan) 16%, transparent);
 
+  /* Permukaan kartu berkarakter per kategori (kontras teks >= 4.5:1 tetap aman) */
+  --md-cat-lihat-card: color-mix(in srgb, var(--md-cat-lihat) 11%, var(--md-surface-container-high));
+  --md-cat-dengar-card: color-mix(in srgb, var(--md-cat-dengar) 11%, var(--md-surface-container-high));
+  --md-cat-tulis-card: color-mix(in srgb, var(--md-cat-tulis) 11%, var(--md-surface-container-high));
+  --md-cat-makan-card: color-mix(in srgb, var(--md-cat-makan) 11%, var(--md-surface-container-high));
+
+  --md-cat-lihat-border: color-mix(in srgb, var(--md-cat-lihat) 28%, transparent);
+  --md-cat-dengar-border: color-mix(in srgb, var(--md-cat-dengar) 28%, transparent);
+  --md-cat-tulis-border: color-mix(in srgb, var(--md-cat-tulis) 28%, transparent);
+  --md-cat-makan-border: color-mix(in srgb, var(--md-cat-makan) 28%, transparent);
+
   --shape-xs: 4px;
   --shape-sm: 8px;
-  --shape-md: 12px;
-  --shape-lg: 16px;
+  --shape-md: 14px;
+  --shape-lg: 20px;
   --shape-xl: 28px;
   --shape-full: 999px;
 
@@ -121,6 +132,16 @@
   --md-cat-dengar-bg: color-mix(in srgb, var(--md-cat-dengar) 14%, transparent);
   --md-cat-tulis-bg: color-mix(in srgb, var(--md-cat-tulis) 14%, transparent);
   --md-cat-makan-bg: color-mix(in srgb, var(--md-cat-makan) 14%, transparent);
+
+  --md-cat-lihat-card: color-mix(in srgb, var(--md-cat-lihat) 8%, var(--md-surface-container-high));
+  --md-cat-dengar-card: color-mix(in srgb, var(--md-cat-dengar) 8%, var(--md-surface-container-high));
+  --md-cat-tulis-card: color-mix(in srgb, var(--md-cat-tulis) 8%, var(--md-surface-container-high));
+  --md-cat-makan-card: color-mix(in srgb, var(--md-cat-makan) 8%, var(--md-surface-container-high));
+
+  --md-cat-lihat-border: color-mix(in srgb, var(--md-cat-lihat) 24%, transparent);
+  --md-cat-dengar-border: color-mix(in srgb, var(--md-cat-dengar) 24%, transparent);
+  --md-cat-tulis-border: color-mix(in srgb, var(--md-cat-tulis) 24%, transparent);
+  --md-cat-makan-border: color-mix(in srgb, var(--md-cat-makan) 24%, transparent);
 
   --elevation-fab: 0 3px 10px rgb(29 27 32 / 0.18);
   --elevation-dialog: 0 8px 24px rgb(29 27 32 / 0.2);

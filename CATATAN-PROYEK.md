@@ -24,7 +24,7 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 | 1 | Fondasi, PIN 6 angka, tema M3 pastel gelap, PWA, publikasi pertama | Sedang dikerjakan | |
 | 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Sedang dikerjakan | |
 | 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Sedang dikerjakan | |
-| 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Belum | |
+| 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Sedang dikerjakan | |
 | 5 | Dikte suara bahasa Indonesia (Web Speech API) | Belum | |
 | 6 | Header, agenda kalender, Profil lengkap, Lupa PIN, ekspor/impor cadangan | Belum | |
 | 7 | Uji menyeluruh, pengamanan, dokumentasi panduan, dan finalisasi | Belum | |
@@ -33,7 +33,7 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Tahap yang sedang dikerjakan
 
-Tahap 3 — Login Google & Sinkron (Google Cloud & `VITE_GOOGLE_CLIENT_ID` terpasang di Vercel; kode selesai dan lulus `tsc -b`, Vitest 14/14, serta `vite build`; menunggu uji di alamat Vercel).
+Tahap 4 — Lampiran gambar & audio + penyegaran UI modern berbasis token (kode selesai dan lulus `tsc -b`, Vitest 17/17, serta `vite build`; menunggu uji di HP/tablet Android pada alamat Vercel).
 
 ## Alamat penting
 
@@ -49,6 +49,7 @@ Tahap 3 — Login Google & Sinkron (Google Cloud & `VITE_GOOGLE_CLIENT_ID` terpa
 - `2026-12-01` | Catatan lokal Tahap 2 (Tiptap + DOMPurify + Zod + Outbox) | Indent memakai atribut aman `data-indent` (1..6) dan `DOMPurify` membatasi `style` hanya untuk `text-align`; setiap tulis/hapus mencatat entri `outbox` idempoten per catatan; Sampah hanya menggunakan *soft delete* dengan tombol Pulihkan.
 - `2026-12-01` | Login Google & Sinkron Tahap 3 (GIS `drive.file`, Drive/Sheets, Resolusi Konflik) | Menggunakan alur token sisi klien GIS dengan scope `drive.file` dan token hanya di memori; penulisan Sheets memakai `valueInputOption=RAW`; konflik suntingan bersamaan memenangkan `updatedAt` terbaru dan mengamankan versi lain sebagai catatan `[Salinan konflik]`.
 - `2026-12-01` | Perbaikan layout responsif & penyegaran UI HP/tablet | Mengunci `overflow-x: clip` pada `html/body/#root`, menjaga header & pil status 1 baris, mengganti chip filter menjadi `flex-wrap` bebas scrollbar, menyeimbangkan `Grid/Kalender`, serta merapikan banner sesi, kartu motivasi, dan grid catatan.
+- `2026-12-01` | Penyegaran UI berkarakter per kategori & Lampiran Tahap 4 | Menambahkan token permukaan kartu bertint pastel per kategori (`--md-cat-*-card`, kontras teks tetap > 9:1), kompresi gambar maks 1600px JPEG 0.8, rekam audio `MediaRecorder` maks 5 menit, batas berkas audio 15 MB, unggah Drive multipart/*resumable* sebelum catatan dengan *soft delete* pada sheet `media` (`A:K`), serta unduh cache lintas perangkat.
 
 ## Masalah terbuka
 
@@ -56,4 +57,4 @@ Tahap 3 — Login Google & Sinkron (Google Cloud & `VITE_GOOGLE_CLIENT_ID` terpa
 
 ## Cara melanjutkan sesi berikutnya
 
-Setelah seluruh butir uji **Tahap 3** di `PANDUAN-UJI.md` lulus di `https://diary-pribadi-hjaeqss.vercel.app` (HP dan tablet Android), lanjutkan ke **Tahap 4 — Lampiran gambar dan audio**.
+Setelah seluruh butir uji **Tahap 4** di `PANDUAN-UJI.md` lulus di `https://diary-pribadi-hjaeqss.vercel.app` (HP dan tablet Android), lanjutkan ke **Tahap 5 — Dikte suara bahasa Indonesia**.

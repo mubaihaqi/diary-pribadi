@@ -26,9 +26,12 @@ export interface MediaRecord {
   mimeType: string;
   ukuran: number;
   driveFileId: string | null;
-  statusUnggah: 'lokal' | 'mengunggah' | 'tersinkron' | 'gagal';
+  statusUnggah: 'lokal' | 'mengunggah' | 'tersinkron' | 'gagal' | 'dihapus';
   blob?: Blob;
   createdAt: string;
+  updatedAt?: string;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
 }
 
 export interface OutboxRecord {
@@ -59,6 +62,12 @@ class DiaryDatabase extends Dexie {
     this.version(1).stores({
       catatan: 'id, tanggal, kategori, updatedAt, isDeleted',
       media: 'id, catatanId, tipe, statusUnggah',
+      outbox: 'id, entitas, entitasId, berikutnyaPada',
+      meta: 'key',
+    });
+    this.version(2).stores({
+      catatan: 'id, tanggal, kategori, updatedAt, isDeleted',
+      media: 'id, catatanId, tipe, statusUnggah, isDeleted',
       outbox: 'id, entitas, entitasId, berikutnyaPada',
       meta: 'key',
     });

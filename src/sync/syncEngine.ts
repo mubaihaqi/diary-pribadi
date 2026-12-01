@@ -5,14 +5,18 @@ import {
   META_KEYS,
   setMetaValue,
   type CatatanRecord,
+  type MediaRecord,
   type OutboxRecord,
 } from '../db/database';
 import {
   ensureDriveAndSpreadsheetWorkspace,
   fetchGoogleUserProfile,
   GoogleApiError,
+  readAllMediaRows,
   readAllNoteRows,
   readAllSettingsRows,
+  uploadMediaFileToDrive,
+  upsertMediaRow,
   upsertNoteRow,
   upsertSettingRow,
   type DriveWorkspaceIds,
@@ -173,7 +177,10 @@ export async function pushPinHashToRemoteSettings(
   );
 }
 
-export async function runFullSync(options?: { manual?: boolean }): Promise<SyncRunResult> {
+export async function runFullSync(options?: {
+  manual?: boolean;
+  onMediaUploadProgress?: (mediaId: string, percent: number) => void;
+}): Promise<SyncRunResult> {
   if (inFlightSync) return inFlightSync;
 
   inFlightSync = (async (): Promise<SyncRunResult> => {
@@ -257,13 +264,32 @@ export async function runFullSync(options?: { manual?: boolean }): Promise<SyncR
         );
       }
 
-      // 2. Tarik catatan remote & deteksi konflik
-      const [remoteNotes, localNotes, outboxItems, syncedVersions] = await Promise.all([
-        readAllNoteRows(accessToken, workspace.spreadsheetId),
-        db.catatan.toArray(),
-        db.outbox.toArray(),
-        readSyncedNoteVersions(),
-      ]);
+      // 2. Tarik catatan & media remote lalu deteksi konflik
+      const [remoteNotes, remoteMedia, localNotes, localMedia, outboxItems, syncedVersions] =
+        await Promise.all([
+          readAllNoteRows(accessToken, workspace.spreadsheetId),
+          readAllMediaRows(accessToken, workspace.spreadsheetId),
+          db.catatan.toArray(),
+          db.media.toArray(),
+          db.outbox.toArray(),
+          readSyncedNoteVersions(),
+        ]);
+
+      const localMediaMap = new Map(localMedia.map((m) => [m.id, m]));
+      const pendingMediaOutboxIds = new Set(
+        outboxItems.filter((x) => x.entitas === 'media').map((x) => x.entitasId)
+      );
+
+      for (const [mediaId, remoteMediaRow] of remoteMedia.entries()) {
+        if (pendingMediaOutboxIds.has(mediaId)) continue;
+        const existingLocal = localMediaMap.get(mediaId);
+        const merged: MediaRecord = {
+          ...remoteMediaRow.record,
+          blob: existingLocal?.blob,
+          statusUnggah: remoteMediaRow.record.isDeleted ? 'dihapus' : 'tersinkron',
+        };
+        await db.media.put(merged);
+      }
 
       const localMap = new Map(localNotes.map((n) => [n.id, n]));
       const pendingCatatanOutboxIds = new Set(
@@ -348,18 +374,103 @@ export async function runFullSync(options?: { manual?: boolean }): Promise<SyncR
         }
       }
 
-      // 3. Kuras antrean outbox secara berurutan dengan backoff
+      // 3. Kuras antrean outbox dengan urutan aman: media -> catatan -> settings
       const now = Date.now();
-      const latestOutbox = (await db.outbox.toArray()).sort((a, b) =>
-        a.createdAt.localeCompare(b.createdAt)
-      );
+      const priorityRank: Record<OutboxRecord['entitas'], number> = {
+        media: 0,
+        catatan: 1,
+        settings: 2,
+      };
+      const latestOutbox = (await db.outbox.toArray()).sort((a, b) => {
+        const diffRank = priorityRank[a.entitas] - priorityRank[b.entitas];
+        return diffRank !== 0 ? diffRank : a.createdAt.localeCompare(b.createdAt);
+      });
 
       for (const item of latestOutbox) {
         if (!options?.manual && item.berikutnyaPada > now) {
           continue;
         }
 
-        if (item.entitas === 'catatan') {
+        if (item.entitas === 'media') {
+          const freshMedia = await db.media.get(item.entitasId);
+          const fallbackMeta = JSON.parse(item.payloadJson) as MediaRecord;
+          const mediaToSync = freshMedia ?? fallbackMeta;
+          const existingMediaRow = remoteMedia.get(mediaToSync.id);
+
+          if (item.aksi === 'delete' || mediaToSync.isDeleted) {
+            const deletedRecord: MediaRecord = {
+              ...mediaToSync,
+              statusUnggah: 'dihapus',
+              isDeleted: true,
+              deletedAt: mediaToSync.deletedAt ?? new Date().toISOString(),
+            };
+            await upsertMediaRow(
+              accessToken,
+              workspace.spreadsheetId,
+              deletedRecord,
+              existingMediaRow?.rowNumber
+            );
+            await db.media.put(deletedRecord);
+            await db.outbox.delete(item.id);
+            pushedCount += 1;
+            continue;
+          }
+
+          let driveFileId = mediaToSync.driveFileId;
+          if (!driveFileId) {
+            if (!mediaToSync.blob) {
+              // Tidak ada blob lokal (mis. belum terunduh); lewati tanpa hapus outbox
+              continue;
+            }
+
+            await db.media.update(mediaToSync.id, { statusUnggah: 'mengunggah' });
+            const parentFolderId =
+              mediaToSync.tipe === 'audio'
+                ? workspace.audioFolderId
+                : mediaToSync.tipe === 'profil'
+                  ? workspace.profilFolderId
+                  : workspace.fotoFolderId;
+
+            try {
+              driveFileId = await uploadMediaFileToDrive(accessToken, {
+                blob: mediaToSync.blob,
+                namaFile: mediaToSync.namaFile,
+                mimeType: mediaToSync.mimeType,
+                parentFolderId,
+                onProgress: (percent) => {
+                  options?.onMediaUploadProgress?.(mediaToSync.id, percent);
+                },
+              });
+            } catch (uploadErr) {
+              await db.media.update(mediaToSync.id, {
+                statusUnggah:
+                  uploadErr instanceof GoogleApiError && uploadErr.status === 401
+                    ? 'lokal'
+                    : 'gagal',
+              });
+              throw uploadErr;
+            }
+          }
+
+          const syncedMedia: MediaRecord = {
+            ...mediaToSync,
+            driveFileId,
+            statusUnggah: 'tersinkron',
+            updatedAt: new Date().toISOString(),
+          };
+          // Simpan driveFileId segera agar tidak unggah ganda jika langkah Sheets gagal sementara
+          await db.media.put(syncedMedia);
+
+          await upsertMediaRow(
+            accessToken,
+            workspace.spreadsheetId,
+            syncedMedia,
+            existingMediaRow?.rowNumber
+          );
+
+          await db.outbox.delete(item.id);
+          pushedCount += 1;
+        } else if (item.entitas === 'catatan') {
           const freshLocal = await db.catatan.get(item.entitasId);
           const noteToPush =
             freshLocal ?? (JSON.parse(item.payloadJson) as CatatanRecord);

@@ -12,6 +12,7 @@ import {
   sanitizeCatatanHtml,
 } from '../utils/catatanHelpers';
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
+import { AttachmentSection } from '../components/AttachmentSection';
 import { ALL_KATEGORI, KategoriChip } from '../components/KategoriChip';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { SyncStatusPill } from '../components/SyncStatusPill';
@@ -44,6 +45,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
   const [judul, setJudul] = useState('');
   const [kontenHtml, setKontenHtml] = useState('');
   const [font, setFont] = useState<FontCatatan>('Sans');
+  const [lampiranIds, setLampiranIds] = useState<string[]>([]);
   const [createdAt, setCreatedAt] = useState<string | undefined>(undefined);
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -56,6 +58,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
     judul,
     kontenHtml,
     font,
+    lampiranIds,
     createdAt,
   });
 
@@ -65,6 +68,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
     judul,
     kontenHtml,
     font,
+    lampiranIds,
     createdAt,
   };
 
@@ -90,7 +94,10 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
   const performSave = useCallback(
     async (draft: typeof latestDraftRef.current) => {
       const plain = extractPlainText(draft.kontenHtml);
-      const hasContent = draft.judul.trim().length > 0 || plain.length > 0;
+      const hasContent =
+        draft.judul.trim().length > 0 ||
+        plain.length > 0 ||
+        draft.lampiranIds.length > 0;
       if (!hasContent && !hasSavedRecord) {
         setSaveStatus('idle');
         return;
@@ -105,6 +112,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
           judul: draft.judul,
           kontenHtml: draft.kontenHtml,
           font: draft.font,
+          lampiranIds: draft.lampiranIds,
           createdAt: draft.createdAt,
         });
         setCreatedAt(saved.createdAt);
@@ -146,6 +154,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
         setJudul(record.judul);
         setKontenHtml(record.kontenHtml);
         setFont(record.font);
+        setLampiranIds(record.lampiranIds ?? []);
         setCreatedAt(record.createdAt);
         setHasSavedRecord(true);
         setSaveStatus('saved');
@@ -419,7 +428,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
 
         {/* Isi catatan: Mode Lihat (sanitized HTML) vs Mode Edit (Tiptap) */}
         {mode === 'lihat' ? (
-          <article className={`catatan-content ${contentFontClass} pt-1 pb-12`}>
+          <article className={`catatan-content ${contentFontClass} pt-1 pb-4`}>
             {sanitizedViewHtml && plainText ? (
               <div dangerouslySetInnerHTML={{ __html: sanitizedViewHtml }} />
             ) : (
@@ -429,10 +438,22 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
             )}
           </article>
         ) : (
-          <div className={`catatan-content ${contentFontClass} pt-1 pb-16`}>
+          <div className={`catatan-content ${contentFontClass} pt-1 pb-4`}>
             <EditorContent editor={editor} />
           </div>
         )}
+
+        {/* Blok lampiran foto & audio terpisah di bagian bawah teks */}
+        <AttachmentSection
+          catatanId={resolvedId}
+          mode={mode}
+          onLampiranIdsChange={async (nextIds) => {
+            setLampiranIds(nextIds);
+            const nextDraft = { ...latestDraftRef.current, lampiranIds: nextIds };
+            latestDraftRef.current = nextDraft;
+            await performSave(nextDraft);
+          }}
+        />
       </main>
 
       {/* Toolbar Editor menempel di bawah (khusus Mode Edit) */}

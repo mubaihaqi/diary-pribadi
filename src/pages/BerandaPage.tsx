@@ -77,9 +77,11 @@ export function BerandaPage() {
   return (
     <div className="w-full min-w-0 space-y-5">
       {/* Header sapaan, tanggal & avatar profil */}
-      <section className="w-full min-w-0 flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <h2 className="m3-headline-small text-on-surface truncate">{sapaan}</h2>
+      <section className="w-full min-w-0 flex items-center justify-between gap-3 pt-1">
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="text-[26px] leading-[32px] font-medium tracking-tight text-on-surface truncate">
+            {sapaan}
+          </h2>
           <p className="m3-body-medium text-on-surface-variant capitalize truncate">
             {tanggalLabel}
           </p>
@@ -91,7 +93,7 @@ export function BerandaPage() {
           aria-label="Buka halaman Profil"
           className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 m3-state"
         >
-          <span className="w-11 h-11 rounded-full bg-surface-container-high ring-1 ring-outline-variant/60 text-primary flex items-center justify-center overflow-hidden">
+          <span className="w-11 h-11 rounded-full bg-surface-container-high ring-2 ring-primary/30 text-primary flex items-center justify-center overflow-hidden">
             {googlePhotoUrl ? (
               <img
                 src={googlePhotoUrl}
@@ -160,11 +162,11 @@ export function BerandaPage() {
       {/* Kartu Kata Motivasi (primaryContainer + serif miring) */}
       <section
         aria-label="Kata motivasi hari ini"
-        className="w-full rounded-lg bg-primary-container text-on-primary-container border border-primary/15 px-4 pt-3.5 pb-4 tablet:px-5 tablet:py-4 space-y-1.5"
+        className="w-full rounded-[22px] bg-primary-container text-on-primary-container border border-primary/20 px-5 pt-4 pb-5 space-y-2"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 m3-label-medium opacity-90">
-            <MaterialIcon name="auto_awesome" className="text-[16px]" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface/20 m3-label-medium">
+            <MaterialIcon name="auto_awesome" className="text-[15px]" />
             <span>Kata motivasi</span>
           </div>
 
@@ -173,13 +175,13 @@ export function BerandaPage() {
             onClick={handleGantiKutipan}
             aria-label="Acak kutipan motivasi lain"
             title="Ganti kutipan"
-            className="w-12 h-12 -mr-2 -my-2 rounded-full flex items-center justify-center shrink-0 m3-state"
+            className="w-12 h-12 -mr-2.5 -my-2 rounded-full flex items-center justify-center shrink-0 m3-state"
           >
             <MaterialIcon name="refresh" className="text-[20px]" />
           </button>
         </div>
 
-        <p className="font-serif italic text-[16px] leading-[25px]">“{kutipan.teks}”</p>
+        <p className="font-serif italic text-[17px] leading-[26px]">“{kutipan.teks}”</p>
       </section>
 
       {/* Filter chip kategori (wrap tanpa scrollbar) & Segmented button Grid/Kalender */}

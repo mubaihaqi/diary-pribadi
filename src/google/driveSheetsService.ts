@@ -1,7 +1,10 @@
-import type { CatatanRecord, FontCatatan, KategoriCatatan } from '../db/database';
+import type { CatatanRecord, FontCatatan, KategoriCatatan, MediaRecord } from '../db/database';
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
+const DRIVE_UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
 const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
+const MULTIPART_THRESHOLD_BYTES = 1_500_000;
+const RESUMABLE_CHUNK_BYTES = 512 * 1024;
 
 export const ROOT_FOLDER_NAME = 'Diary Pribadi';
 export const SPREADSHEET_NAME = 'Diary_Pribadi_DB';
@@ -42,6 +45,8 @@ export const MEDIA_HEADERS = [
   'drive_file_id',
   'status_unggah',
   'created_at',
+  'is_deleted',
+  'deleted_at',
 ] as const;
 
 export const SETTINGS_HEADERS = ['key', 'value', 'updated_at'] as const;
@@ -237,7 +242,7 @@ async function ensureSpreadsheetStructure(
   }>(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchGet?ranges=${encodeURIComponent(
       `${SHEET_TABS.NOTES}!A1:L1`
-    )}&ranges=${encodeURIComponent(`${SHEET_TABS.MEDIA}!A1:I1`)}&ranges=${encodeURIComponent(
+    )}&ranges=${encodeURIComponent(`${SHEET_TABS.MEDIA}!A1:K1`)}&ranges=${encodeURIComponent(
       `${SHEET_TABS.SETTINGS}!A1:C1`
     )}`,
     accessToken
@@ -249,8 +254,8 @@ async function ensureSpreadsheetStructure(
   if (!ranges[0]?.values?.[0]?.length) {
     updates.push({ range: `${SHEET_TABS.NOTES}!A1:L1`, values: [[...NOTES_HEADERS]] });
   }
-  if (!ranges[1]?.values?.[0]?.length) {
-    updates.push({ range: `${SHEET_TABS.MEDIA}!A1:I1`, values: [[...MEDIA_HEADERS]] });
+  if ((ranges[1]?.values?.[0]?.length ?? 0) < MEDIA_HEADERS.length) {
+    updates.push({ range: `${SHEET_TABS.MEDIA}!A1:K1`, values: [[...MEDIA_HEADERS]] });
   }
   if (!ranges[2]?.values?.[0]?.length) {
     updates.push({ range: `${SHEET_TABS.SETTINGS}!A1:C1`, values: [[...SETTINGS_HEADERS]] });
@@ -524,4 +529,282 @@ export async function upsertSettingRow(
       body: JSON.stringify({ values }),
     }
   );
+}
+
+export interface RemoteMediaRow {
+  rowNumber: number;
+  record: MediaRecord;
+}
+
+function parseMediaTipe(raw: string | undefined): MediaRecord['tipe'] {
+  if (raw === 'foto' || raw === 'audio' || raw === 'profil') return raw;
+  return 'foto';
+}
+
+function parseMediaStatus(raw: string | undefined): MediaRecord['statusUnggah'] {
+  if (
+    raw === 'lokal' ||
+    raw === 'mengunggah' ||
+    raw === 'tersinkron' ||
+    raw === 'gagal' ||
+    raw === 'dihapus'
+  ) {
+    return raw;
+  }
+  return 'tersinkron';
+}
+
+export function serializeMediaRow(media: MediaRecord): string[] {
+  return [
+    media.id,
+    media.catatanId,
+    media.tipe,
+    media.namaFile,
+    media.mimeType,
+    String(media.ukuran),
+    media.driveFileId ?? '',
+    media.isDeleted ? 'dihapus' : media.statusUnggah,
+    media.createdAt,
+    media.isDeleted ? 'true' : 'false',
+    media.deletedAt ?? '',
+  ];
+}
+
+export async function readAllMediaRows(
+  accessToken: string,
+  spreadsheetId: string
+): Promise<Map<string, RemoteMediaRow>> {
+  const data = await googleFetch<{ values?: string[][] }>(
+    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+      `${SHEET_TABS.MEDIA}!A2:K`
+    )}`,
+    accessToken
+  );
+
+  const map = new Map<string, RemoteMediaRow>();
+  const rows = data.values ?? [];
+
+  rows.forEach((row, index) => {
+    const id = (row[0] ?? '').trim();
+    if (!id) return;
+
+    const isDeleted =
+      String(row[9] ?? '').toLowerCase() === 'true' || row[7] === 'dihapus';
+
+    const record: MediaRecord = {
+      id,
+      catatanId: row[1] ?? '',
+      tipe: parseMediaTipe(row[2]),
+      namaFile: row[3] ?? 'lampiran',
+      mimeType: row[4] ?? 'application/octet-stream',
+      ukuran: Number.parseInt(row[5] ?? '0', 10) || 0,
+      driveFileId: row[6] ? row[6] : null,
+      statusUnggah: isDeleted ? 'dihapus' : parseMediaStatus(row[7]),
+      createdAt: row[8] || new Date().toISOString(),
+      isDeleted,
+      deletedAt: row[10] ? row[10] : null,
+    };
+
+    map.set(id, {
+      rowNumber: index + 2,
+      record,
+    });
+  });
+
+  return map;
+}
+
+export async function upsertMediaRow(
+  accessToken: string,
+  spreadsheetId: string,
+  media: MediaRecord,
+  existingRowNumber?: number
+): Promise<void> {
+  const values = [serializeMediaRow(media)];
+  if (existingRowNumber && existingRowNumber >= 2) {
+    await googleFetch(
+      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+        `${SHEET_TABS.MEDIA}!A${existingRowNumber}:K${existingRowNumber}`
+      )}?valueInputOption=RAW`,
+      accessToken,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ values }),
+      }
+    );
+    return;
+  }
+
+  await googleFetch(
+    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+      `${SHEET_TABS.MEDIA}!A:K`
+    )}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    accessToken,
+    {
+      method: 'POST',
+      body: JSON.stringify({ values }),
+    }
+  );
+}
+
+async function uploadMediaMultipart(
+  accessToken: string,
+  params: { blob: Blob; namaFile: string; mimeType: string; parentFolderId: string }
+): Promise<string> {
+  const boundary = `diary_boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const metadataPart = JSON.stringify({
+    name: params.namaFile,
+    parents: [params.parentFolderId],
+  });
+
+  const body = new Blob(
+    [
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+      metadataPart,
+      `\r\n--${boundary}\r\nContent-Type: ${params.mimeType}\r\n\r\n`,
+      params.blob,
+      `\r\n--${boundary}--`,
+    ],
+    { type: `multipart/related; boundary=${boundary}` }
+  );
+
+  const response = await fetch(
+    `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    }
+  );
+
+  if (!response.ok) {
+    throw new GoogleApiError(response.status, `Gagal mengunggah berkas (${response.status}).`);
+  }
+
+  const json = (await response.json()) as { id?: string };
+  if (!json.id) {
+    throw new Error('Google Drive tidak mengembalikan ID berkas.');
+  }
+  return json.id;
+}
+
+async function uploadMediaResumable(
+  accessToken: string,
+  params: {
+    blob: Blob;
+    namaFile: string;
+    mimeType: string;
+    parentFolderId: string;
+    onProgress?: (percent: number) => void;
+  }
+): Promise<string> {
+  const total = params.blob.size;
+  const initResponse = await fetch(`${DRIVE_UPLOAD_BASE}/files?uploadType=resumable&fields=id`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json; charset=UTF-8',
+      'X-Upload-Content-Type': params.mimeType,
+      'X-Upload-Content-Length': String(total),
+    },
+    body: JSON.stringify({
+      name: params.namaFile,
+      parents: [params.parentFolderId],
+    }),
+  });
+
+  if (!initResponse.ok) {
+    throw new GoogleApiError(
+      initResponse.status,
+      `Gagal memulai unggah bertahap (${initResponse.status}).`
+    );
+  }
+
+  const sessionUri = initResponse.headers.get('Location');
+  if (!sessionUri) {
+    // Fallback multipart jika header Location dibatasi
+    return uploadMediaMultipart(accessToken, params);
+  }
+
+  let offset = 0;
+  while (offset < total) {
+    const end = Math.min(total, offset + RESUMABLE_CHUNK_BYTES);
+    const chunk = params.blob.slice(offset, end);
+
+    const chunkResponse = await fetch(sessionUri, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': params.mimeType,
+        'Content-Range': `bytes ${offset}-${end - 1}/${total}`,
+      },
+      body: chunk,
+    });
+
+    if (chunkResponse.status === 308) {
+      offset = end;
+      params.onProgress?.(Math.min(99, Math.round((offset / total) * 100)));
+      continue;
+    }
+
+    if (!chunkResponse.ok) {
+      throw new GoogleApiError(
+        chunkResponse.status,
+        `Gagal mengirim potongan unggahan (${chunkResponse.status}).`
+      );
+    }
+
+    const result = (await chunkResponse.json()) as { id?: string };
+    params.onProgress?.(100);
+    if (!result.id) {
+      throw new Error('Google Drive tidak mengembalikan ID berkas setelah unggah selesai.');
+    }
+    return result.id;
+  }
+
+  throw new Error('Unggah bertahap selesai tanpa konfirmasi berkas dari Google Drive.');
+}
+
+export async function uploadMediaFileToDrive(
+  accessToken: string,
+  params: {
+    blob: Blob;
+    namaFile: string;
+    mimeType: string;
+    parentFolderId: string;
+    onProgress?: (percent: number) => void;
+  }
+): Promise<string> {
+  params.onProgress?.(5);
+  if (params.blob.size <= MULTIPART_THRESHOLD_BYTES) {
+    const id = await uploadMediaMultipart(accessToken, params);
+    params.onProgress?.(100);
+    return id;
+  }
+  return uploadMediaResumable(accessToken, params);
+}
+
+export async function downloadDriveMediaBlob(
+  accessToken: string,
+  driveFileId: string
+): Promise<Blob> {
+  const response = await fetch(
+    `${DRIVE_API_BASE}/files/${encodeURIComponent(driveFileId)}?alt=media`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+
+  if (!response.ok) {
+    throw new GoogleApiError(
+      response.status,
+      `Gagal mengunduh lampiran dari Google Drive (${response.status}).`
+    );
+  }
+
+  return response.blob();
 }

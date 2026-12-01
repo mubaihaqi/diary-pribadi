@@ -15,11 +15,14 @@ import {
   setMetaValue,
   type CatatanRecord,
 } from '../db/database';
+import { cacheDownloadedMediaBlob } from '../db/mediaRepo';
 import {
+  clearActiveAccessToken,
   getActiveAccessToken,
   requestGoogleAccessToken,
   revokeAndClearAccessToken,
 } from '../google/gisAuth';
+import { downloadDriveMediaBlob, GoogleApiError } from '../google/driveSheetsService';
 import {
   initializeGoogleConnection,
   pushPinHashToRemoteSettings,
@@ -86,6 +89,8 @@ interface AppState {
   catatanList: CatatanRecord[];
   sampahList: CatatanRecord[];
   isLoadingNotes: boolean;
+  mediaVersion: number;
+  mediaUploadProgress: Record<string, number>;
 
   initializeApp: () => Promise<void>;
   skipOnboardingLocal: () => Promise<void>;
@@ -106,6 +111,8 @@ interface AppState {
   saveCatatanLocal: (input: SaveCatatanInput) => Promise<CatatanRecord>;
   trashCatatan: (id: string) => Promise<void>;
   restoreCatatan: (id: string) => Promise<void>;
+  notifyMediaChanged: () => Promise<void>;
+  downloadMediaBlobFromDrive: (mediaId: string, driveFileId: string) => Promise<Blob | null>;
 
   setActiveTab: (tab: TabUtama) => void;
   openNewCatatan: (defaultDate?: string) => void;
@@ -186,6 +193,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   catatanList: [],
   sampahList: [],
   isLoadingNotes: false,
+  mediaVersion: 0,
+  mediaUploadProgress: {},
 
   initializeApp: async () => {
     try {
@@ -383,21 +392,33 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     set({ syncStatus: 'menyinkron', syncMessage: 'Menyinkronkan dengan Google…' });
-    const result = await runFullSync(options);
+    const result = await runFullSync({
+      ...options,
+      onMediaUploadProgress: (mediaId, percent) => {
+        set((state) => ({
+          mediaUploadProgress: {
+            ...state.mediaUploadProgress,
+            [mediaId]: percent,
+          },
+        }));
+      },
+    });
     await get().loadNotes();
 
     const lastSyncAt = await getMetaValue(META_KEYS.LAST_SYNC_AT);
     const spreadsheetId =
       result.spreadsheetId ?? (await getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID));
 
-    set({
+    set((state) => ({
       syncStatus: result.status,
       syncMessage: result.message,
       outboxCount: result.pendingOutboxCount,
       lastSyncAt,
       spreadsheetId,
-      pinHash: result.syncedPinHash ?? get().pinHash,
-    });
+      pinHash: result.syncedPinHash ?? state.pinHash,
+      mediaUploadProgress: {},
+      mediaVersion: state.mediaVersion + 1,
+    }));
 
     if (
       (result.status === 'gagal' || result.status === 'menunggu') &&
@@ -702,6 +723,61 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
       void get().syncNow();
+    }
+  },
+
+  notifyMediaChanged: async () => {
+    const outboxCount = await db.outbox.count();
+    const { googleConnected, isOnline } = get();
+
+    set((state) => ({
+      outboxCount,
+      mediaVersion: state.mediaVersion + 1,
+      syncStatus: !googleConnected
+        ? 'lokal'
+        : !isOnline
+          ? 'menunggu'
+          : getActiveAccessToken()
+            ? 'menunggu'
+            : 'perlu-login',
+    }));
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      if (autoSyncTimer !== null) window.clearTimeout(autoSyncTimer);
+      autoSyncTimer = window.setTimeout(() => {
+        autoSyncTimer = null;
+        void get().syncNow();
+      }, 900);
+    }
+  },
+
+  downloadMediaBlobFromDrive: async (mediaId, driveFileId) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return null;
+    }
+
+    const token = getActiveAccessToken();
+    if (!token) {
+      if (get().googleConnected) {
+        set({ syncStatus: 'perlu-login' });
+      }
+      return null;
+    }
+
+    try {
+      const blob = await downloadDriveMediaBlob(token, driveFileId);
+      await cacheDownloadedMediaBlob(mediaId, blob);
+      set((state) => ({ mediaVersion: state.mediaVersion + 1 }));
+      return blob;
+    } catch (err) {
+      if (err instanceof GoogleApiError && err.status === 401) {
+        clearActiveAccessToken();
+        set({
+          syncStatus: 'perlu-login',
+          syncMessage: 'Sesi Google berakhir. Perbarui sesi untuk memuat lampiran dari Drive.',
+        });
+      }
+      return null;
     }
   },
 
