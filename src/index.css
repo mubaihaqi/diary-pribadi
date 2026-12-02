@@ -36,6 +36,7 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
     min-height: 100dvh;
+    scroll-padding-bottom: 140px;
   }
 
   button:focus-visible,
@@ -100,6 +101,10 @@
     -webkit-backdrop-filter: blur(20px) saturate(1.6);
     backdrop-filter: blur(20px) saturate(1.6);
     border: 1px solid var(--glass-border);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   .highlight-yellow {

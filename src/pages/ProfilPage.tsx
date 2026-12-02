@@ -2,6 +2,7 @@ import { MoodInsightsCard } from '../components/MoodInsightsCard';
 import { WeeklyRecapButton } from '../components/WeeklyRecapButton';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { MaterialIcon } from '../components/MaterialIcon';
+import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore, type ThemePreference } from '../stores/useAppStore';
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string; icon: string }> = [
@@ -53,6 +54,7 @@ export function ProfilPage() {
   const [confirmNewPin, setConfirmNewPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  const { viewportHeight, keyboardHeight, isKeyboardOpen } = useVisualViewport();
 
   const handleConnect = async () => {
     setIsBusy(true);
@@ -414,12 +416,12 @@ export function ProfilPage() {
       {/* Dialog konfirmasi keluar akun Google */}
       {confirmDisconnect && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 tablet:p-6 bg-scrim/30 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="disconnect-dialog-title"
         >
-          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="sketch-dialog w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <h2 id="disconnect-dialog-title" className="m3-title-large font-semibold">
               Keluar dari akun Google?
             </h2>
@@ -455,12 +457,16 @@ export function ProfilPage() {
       {/* Dialog Ganti PIN 6 angka */}
       {pinDialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
+          style={isKeyboardOpen ? { paddingBottom: keyboardHeight + 12 } : undefined}
+          className="fixed inset-0 z-50 flex items-end tablet:items-center justify-center p-3 tablet:p-6 bg-scrim/30 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="change-pin-dialog-title"
         >
-          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div
+            style={{ maxHeight: Math.max(240, viewportHeight - 24) }}
+            className="sketch-dialog w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-5 tablet:p-6 shadow-[var(--elevation-dialog)] space-y-4"
+          >
             <h2 id="change-pin-dialog-title" className="m3-title-large font-semibold">
               Ganti PIN 6 angka
             </h2>
@@ -477,6 +483,7 @@ export function ProfilPage() {
                   maxLength={6}
                   autoComplete="current-password"
                   value={currentPin}
+                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
                   onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="••••••"
                   className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
@@ -491,6 +498,7 @@ export function ProfilPage() {
                   maxLength={6}
                   autoComplete="new-password"
                   value={newPin}
+                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="••••••"
                   className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
@@ -507,6 +515,7 @@ export function ProfilPage() {
                   maxLength={6}
                   autoComplete="new-password"
                   value={confirmNewPin}
+                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
                   onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="••••••"
                   className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"

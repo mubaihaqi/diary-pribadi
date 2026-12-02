@@ -6,6 +6,7 @@ import {
   createKoleksiId,
   loadKoleksiState,
   persistKoleksiState,
+  resolveDefaultKoleksiForNewNote,
   unionKoleksi,
 } from '../db/koleksiRepo';
 import type { KoleksiItem, WarnaCatatan } from '../db/database';
@@ -72,6 +73,8 @@ export type ActiveScreen =
       defaultDate?: string;
       /** Judul awal, mis. saat membuat catatan dari acara Google Calendar. */
       defaultTitle?: string;
+      /** Tag/koleksi default yang otomatis dipilih dari filter aktif di Beranda. */
+      defaultKoleksiId?: string | null;
     }
   | { name: 'search' }
   | { name: 'sampah' };
@@ -149,7 +152,7 @@ interface AppState {
   downloadMediaBlobFromDrive: (mediaId: string, driveFileId: string) => Promise<Blob | null>;
 
   setActiveTab: (tab: TabUtama) => void;
-  openNewCatatan: (defaultDate?: string, defaultTitle?: string) => void;
+  openNewCatatan: (defaultDate?: string, defaultTitle?: string, defaultKoleksiId?: string | null) => void;
   openExistingCatatan: (id: string) => void;
   openSearch: () => void;
   openSampah: () => void;
@@ -1008,16 +1011,24 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveTab: (tab) => set({ activeTab: tab, activeScreen: { name: 'main' } }),
 
-  openNewCatatan: (defaultDate, defaultTitle) =>
-    set({
+  openNewCatatan: (defaultDate, defaultTitle, defaultKoleksiId) =>
+    set((state) => ({
       activeScreen: {
         name: 'editor',
         catatanId: null,
         initialMode: 'edit',
         defaultDate: defaultDate ?? getTodayIsoDate(),
         defaultTitle,
+        defaultKoleksiId:
+          defaultKoleksiId !== undefined
+            ? defaultKoleksiId
+            : resolveDefaultKoleksiForNewNote(
+                state.activeTab,
+                state.filterKoleksiId,
+                state.koleksiList
+              ),
       },
-    }),
+    })),
 
   openExistingCatatan: (id) =>
     set({

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { KoleksiItem, WarnaCatatan } from '../db/database';
 import { MAX_NAMA_KOLEKSI } from '../db/koleksiRepo';
 import { WARNA_OPTIONS, getWarnaOption } from '../config/warna';
+import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore } from '../stores/useAppStore';
 import { MaterialIcon } from './MaterialIcon';
 
@@ -24,6 +25,7 @@ export function KoleksiDialog({ open, koleksi, onClose, onSaved }: KoleksiDialog
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { viewportHeight, keyboardHeight, isKeyboardOpen } = useVisualViewport();
 
   useEffect(() => {
     if (!open) return;
@@ -53,10 +55,13 @@ export function KoleksiDialog({ open, koleksi, onClose, onSaved }: KoleksiDialog
   const handleDelete = async () => {
     if (!koleksi) return;
     setBusy(true);
+    setError('');
     try {
       await hapusKoleksi(koleksi.id);
       showSnackbar(`Koleksi "${koleksi.nama}" dihapus. Catatannya tetap aman.`);
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus koleksi.');
     } finally {
       setBusy(false);
     }
@@ -70,11 +75,13 @@ export function KoleksiDialog({ open, koleksi, onClose, onSaved }: KoleksiDialog
       aria-modal="true"
       aria-labelledby="koleksi-dialog-title"
       data-testid="koleksi-dialog"
+      style={isKeyboardOpen ? { paddingBottom: keyboardHeight + 8 } : undefined}
       className="fixed inset-0 z-50 flex items-end tablet:items-center justify-center bg-scrim/30 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="glass animate-panel-pop w-full tablet:max-w-sm rounded-t-[32px] tablet:rounded-[32px] p-5 pb-7 tablet:pb-5 space-y-4 shadow-[var(--elevation-dialog)]"
+        style={{ maxHeight: Math.max(240, viewportHeight - 16) }}
+        className="glass animate-panel-pop w-full tablet:max-w-sm rounded-t-[32px] tablet:rounded-[32px] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] tablet:pb-5 space-y-4 shadow-[var(--elevation-dialog)] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto w-10 h-1.5 rounded-full bg-on-surface-variant/25 tablet:hidden" aria-hidden="true" />
@@ -129,9 +136,10 @@ export function KoleksiDialog({ open, koleksi, onClose, onSaved }: KoleksiDialog
                   value={nama}
                   autoFocus
                   maxLength={MAX_NAMA_KOLEKSI}
+                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
                   onChange={(e) => setNama(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') void handleSave();
+                    if (e.key === 'Enter' && !busy && nama.trim()) void handleSave();
                   }}
                   placeholder="mis. Kuliner, Liburan, Kerja"
                   data-testid="koleksi-name-input"

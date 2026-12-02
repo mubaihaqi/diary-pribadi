@@ -1,6 +1,6 @@
 /*
  * Palet warna mengikuti gambar referensi kedua (teal, mint, pink pucat, kuning stabilo)
- * dengan gaya bersih ala gambar pertama: tanpa garis tepi, bayangan lembut, kaca blur.
+ * dengan gaya bersih ala gambar pertama: latar cream hangat (#F7FBFA), tanpa garis tepi, bayangan lembut.
  */
 :root,
 :root[data-theme='light'] {
@@ -35,7 +35,7 @@
   --md-error-container: #fce4e4;
   --md-on-error-container: #7a2224;
 
-  --md-surface: #f5f6f8;
+  --md-surface: #F7FBFA;
   --md-surface-container-lowest: #ffffff;
   --md-surface-container-low: #ffffff;
   --md-surface-container: #eef0f3;
@@ -101,6 +101,7 @@
   --doodle-ink: #1e1e1e;
   --doodle-shadow: rgb(30 30 30 / 0.07);
   --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-card-bg: rgb(255 255 255 / 0.75);
   --glass-border: rgb(255 255 255 / 0.85);
 
   --shape-xs: 8px;
@@ -216,6 +217,7 @@
   --doodle-ink: #eef2f4;
   --doodle-shadow: rgb(0 0 0 / 0.35);
   --glass-bg: rgb(27 30 33 / 0.72);
+  --glass-card-bg: rgb(27 30 33 / 0.76);
   --glass-border: rgb(255 255 255 / 0.06);
 
   --elevation-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.5);

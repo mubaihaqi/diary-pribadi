@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
+import { useVisualViewport } from './hooks/useVisualViewport';
 import { LoadingScreen } from './components/LoadingScreen';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -24,6 +25,7 @@ export function App() {
   const recordBackgroundTime = useAppStore((s) => s.recordBackgroundTime);
   const checkAutoLockOnForeground = useAppStore((s) => s.checkAutoLockOnForeground);
   const setOnlineStatus = useAppStore((s) => s.setOnlineStatus);
+  const { keyboardHeight, isKeyboardOpen } = useVisualViewport();
 
   useEffect(() => {
     void initializeApp();
@@ -124,11 +126,15 @@ export function App() {
     <>
       {activeScreen.name === 'editor' ? (
         <EditorPage
-          key={activeScreen.catatanId ?? `new-${activeScreen.defaultDate ?? ''}-${activeScreen.defaultTitle ?? ''}`}
+          key={
+            activeScreen.catatanId ??
+            `new-${activeScreen.defaultDate ?? ''}-${activeScreen.defaultTitle ?? ''}-${activeScreen.defaultKoleksiId ?? ''}`
+          }
           catatanId={activeScreen.catatanId}
           initialMode={activeScreen.initialMode}
           defaultDate={activeScreen.defaultDate}
           defaultTitle={activeScreen.defaultTitle}
+          defaultKoleksiId={activeScreen.defaultKoleksiId}
         />
       ) : activeScreen.name === 'search' ? (
         <SearchView />
@@ -145,6 +151,7 @@ export function App() {
           role="status"
           aria-live="polite"
           data-testid="app-snackbar"
+          style={isKeyboardOpen ? { bottom: keyboardHeight + 12 } : undefined}
           className={`fixed left-4 right-4 tablet:left-auto tablet:right-6 tablet:max-w-md z-50 rounded-full bg-inverse-surface text-inverse-on-surface pl-5 pr-2 py-2 shadow-[var(--elevation-dialog)] flex items-center justify-between gap-3 ${
             isMainScreen ? 'bottom-24 tablet:bottom-6' : 'bottom-6'
           }`}

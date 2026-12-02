@@ -115,7 +115,7 @@ export function SampahPage() {
           aria-modal="true"
           aria-labelledby="sampah-hapus-permanen-judul"
         >
-          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="sketch-dialog w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 rounded-2xl bg-error-container text-on-error-container flex items-center justify-center">
                 <MaterialIcon name="warning" />

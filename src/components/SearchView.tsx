@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore, type FilterKategori } from '../stores/useAppStore';
 import { filterNotes } from '../utils/catatanHelpers';
 import { CatatanCard } from './CatatanCard';
@@ -21,6 +22,7 @@ export function SearchView() {
   const [showDateFilter, setShowDateFilter] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const { viewportHeight, keyboardHeight, isKeyboardOpen } = useVisualViewport();
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -43,7 +45,10 @@ export function SearchView() {
   return (
     <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
       {/* Kolom pil pencarian putih bersih dengan soft shadow */}
-      <header className="glass !border-x-0 !border-t-0 sticky top-0 z-20 w-full px-4 py-3 space-y-3">
+      <header
+        style={isKeyboardOpen ? { maxHeight: Math.max(120, Math.round(viewportHeight * 0.52)) } : undefined}
+        className="glass !border-x-0 !border-t-0 sticky top-0 z-20 w-full px-4 py-3 space-y-3 overflow-y-auto overscroll-contain"
+      >
         <div className="w-full max-w-[1040px] mx-auto space-y-3">
           <div className="flex items-center gap-2">
             <button
@@ -61,8 +66,12 @@ export function SearchView() {
             <input
               ref={inputRef}
               type="search"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
               placeholder="Cari judul atau isi catatan…"
               aria-label="Kata kunci pencarian catatan"
               data-testid="search-input"
@@ -189,7 +198,10 @@ export function SearchView() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-5 space-y-4">
+      <main
+        style={{ paddingBottom: Math.max(24, keyboardHeight + 16) }}
+        className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-5 space-y-4 pb-safe"
+      >
         <div className="flex items-center justify-between">
           <p className="m3-body-medium text-on-surface-variant">
             {hasActiveFilter

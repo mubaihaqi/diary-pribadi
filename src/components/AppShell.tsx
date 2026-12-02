@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore } from '../stores/useAppStore';
 import { MaterialIcon } from './MaterialIcon';
 import { SyncStatusPill } from './SyncStatusPill';
@@ -24,6 +25,7 @@ export function AppShell({ children }: AppShellProps) {
   const googlePhotoUrl = useAppStore((s) => s.googlePhotoUrl);
 
   const [isScrolled, setIsScrolled] = useState(false);
+  const { isKeyboardOpen } = useVisualViewport();
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 4);
@@ -122,13 +124,14 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         )}
 
-        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-2 pb-32 tablet:pb-10 animate-fade-through">
+        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-2 pb-[calc(8rem+env(safe-area-inset-bottom))] tablet:pb-10 animate-fade-through">
           {children}
         </main>
       </div>
 
-      {/* Dock melayang (HP): Beranda · Cari · Profil + tombol tambah bulat */}
-      <div className="tablet:hidden fixed bottom-4 inset-x-0 z-30 flex items-center justify-center gap-3 px-4 pointer-events-none">
+      {/* Dock melayang (HP): Beranda · Cari · Profil + tombol tambah bulat (disembunyikan saat keyboard aktif) */}
+      {!isKeyboardOpen && (
+      <div className="tablet:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] inset-x-0 z-30 flex items-center justify-center gap-3 px-4 pointer-events-none">
         <nav
           aria-label="Navigasi utama"
           data-testid="floating-bottom-navbar"
@@ -164,6 +167,7 @@ export function AppShell({ children }: AppShellProps) {
           <MaterialIcon name="add" className="text-[30px]" />
         </button>
       </div>
+      )}
     </div>
   );
 }

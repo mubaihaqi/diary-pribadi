@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import type { CatatanRecord, MediaRecord, MoodCatatan } from '../db/database';
+import { useEffect, useMemo, useState } from 'react';
+import type { CatatanRecord, MediaRecord } from '../db/database';
 import { KATEGORI_AKTIF } from '../config/fitur';
+import { getWarnaOption } from '../config/warna';
+import { resolveKoleksiId } from '../db/koleksiRepo';
 import { listMediaForCatatan } from '../db/mediaRepo';
 import { useAppStore } from '../stores/useAppStore';
 import { createSearchExcerpt, splitHighlightSegments } from '../utils/catatanHelpers';
@@ -15,26 +17,6 @@ interface CatatanCardProps {
   highlightQuery?: string;
 }
 
-
-const MOOD_FILL: Record<MoodCatatan, string> = {
-  Senang: 'var(--accent-yellow-soft)',
-  Tenang: 'var(--accent-mint)',
-  Semangat: 'var(--accent-pink)',
-  Lelah: 'var(--accent-sky)',
-  Sedih: 'var(--accent-sky)',
-  Marah: 'var(--accent-pink)',
-};
-
-// Variasi pastel & panjang pratinjau yang stabil per catatan agar grid masonry terasa dinamis.
-const PASTEL_FILLS = [
-  'var(--sketch-paper)',
-  'var(--accent-mint)',
-  'var(--sketch-paper)',
-  'var(--accent-yellow-soft)',
-  'var(--accent-pink)',
-  'var(--sketch-paper)',
-  'var(--accent-sky)',
-];
 const PREVIEW_CLAMPS = ['line-clamp-3', 'line-clamp-6', 'line-clamp-4', 'line-clamp-8', 'line-clamp-5'];
 
 function hashId(id: string): number {
@@ -68,6 +50,7 @@ function HighlightedText({ text, query }: { text: string; query?: string }) {
 
 export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProps) {
   const mediaVersion = useAppStore((s) => s.mediaVersion);
+  const koleksiList = useAppStore((s) => s.koleksiList);
   const [mediaSummary, setMediaSummary] = useState<{
     photoCount: number;
     audioCount: number;
@@ -128,6 +111,13 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
       ? 0
       : catatan.lampiranIds?.length ?? 0;
 
+  const tagBorderColor = useMemo(() => {
+    const activeId = resolveKoleksiId(catatan);
+    if (!activeId) return undefined;
+    const matched = koleksiList.find((k) => k.id === activeId);
+    return matched ? getWarnaOption(matched.warna)?.dot : undefined;
+  }, [catatan, koleksiList]);
+
   return (
     <article className="break-inside-avoid mb-3 last:mb-0">
       <button
@@ -135,9 +125,10 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
         onClick={() => onOpen(catatan)}
         data-testid={`catatan-card-${catatan.id}`}
         style={{
-          backgroundColor: catatan.mood ? MOOD_FILL[catatan.mood] : PASTEL_FILLS[seed % PASTEL_FILLS.length],
+          backgroundColor: 'var(--glass-card-bg)',
+          border: tagBorderColor ? `2px solid ${tagBorderColor}` : '1px solid var(--glass-border)',
         }}
-        className="soft-card w-full text-left overflow-hidden block transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
+        className="soft-card backdrop-blur-md w-full text-left overflow-hidden block transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
       >
         {thumbUrl && (
           <div className={`mx-2 mt-2 rounded-[20px] bg-surface-container overflow-hidden ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}>

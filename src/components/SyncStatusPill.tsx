@@ -49,7 +49,7 @@ export function SyncStatusPill({ compact = false }: SyncStatusPillProps) {
       className="min-h-[48px] px-0.5 flex items-center justify-center rounded-full shrink-0 m3-state"
     >
       <span
-        className={`h-9 px-3 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] inline-flex items-center gap-1.5 whitespace-nowrap m3-label-medium ${visual.color}`}
+        className={`h-9 ${compact ? 'px-2.5 tablet:px-3' : 'px-3'} rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] inline-flex items-center gap-1.5 whitespace-nowrap m3-label-medium ${visual.color}`}
       >
         <MaterialIcon
           name={visual.icon}

@@ -268,7 +268,7 @@ export function PinLockScreen() {
           aria-modal="true"
           aria-labelledby="dialog-lupa-pin-title"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl bg-surface-container-lowest text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <h2 id="dialog-lupa-pin-title" className="m3-title-large">
               Lupa PIN?
             </h2>

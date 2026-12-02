@@ -3,9 +3,11 @@ import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCatatanId, getCatatanById } from '../db/catatanRepo';
-import type { FontCatatan, KategoriCatatan, MoodCatatan } from '../db/database';
+import type { FontCatatan, KategoriCatatan, KoleksiItem, MoodCatatan } from '../db/database';
+import { resolveKoleksiId } from '../db/koleksiRepo';
 import { IndentExtension } from '../editor/IndentExtension';
 import { useIndonesianDictation } from '../hooks/useIndonesianDictation';
+import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore } from '../stores/useAppStore';
 import {
   evaluateNoteLength,
@@ -16,7 +18,9 @@ import { prepareTiptapInsertion } from '../utils/dictationUtils';
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
 import { AttachmentSection } from '../components/AttachmentSection';
 import { ALL_KATEGORI, KategoriChip } from '../components/KategoriChip';
+import { KoleksiDialog } from '../components/KoleksiDialog';
 import { KATEGORI_AKTIF } from '../config/fitur';
+import { getWarnaOption } from '../config/warna';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { MOOD_OPTIONS, MoodSticker } from '../components/MoodSticker';
 import { SyncStatusPill } from '../components/SyncStatusPill';
@@ -26,6 +30,7 @@ interface EditorPageProps {
   initialMode: 'lihat' | 'edit';
   defaultDate?: string;
   defaultTitle?: string;
+  defaultKoleksiId?: string | null;
 }
 
 const FONT_OPTIONS: ReadonlyArray<{ id: FontCatatan; label: string; previewClass: string }> = [
@@ -34,11 +39,18 @@ const FONT_OPTIONS: ReadonlyArray<{ id: FontCatatan; label: string; previewClass
   { id: 'Script', label: 'Script', previewClass: 'font-script text-[18px]' },
 ];
 
-export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }: EditorPageProps) {
+export function EditorPage({
+  catatanId,
+  initialMode,
+  defaultDate,
+  defaultTitle,
+  defaultKoleksiId,
+}: EditorPageProps) {
   const saveCatatanLocal = useAppStore((s) => s.saveCatatanLocal);
   const trashCatatan = useAppStore((s) => s.trashCatatan);
   const closeSubScreen = useAppStore((s) => s.closeSubScreen);
   const isOnline = useAppStore((s) => s.isOnline);
+  const koleksiList = useAppStore((s) => s.koleksiList);
 
   const [resolvedId] = useState(() => catatanId ?? createCatatanId());
   const [hasSavedRecord, setHasSavedRecord] = useState(Boolean(catatanId));
@@ -51,14 +63,23 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
   const [kontenHtml, setKontenHtml] = useState('');
   const [font, setFont] = useState<FontCatatan>('Sans');
   const [mood, setMood] = useState<MoodCatatan | null>(null);
+  const [koleksiId, setKoleksiId] = useState<string | null | undefined>(
+    catatanId ? undefined : (defaultKoleksiId ?? null)
+  );
   const [lampiranIds, setLampiranIds] = useState<string[]>([]);
   const [createdAt, setCreatedAt] = useState<string | undefined>(undefined);
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [showMenu, setShowMenu] = useState(false);
-  const [activePanel, setActivePanel] = useState<'teks' | 'mood' | 'lampiran' | null>(null);
+  const [activePanel, setActivePanel] = useState<'teks' | 'mood' | 'tag' | 'lampiran' | null>(null);
+  const [koleksiDialog, setKoleksiDialog] = useState<{ open: boolean; koleksi: KoleksiItem | null }>({
+    open: false,
+    koleksi: null,
+  });
   const [isAudioRecorderOpen, setIsAudioRecorderOpen] = useState(false);
 
+  const { viewportHeight, keyboardHeight, isKeyboardOpen } = useVisualViewport();
+  const userTouchedTagRef = useRef(false);
   const autosaveTimerRef = useRef<number | null>(null);
   const latestDraftRef = useRef({
     tanggal,
@@ -67,6 +88,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
     kontenHtml,
     font,
     mood,
+    koleksiId,
     lampiranIds,
     createdAt,
   });
@@ -78,6 +100,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
     kontenHtml,
     font,
     mood,
+    koleksiId,
     lampiranIds,
     createdAt,
   };
@@ -104,10 +127,14 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
   const performSave = useCallback(
     async (draft: typeof latestDraftRef.current) => {
       const plain = extractPlainText(draft.kontenHtml);
+      const hasExplicitTag =
+        Boolean(draft.koleksiId) && (userTouchedTagRef.current || !defaultKoleksiId);
       const hasContent =
         draft.judul.trim().length > 0 ||
         plain.length > 0 ||
-        draft.lampiranIds.length > 0;
+        draft.lampiranIds.length > 0 ||
+        hasExplicitTag ||
+        Boolean(draft.mood);
       if (!hasContent && !hasSavedRecord) {
         setSaveStatus('idle');
         return;
@@ -123,6 +150,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
           kontenHtml: draft.kontenHtml,
           font: draft.font,
           mood: draft.mood,
+          koleksiId: draft.koleksiId,
           lampiranIds: draft.lampiranIds,
           createdAt: draft.createdAt,
         });
@@ -133,7 +161,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
         setSaveStatus('idle');
       }
     },
-    [hasSavedRecord, resolvedId, saveCatatanLocal]
+    [defaultKoleksiId, hasSavedRecord, resolvedId, saveCatatanLocal]
   );
 
   const scheduleAutosave = useCallback(
@@ -166,6 +194,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
         setKontenHtml(record.kontenHtml);
         setFont(record.font);
         setMood(record.mood ?? null);
+        setKoleksiId(record.koleksiId);
         setLampiranIds(record.lampiranIds ?? []);
         setCreatedAt(record.createdAt);
         setHasSavedRecord(true);
@@ -269,6 +298,17 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
   const lengthInfo = useMemo(() => evaluateNoteLength(plainText), [plainText]);
   const sanitizedViewHtml = useMemo(() => sanitizeCatatanHtml(kontenHtml), [kontenHtml]);
 
+  const validKoleksiIds = useMemo(() => new Set(koleksiList.map((k) => k.id)), [koleksiList]);
+  const effectiveKoleksiId = useMemo(() => {
+    const resolved = resolveKoleksiId({ koleksiId, kategori });
+    return resolved && validKoleksiIds.has(resolved) ? resolved : null;
+  }, [koleksiId, kategori, validKoleksiIds]);
+  const activeKoleksi = useMemo(
+    () => (effectiveKoleksiId ? koleksiList.find((k) => k.id === effectiveKoleksiId) ?? null : null),
+    [effectiveKoleksiId, koleksiList]
+  );
+  const activeKoleksiDot = activeKoleksi ? getWarnaOption(activeKoleksi.warna)?.dot : undefined;
+
   const contentFontClass =
     font === 'Serif' ? 'font-serif' : font === 'Script' ? 'font-script' : 'font-sans';
 
@@ -282,8 +322,22 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
     );
   }
 
-  const togglePanel = (panel: 'teks' | 'mood' | 'lampiran') =>
-    setActivePanel((prev) => (prev === panel ? null : panel));
+  const togglePanel = (panel: 'teks' | 'mood' | 'tag' | 'lampiran') => {
+    setActivePanel((prev) => {
+      const next = prev === panel ? null : panel;
+      if (
+        next &&
+        next !== 'teks' &&
+        typeof document !== 'undefined' &&
+        document.activeElement instanceof HTMLElement
+      ) {
+        document.activeElement.blur();
+      }
+      return next;
+    });
+  };
+
+  const panelMaxHeight = Math.max(150, Math.min(360, viewportHeight - 160));
 
   const attachmentSection = (
     <AttachmentSection
@@ -313,19 +367,19 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
   return (
     <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
       {/* Header kaca editor */}
-      <header className="glass !border-x-0 !border-t-0 sticky top-0 z-30 h-16 w-full px-2 tablet:px-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <header className="glass !border-x-0 !border-t-0 sticky top-0 z-30 h-16 w-full px-2 tablet:px-4 flex items-center justify-between gap-1.5 tablet:gap-2">
+        <div className="flex items-center gap-1.5 tablet:gap-2 min-w-0">
           <button
             type="button"
             onClick={() => void handleBack()}
             aria-label="Kembali ke beranda"
             data-testid="editor-back-button"
-            className="w-11 h-11 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface active:scale-95 transition-transform"
+            className="w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface active:scale-95 transition-transform"
           >
             <MaterialIcon name="arrow_back" />
           </button>
 
-          <div role="group" aria-label="Mode editor" className="inline-flex h-11 p-1 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)]">
+          <div role="group" aria-label="Mode editor" className="inline-flex h-10 tablet:h-11 p-1 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] min-w-0 shrink">
             {(['lihat', 'edit'] as const).map((m) => (
               <button
                 key={m}
@@ -333,21 +387,21 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
                 onClick={() => void flushAndSwitchMode(m)}
                 aria-pressed={mode === m}
                 data-testid={m === 'lihat' ? 'editor-view-mode-button' : 'editor-edit-mode-button'}
-                className={`px-3.5 h-full rounded-full inline-flex items-center gap-1 text-[13px] font-bold transition-colors duration-200 ${
+                className={`px-2.5 tablet:px-3.5 h-full rounded-full inline-flex items-center gap-1 text-[12px] tablet:text-[13px] font-bold whitespace-nowrap transition-colors duration-200 ${
                   mode === m ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
                 }`}
               >
-                <MaterialIcon name={m === 'lihat' ? 'visibility' : 'edit'} filled={mode === m} className="text-[16px]" />
+                <MaterialIcon name={m === 'lihat' ? 'visibility' : 'edit'} filled={mode === m} className="text-[15px] tablet:text-[16px] shrink-0" />
                 <span>{m === 'lihat' ? 'Lihat' : 'Edit'}</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 relative">
+        <div className="flex items-center gap-1 tablet:gap-1.5 shrink-0 relative">
           <SyncStatusPill compact />
           <span
-            className="inline-flex items-center gap-1 h-9 px-2.5 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] text-[12px] font-bold text-on-surface-variant"
+            className="inline-flex items-center gap-1 h-9 px-2 tablet:px-2.5 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] text-[12px] font-bold text-on-surface-variant shrink-0"
             role="status"
             data-testid="editor-save-status"
           >
@@ -366,7 +420,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
             aria-label="Menu opsi catatan"
             aria-expanded={showMenu}
             data-testid="editor-more-menu-button"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-[var(--sketch-soft)]"
+            className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-on-surface-variant hover:bg-[var(--sketch-soft)]"
           >
             <MaterialIcon name="more_horiz" />
           </button>
@@ -396,7 +450,19 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
       </header>
 
       {/* Lembar catatan */}
-      <main className={`flex-1 w-full max-w-[720px] mx-auto px-3.5 tablet:px-6 pt-4 ${mode === 'edit' ? 'pb-44' : 'pb-10'}`}>
+      <main
+        style={
+          mode === 'edit'
+            ? {
+                paddingBottom: Math.max(
+                  176,
+                  keyboardHeight + (activePanel ? 240 : 120)
+                ),
+              }
+            : undefined
+        }
+        className={`flex-1 w-full max-w-[720px] mx-auto px-3.5 tablet:px-6 pt-4 ${mode === 'edit' ? 'pb-44' : 'pb-10'}`}
+      >
         <div className="soft-card w-full bg-[var(--sketch-paper)] p-5 tablet:p-7 space-y-4">
           <div className="flex items-center gap-2 flex-wrap">
             {mode === 'edit' ? (
@@ -432,6 +498,35 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
               </span>
             )}
 
+            {activeKoleksi &&
+              (mode === 'edit' ? (
+                <button
+                  type="button"
+                  onClick={() => togglePanel('tag')}
+                  data-testid="editor-tag-chip"
+                  className="inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3 rounded-full bg-[var(--sketch-soft)] text-[13px] font-bold text-on-surface hover:brightness-95 transition"
+                >
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{ backgroundColor: activeKoleksiDot ?? '#49b0ac' }}
+                    aria-hidden="true"
+                  />
+                  <span>{activeKoleksi.nama}</span>
+                </button>
+              ) : (
+                <span
+                  data-testid="editor-tag-display"
+                  className="inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3 rounded-full bg-[var(--sketch-soft)] text-[13px] font-bold text-on-surface"
+                >
+                  <span
+                    className="w-3 h-3 rounded-full shrink-0"
+                    style={{ backgroundColor: activeKoleksiDot ?? '#49b0ac' }}
+                    aria-hidden="true"
+                  />
+                  <span>{activeKoleksi.nama}</span>
+                </span>
+              ))}
+
             {KATEGORI_AKTIF &&
               (mode === 'edit' ? (
                 ALL_KATEGORI.map((kat) => (
@@ -452,18 +547,19 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
           </div>
 
           {mode === 'edit' ? (
-            <input
-              type="text"
-              value={judul}
-              onChange={(e) => {
-                setJudul(e.target.value);
-                handleFieldChange('judul', e.target.value);
-              }}
-              placeholder="Judul catatan…"
-              aria-label="Judul catatan"
-              data-testid="editor-title-input"
-              className="w-full bg-transparent text-[26px] leading-8 font-extrabold tracking-tight text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
-            />
+              <input
+                type="text"
+                value={judul}
+                onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+                onChange={(e) => {
+                  setJudul(e.target.value);
+                  handleFieldChange('judul', e.target.value);
+                }}
+                placeholder="Judul catatan…"
+                aria-label="Judul catatan"
+                data-testid="editor-title-input"
+                className="w-full bg-transparent text-[26px] leading-8 font-extrabold tracking-tight text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
+              />
           ) : (
             <h2 data-testid="editor-title-display" className="text-[26px] leading-8 font-extrabold tracking-tight text-on-surface">
               {judul.trim() || 'Tanpa judul'}
@@ -505,9 +601,12 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
         </div>
       </main>
 
-      {/* Mode Edit: panel opsi + dock melayang */}
+      {/* Mode Edit: panel opsi + dock melayang yang selalu berada di atas keyboard virtual */}
       {mode === 'edit' && editor && (
-        <div className="fixed inset-x-0 bottom-3 z-30 px-3 flex flex-col items-center gap-2 pointer-events-none">
+        <div
+          style={isKeyboardOpen ? { bottom: keyboardHeight + 8 } : undefined}
+          className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 px-3 flex flex-col items-center gap-2 pointer-events-none"
+        >
           <div className="w-full max-w-[640px] space-y-2 pointer-events-auto">
             {dictation.errorMsg && (
               <div role="alert" className="glass rounded-3xl px-4 py-2.5 shadow-[var(--elevation-card)] flex items-start justify-between gap-2 text-on-error-container bg-error-container">
@@ -542,8 +641,12 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
 
             {/* Panel Teks: font & format */}
             {activePanel === 'teks' && (
-              <div data-testid="editor-panel-teks" className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div
+                data-testid="editor-panel-teks"
+                style={{ maxHeight: panelMaxHeight }}
+                className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2.5 overflow-y-auto overscroll-contain"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5" role="group" aria-label="Pilihan font catatan">
                     {FONT_OPTIONS.map((opt) => {
                       const active = font === opt.id;
@@ -586,7 +689,11 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
 
             {/* Panel Mood */}
             {activePanel === 'mood' && (
-              <div data-testid="editor-mood-picker" className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2">
+              <div
+                data-testid="editor-mood-picker"
+                style={{ maxHeight: panelMaxHeight }}
+                className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2 overflow-y-auto overscroll-contain"
+              >
                 <p className="text-[12px] font-bold text-on-surface-variant px-1">Mood hari ini · ketuk lagi untuk melepas</p>
                 <div className="grid grid-cols-6 gap-1" role="group" aria-label="Pilih stiker mood">
                   {MOOD_OPTIONS.map((opt) => {
@@ -618,10 +725,87 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
               </div>
             )}
 
+            {/* Panel Tag / Koleksi (maksimal 1 tag per catatan) */}
+            {activePanel === 'tag' && (
+              <div
+                data-testid="editor-tag-picker"
+                style={{ maxHeight: panelMaxHeight }}
+                className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2.5 overflow-y-auto overscroll-contain"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12px] font-bold text-on-surface-variant px-1">
+                    Tag koleksi (maks. 1) · ketuk lagi untuk melepas
+                  </p>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {activeKoleksi && (
+                      <button
+                        type="button"
+                        onClick={() => setKoleksiDialog({ open: true, koleksi: activeKoleksi })}
+                        data-testid="editor-tag-edit-button"
+                        className="h-8 px-3 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] text-[12px] font-bold text-on-surface inline-flex items-center gap-1"
+                      >
+                        <MaterialIcon name="edit" className="text-[14px]" />
+                        <span>Ubah</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setKoleksiDialog({ open: true, koleksi: null })}
+                      data-testid="editor-tag-create-button"
+                      className="h-8 px-3 rounded-full bg-[var(--accent-mint)] text-primary text-[12px] font-bold inline-flex items-center gap-1 hover:bg-primary hover:text-on-primary transition-colors"
+                    >
+                      <MaterialIcon name="add" className="text-[15px]" />
+                      <span>Baru</span>
+                    </button>
+                  </div>
+                </div>
+
+                {koleksiList.length === 0 ? (
+                  <p className="text-[13px] text-on-surface-variant px-1 py-2">
+                    Belum ada tag koleksi. Ketuk “Baru” untuk membuat tag pertamamu.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Pilih tag koleksi catatan">
+                    {koleksiList.map((k) => {
+                      const selected = activeKoleksi?.id === k.id;
+                      const dot = getWarnaOption(k.warna)?.dot ?? '#49b0ac';
+                      return (
+                        <button
+                          key={k.id}
+                          type="button"
+                          aria-pressed={selected}
+                          data-testid={`editor-tag-option-${k.id}`}
+                          onClick={() => {
+                            userTouchedTagRef.current = true;
+                            const nextId = selected ? null : k.id;
+                            setKoleksiId(nextId);
+                            handleFieldChange('koleksiId', nextId);
+                          }}
+                          className={`h-10 pl-2.5 pr-4 rounded-full inline-flex items-center gap-2 text-[13px] font-bold transition-[background-color,color,box-shadow] duration-200 ${
+                            selected
+                              ? 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
+                              : 'bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-card)] hover:shadow-[var(--elevation-dialog)]'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full shrink-0 ${selected ? 'ring-2 ring-white/80' : ''}`}
+                            style={{ backgroundColor: dot }}
+                            aria-hidden="true"
+                          />
+                          <span>{k.nama}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Panel Lampiran — tetap terpasang agar rekaman audio tidak terputus saat ditutup */}
             <div
               data-testid="editor-panel-lampiran"
-              className={`glass rounded-[28px] p-3 shadow-[var(--elevation-dialog)] max-h-[55dvh] overflow-y-auto ${
+              style={{ maxHeight: panelMaxHeight }}
+              className={`glass rounded-[28px] p-3 shadow-[var(--elevation-dialog)] overflow-y-auto overscroll-contain ${
                 activePanel === 'lampiran' ? 'animate-panel-pop' : 'hidden'
               }`}
             >
@@ -633,7 +817,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
           <nav
             aria-label="Toolbar editor"
             data-testid="editor-dock"
-            className="glass pointer-events-auto rounded-full p-1.5 flex items-center gap-1 shadow-[var(--elevation-dialog)]"
+            className="glass pointer-events-auto max-w-full rounded-full p-1.5 flex items-center gap-1 shadow-[var(--elevation-dialog)]"
           >
             <button
               type="button"
@@ -643,7 +827,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
               aria-pressed={dictation.isListening}
               title={dictationLabel}
               data-testid="editor-toolbar-mic"
-              className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors disabled:opacity-40 ${
+              className={`w-11 h-11 tablet:w-12 tablet:h-12 rounded-full flex items-center justify-center shrink-0 transition-colors disabled:opacity-40 ${
                 dictation.isListening ? 'bg-[var(--accent-coral)] text-white animate-pulse motion-reduce:animate-none' : 'text-on-surface-variant hover:bg-[var(--sketch-soft)]'
               }`}
             >
@@ -659,6 +843,14 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
               stickerMood={mood}
             />
             <DockButton
+              icon="label"
+              label="Tag"
+              active={activePanel === 'tag'}
+              onClick={() => togglePanel('tag')}
+              testId="editor-dock-tag"
+              dotColor={activeKoleksiDot}
+            />
+            <DockButton
               icon="attach_file"
               label="Lampiran"
               active={activePanel === 'lampiran'}
@@ -669,6 +861,19 @@ export function EditorPage({ catatanId, initialMode, defaultDate, defaultTitle }
           </nav>
         </div>
       )}
+
+      <KoleksiDialog
+        open={koleksiDialog.open}
+        koleksi={koleksiDialog.koleksi}
+        onClose={() => setKoleksiDialog({ open: false, koleksi: null })}
+        onSaved={(saved) => {
+          if (!koleksiDialog.koleksi) {
+            userTouchedTagRef.current = true;
+            setKoleksiId(saved.id);
+            handleFieldChange('koleksiId', saved.id);
+          }
+        }}
+      />
     </div>
   );
 }
@@ -681,9 +886,10 @@ interface DockButtonProps {
   testId: string;
   badge?: number;
   stickerMood?: MoodCatatan | null;
+  dotColor?: string;
 }
 
-function DockButton({ icon, label, active, onClick, testId, badge = 0, stickerMood }: DockButtonProps) {
+function DockButton({ icon, label, active, onClick, testId, badge = 0, stickerMood, dotColor }: DockButtonProps) {
   return (
     <button
       type="button"
@@ -691,12 +897,19 @@ function DockButton({ icon, label, active, onClick, testId, badge = 0, stickerMo
       aria-expanded={active}
       aria-label={label}
       data-testid={testId}
-      className={`relative h-12 rounded-full flex items-center justify-center gap-1.5 transition-[background-color,padding,color] duration-300 ease-emphasized ${
-        active ? 'bg-primary text-on-primary px-4' : 'w-12 text-on-surface-variant hover:bg-[var(--sketch-soft)]'
+      className={`relative h-11 tablet:h-12 rounded-full flex items-center justify-center gap-1.5 shrink-0 transition-[background-color,padding,color] duration-300 ease-emphasized ${
+        active ? 'bg-primary text-on-primary px-3.5 tablet:px-4' : 'w-11 tablet:w-12 text-on-surface-variant hover:bg-[var(--sketch-soft)]'
       }`}
     >
       {stickerMood && !active ? <MoodSticker mood={stickerMood} className="w-7 h-7" /> : <MaterialIcon name={icon} filled={active} />}
-      {active && <span className="text-[14px] font-bold whitespace-nowrap">{label}</span>}
+      {active && <span className="text-[13px] tablet:text-[14px] font-bold whitespace-nowrap">{label}</span>}
+      {dotColor && !active && (
+        <span
+          className="absolute top-1.5 right-1.5 w-3 h-3 rounded-full ring-2 ring-[var(--sketch-paper)]"
+          style={{ backgroundColor: dotColor }}
+          aria-hidden="true"
+        />
+      )}
       {badge > 0 && !active && (
         <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--accent-coral)] text-white text-[10px] font-extrabold flex items-center justify-center">
           {badge}

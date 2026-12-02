@@ -99,6 +99,20 @@ export function unionKoleksi(local: KoleksiState, incoming: KoleksiState | null)
 
 export const FILTER_TANPA = 'tanpa';
 
+/**
+ * Tentukan tag default saat user menekan `+` dari layar utama:
+ * hanya aktif jika sedang berada di tab Beranda dengan filter tag spesifik terpilih.
+ */
+export function resolveDefaultKoleksiForNewNote(
+  activeTab: 'beranda' | 'profil',
+  filterKoleksiId: string | null,
+  koleksiList: ReadonlyArray<Pick<KoleksiItem, 'id'>>
+): string | null {
+  if (activeTab !== 'beranda') return null;
+  if (!filterKoleksiId || filterKoleksiId === FILTER_TANPA) return null;
+  return koleksiList.some((item) => item.id === filterKoleksiId) ? filterKoleksiId : null;
+}
+
 /** `null` = semua; `'tanpa'` = tanpa koleksi / koleksinya sudah dihapus; selain itu id koleksi. */
 export function matchesKoleksiFilter(
   note: Pick<CatatanRecord, 'koleksiId' | 'kategori'>,
