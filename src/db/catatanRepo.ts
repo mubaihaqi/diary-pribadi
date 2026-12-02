@@ -9,6 +9,7 @@ import { extractPlainText, sanitizeCatatanHtml } from '../utils/catatanHelpers';
 
 export const KategoriSchema = z.enum(['Lihat', 'Dengar', 'Tulis', 'Makan']);
 export const FontCatatanSchema = z.enum(['Sans', 'Serif', 'Script']);
+export const StatusCatatanSchema = z.enum(['aktif', 'dihapus', 'dibuang']);
 
 export const CatatanSchema = z.object({
   id: z.string().min(1),
@@ -23,6 +24,7 @@ export const CatatanSchema = z.object({
   updatedAt: z.string().min(1),
   isDeleted: z.boolean(),
   deletedAt: z.string().nullable(),
+  statusCatatan: StatusCatatanSchema.default('aktif'),
 });
 
 export interface SaveCatatanInput {
@@ -62,7 +64,7 @@ async function enqueueCatatanOutbox(record: CatatanRecord): Promise<void> {
     id: generateId(),
     entitas: 'catatan',
     entitasId: record.id,
-    aksi: record.isDeleted ? 'delete' : 'upsert',
+    aksi: record.statusCatatan === 'aktif' ? 'upsert' : 'delete',
     payloadJson: JSON.stringify(record),
     percobaan: 0,
     berikutnyaPada: Date.now(),
@@ -73,7 +75,7 @@ async function enqueueCatatanOutbox(record: CatatanRecord): Promise<void> {
 export async function listActiveCatatan(): Promise<CatatanRecord[]> {
   const all = await db.catatan.toArray();
   return all
-    .filter((item) => !item.isDeleted)
+    .filter((item) => !item.isDeleted && item.statusCatatan !== 'dibuang')
     .sort((a, b) => {
       if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal);
       return b.updatedAt.localeCompare(a.updatedAt);
@@ -83,8 +85,14 @@ export async function listActiveCatatan(): Promise<CatatanRecord[]> {
 export async function listDeletedCatatan(): Promise<CatatanRecord[]> {
   const all = await db.catatan.toArray();
   return all
-    .filter((item) => item.isDeleted)
+    .filter((item) => item.isDeleted && item.statusCatatan !== 'dibuang')
     .sort((a, b) => (b.deletedAt ?? b.updatedAt).localeCompare(a.deletedAt ?? a.updatedAt));
+}
+
+/** Catatan yang sudah dibuang permanen (isi dikosongkan) — tidak ditampilkan di mana pun. */
+export async function listDiscardedCatatan(): Promise<CatatanRecord[]> {
+  const all = await db.catatan.toArray();
+  return all.filter((item) => item.statusCatatan === 'dibuang');
 }
 
 export async function getCatatanById(id: string): Promise<CatatanRecord | undefined> {
@@ -110,6 +118,7 @@ export async function saveCatatan(input: SaveCatatanInput): Promise<CatatanRecor
     updatedAt: nowIso,
     isDeleted: false,
     deletedAt: null,
+    statusCatatan: 'aktif',
   };
 
   const validated = CatatanSchema.parse(candidate);
@@ -132,6 +141,7 @@ export async function moveCatatanToTrash(id: string): Promise<CatatanRecord | nu
     isDeleted: true,
     deletedAt: nowIso,
     updatedAt: nowIso,
+    statusCatatan: 'dihapus',
   });
 
   await db.transaction('rw', db.catatan, db.outbox, async () => {
@@ -152,6 +162,39 @@ export async function restoreCatatanFromTrash(id: string): Promise<CatatanRecord
     isDeleted: false,
     deletedAt: null,
     updatedAt: nowIso,
+    statusCatatan: 'aktif',
+  });
+
+  await db.transaction('rw', db.catatan, db.outbox, async () => {
+    await db.catatan.put(updated);
+    await enqueueCatatanOutbox(updated);
+  });
+
+  return updated;
+}
+
+/**
+ * Hapus permanen (soft delete) sebuah catatan yang sudah ada di Sampah.
+ *
+ * Aturan (ATURAN-AI #11): baris di Google Sheets TIDAK dihapus keras. Status catatan
+ * diubah menjadi `dibuang`, isi HTML dikosongkan, `deletedAt` dikosongkan, dan lampiran
+ * terkait ditandai terhapus (soft delete di IndexedDB + penanda status di Sheets/Drive).
+ */
+export async function purgeCatatan(id: string): Promise<CatatanRecord | null> {
+  const existing = await db.catatan.get(id);
+  if (!existing) return null;
+
+  const nowIso = new Date().toISOString();
+  const updated: CatatanRecord = CatatanSchema.parse({
+    ...existing,
+    judul: '',
+    kontenHtml: '',
+    teksPolos: '',
+    lampiranIds: [],
+    isDeleted: true,
+    deletedAt: null,
+    updatedAt: nowIso,
+    statusCatatan: 'dibuang',
   });
 
   await db.transaction('rw', db.catatan, db.outbox, async () => {

@@ -3,6 +3,7 @@ import {
   listActiveCatatan,
   listDeletedCatatan,
   moveCatatanToTrash,
+  purgeCatatan as purgeCatatanRecord,
   restoreCatatanFromTrash,
   saveCatatan,
   type SaveCatatanInput,
@@ -15,7 +16,7 @@ import {
   setMetaValue,
   type CatatanRecord,
 } from '../db/database';
-import { cacheDownloadedMediaBlob } from '../db/mediaRepo';
+import { cacheDownloadedMediaBlob, softDeleteMediaForCatatan } from '../db/mediaRepo';
 import {
   clearActiveAccessToken,
   getActiveAccessToken,
@@ -111,6 +112,7 @@ interface AppState {
   saveCatatanLocal: (input: SaveCatatanInput) => Promise<CatatanRecord>;
   trashCatatan: (id: string) => Promise<void>;
   restoreCatatan: (id: string) => Promise<void>;
+  purgeCatatan: (id: string) => Promise<void>;
   notifyMediaChanged: () => Promise<void>;
   downloadMediaBlobFromDrive: (mediaId: string, driveFileId: string) => Promise<Blob | null>;
 
@@ -721,6 +723,47 @@ export const useAppStore = create<AppState>((set, get) => ({
       snackbar: { message: 'Catatan berhasil dipulihkan.' },
     });
 
+    if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
+  },
+
+  purgeCatatan: async (id) => {
+    // 1. Tandai lampiran catatan sebagai terhapus (soft delete lokal + antrean outbox).
+    const lampiranTerhapus = await softDeleteMediaForCatatan(id);
+
+    // 2. Ubah catatan menjadi status `dibuang`, isi dikosongkan, dan catat ke outbox.
+    const purged = await purgeCatatanRecord(id);
+    if (!purged) {
+      set({ snackbar: { message: 'Catatan tidak ditemukan di Sampah.' } });
+      return;
+    }
+
+    const [active, deleted, outboxCount] = await Promise.all([
+      listActiveCatatan(),
+      listDeletedCatatan(),
+      db.outbox.count(),
+    ]);
+
+    const jumlahLampiran = lampiranTerhapus.length;
+    set({
+      catatanList: active,
+      sampahList: deleted,
+      outboxCount,
+      syncStatus: !get().googleConnected
+        ? 'lokal'
+        : getActiveAccessToken()
+          ? 'menunggu'
+          : 'perlu-login',
+      snackbar: {
+        message:
+          jumlahLampiran > 0
+            ? `Catatan dibuang permanen. ${jumlahLampiran} lampiran ikut dihapus dari Drive saat sinkronisasi.`
+            : 'Catatan dibuang permanen.',
+      },
+    });
+
+    // 3. Sinkronkan perubahan status sampah ke Google Sheets/Drive.
     if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
       void get().syncNow();
     }

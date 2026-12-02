@@ -1,4 +1,10 @@
-import type { CatatanRecord, FontCatatan, KategoriCatatan, MediaRecord } from '../db/database';
+import type {
+  CatatanRecord,
+  FontCatatan,
+  KategoriCatatan,
+  MediaRecord,
+  StatusCatatan,
+} from '../db/database';
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
@@ -33,6 +39,7 @@ export const NOTES_HEADERS = [
   'lampiran_ids',
   'is_deleted',
   'deleted_at',
+  'status',
 ] as const;
 
 export const MEDIA_HEADERS = [
@@ -241,7 +248,7 @@ async function ensureSpreadsheetStructure(
     valueRanges?: Array<{ range?: string; values?: string[][] }>;
   }>(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchGet?ranges=${encodeURIComponent(
-      `${SHEET_TABS.NOTES}!A1:L1`
+      `${SHEET_TABS.NOTES}!A1:M1`
     )}&ranges=${encodeURIComponent(`${SHEET_TABS.MEDIA}!A1:K1`)}&ranges=${encodeURIComponent(
       `${SHEET_TABS.SETTINGS}!A1:C1`
     )}`,
@@ -252,7 +259,13 @@ async function ensureSpreadsheetStructure(
   const updates: Array<{ range: string; values: string[][] }> = [];
 
   if (!ranges[0]?.values?.[0]?.length) {
-    updates.push({ range: `${SHEET_TABS.NOTES}!A1:L1`, values: [[...NOTES_HEADERS]] });
+    updates.push({ range: `${SHEET_TABS.NOTES}!A1:M1`, values: [[...NOTES_HEADERS]] });
+  } else if ((ranges[0]?.values?.[0]?.length ?? 0) < NOTES_HEADERS.length) {
+    // Tambahkan kolom `status` (aktif/dihapus/dibuang) pada spreadsheet lama.
+    updates.push({
+      range: `${SHEET_TABS.NOTES}!M1`,
+      values: [[NOTES_HEADERS[NOTES_HEADERS.length - 1]]],
+    });
   }
   if ((ranges[1]?.values?.[0]?.length ?? 0) < MEDIA_HEADERS.length) {
     updates.push({ range: `${SHEET_TABS.MEDIA}!A1:K1`, values: [[...MEDIA_HEADERS]] });
@@ -375,6 +388,11 @@ function parseLampiranIds(raw: string | undefined): string[] {
   }
 }
 
+function parseStatusCatatan(raw: string | undefined): StatusCatatan {
+  if (raw === 'aktif' || raw === 'dihapus' || raw === 'dibuang') return raw;
+  return 'aktif';
+}
+
 export function serializeCatatanRow(note: CatatanRecord): string[] {
   return [
     note.id,
@@ -389,6 +407,7 @@ export function serializeCatatanRow(note: CatatanRecord): string[] {
     JSON.stringify(note.lampiranIds ?? []),
     note.isDeleted ? 'true' : 'false',
     note.deletedAt ?? '',
+    note.statusCatatan ?? 'aktif',
   ];
 }
 
@@ -398,7 +417,7 @@ export async function readAllNoteRows(
 ): Promise<Map<string, RemoteNoteRow>> {
   const data = await googleFetch<{ values?: string[][] }>(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
-      `${SHEET_TABS.NOTES}!A2:L`
+      `${SHEET_TABS.NOTES}!A2:M`
     )}`,
     accessToken
   );
@@ -409,6 +428,9 @@ export async function readAllNoteRows(
   rows.forEach((row, index) => {
     const id = (row[0] ?? '').trim();
     if (!id) return;
+
+    const isDeleted = String(row[10] ?? '').toLowerCase() === 'true';
+    const statusCatatan = parseStatusCatatan(row[12]);
 
     const record: CatatanRecord = {
       id,
@@ -421,8 +443,9 @@ export async function readAllNoteRows(
       teksPolos: row[7] ?? '',
       font: parseFont(row[8]),
       lampiranIds: parseLampiranIds(row[9]),
-      isDeleted: String(row[10] ?? '').toLowerCase() === 'true',
+      isDeleted,
       deletedAt: row[11] ? row[11] : null,
+      statusCatatan,
     };
 
     map.set(id, {
@@ -444,7 +467,7 @@ export async function upsertNoteRow(
   if (existingRowNumber && existingRowNumber >= 2) {
     await googleFetch(
       `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
-        `${SHEET_TABS.NOTES}!A${existingRowNumber}:L${existingRowNumber}`
+        `${SHEET_TABS.NOTES}!A${existingRowNumber}:M${existingRowNumber}`
       )}?valueInputOption=RAW`,
       accessToken,
       {
@@ -457,7 +480,7 @@ export async function upsertNoteRow(
 
   await googleFetch(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
-      `${SHEET_TABS.NOTES}!A:L`
+      `${SHEET_TABS.NOTES}!A:M`
     )}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     accessToken,
     {
@@ -807,4 +830,42 @@ export async function downloadDriveMediaBlob(
   }
 
   return response.blob();
+}
+
+/**
+ * Pindahkan berkas lampiran ke sampah Google Drive (`trashed = true`).
+ *
+ * Berkas TIDAK dihapus permanen dari Google Drive — masih bisa dipulihkan dari
+ * Sampah Drive oleh pemilik. Ini menerapkan aturan soft delete (ATURAN-AI #11).
+ */
+export async function trashDriveFiles(
+  accessToken: string,
+  driveFileIds: string[]
+): Promise<void> {
+  const uniqueIds = Array.from(
+    new Set(driveFileIds.map((id) => id.trim()).filter((id) => id.length > 0))
+  );
+
+  for (const driveFileId of uniqueIds) {
+    try {
+      await googleFetch(
+        `${DRIVE_API_BASE}/files/${encodeURIComponent(driveFileId)}?fields=id,trashed`,
+        accessToken,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ trashed: true }),
+        }
+      );
+    } catch (err) {
+      // 404 = berkas sudah tidak ada; 403 = tidak punya izin. Keduanya tidak fatal:
+      // penanda soft delete di Sheets tetap menjadi sumber kebenaran status.
+      if (
+        err instanceof GoogleApiError &&
+        (err.status === 404 || err.status === 403)
+      ) {
+        continue;
+      }
+      throw err;
+    }
+  }
 }

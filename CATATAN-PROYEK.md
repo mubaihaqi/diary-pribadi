@@ -33,7 +33,7 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Tahap yang sedang dikerjakan
 
-Perombakan UI tema terang modern ceria selesai (lulus `tsc -b`, Vitest 17/17, dan `vite build`); siap masuk ke Tahap 5.
+Pengelolaan catatan di halaman **Sampah** selesai: tombol **Pulihkan** (status kembali `aktif`, `dihapus_pada` dikosongkan, masuk antrean sinkronisasi) dan tombol **Hapus Permanen** dengan dialog konfirmasi (status menjadi `dibuang`, isi HTML dikosongkan, lampiran di-*soft delete* di IndexedDB/Drive, dan baris Google Sheets tetap utuh dengan kolom status). Lulus `tsc --noEmit`, Vitest 20/20, dan `vite build`; siap masuk ke Tahap 5 (Dikte suara bahasa Indonesia).
 
 ## Alamat penting
 
@@ -51,11 +51,12 @@ Perombakan UI tema terang modern ceria selesai (lulus `tsc -b`, Vitest 17/17, da
 - `2026-12-01` | Perbaikan layout responsif & penyegaran UI HP/tablet | Mengunci `overflow-x: clip` pada `html/body/#root`, menjaga header & pil status 1 baris, mengganti chip filter menjadi `flex-wrap` bebas scrollbar, menyeimbangkan `Grid/Kalender`, serta merapikan banner sesi, kartu motivasi, dan grid catatan.
 - `2026-12-01` | Penyegaran UI berkarakter per kategori & Lampiran Tahap 4 | Menambahkan token permukaan kartu bertint pastel per kategori (`--md-cat-*-card`, kontras teks tetap > 9:1), kompresi gambar maks 1600px JPEG 0.8, rekam audio `MediaRecorder` maks 5 menit, batas berkas audio 15 MB, unggah Drive multipart/*resumable* sebelum catatan dengan *soft delete* pada sheet `media` (`A:K`), serta unduh cache lintas perangkat.
 - `2026-12-02` | Perombakan UI Tema Terang Modern Ceria (gaya MindfulMe) | Mengubah default tema menjadi `data-theme="light"` (krem hangat `#FAF8F5`, kartu putih `#FFFFFF` dengan *soft shadow*, aksen utama *deep teal* `#1D5C54`, gradien hero pastel hangat, chip kategori pastel kontras ≥ 5,2:1, sudut `rounded-3xl`, tata letak penuh `w-full`), sambil tetap mempertahankan blok `:root[data-theme='dark']` untuk dukungan tema Tahap 6 tanpa mengubah logika auth/Dexie/sync.
+- `2026-12-02` | Pengelolaan catatan halaman Sampah (Pulihkan & Hapus Permanen) | Menambahkan status siklus hidup catatan `aktif` / `dihapus` / `dibuang` pada `CatatanRecord` (Dexie schema v3 + indeks `statusCatatan`) dan kolom `status` pada sheet `notes` (rentang `A:M`, header lama otomatis di-upgrade). `purgeCatatan()` mengosongkan judul/isi HTML/teks polos/`lampiranIds`, mengosongkan `deletedAt`, dan menandai status `dibuang` **tanpa menghapus baris di Google Sheets** (ATURAN-AI #11). `softDeleteMediaForCatatan()` menandai seluruh lampiran sebagai `dihapus` dan melepas blob lokal; berkas Drive dipindahkan ke Sampah Drive lewat `trashDriveFiles()` (`PATCH files/{id} {trashed:true}`) sehingga masih bisa dipulihkan, bukan hard delete. Resolusi konflik diperluas: status `dibuang` bersifat final di kedua sisi (tidak pernah menghasilkan salinan konflik). Dialog konfirmasi M3 memakai token tema (`error-container`, `error`) dengan target sentuh 48 px.
 
 ## Masalah terbuka
 
-(belum ada)
+- Spreadsheet `notes` milik pengguna masih memakai 12 kolom (`A:L`). Kolom `status` (`M`) akan otomatis ditambahkan pada proses sinkronisasi berikutnya; sampai itu terjadi, catatan yang sudah dibuang permanen akan terbaca sebagai `aktif` dari sisi remote. Perlu deploy + satu kali sinkron manual setelah rilis.
 
 ## Cara melanjutkan sesi berikutnya
 
-Setelah memverifikasi tampilan tema terang baru di `https://diary-pribadi-hjaeqss.vercel.app` (HP/tablet Android), lanjutkan ke **Tahap 5 — Dikte suara bahasa Indonesia** (`Web Speech API` `id-ID`).
+Setelah menguji **Pulihkan** dan **Hapus Permanen** di `https://diary-pribadi-hjaeqss.vercel.app` (HP/tablet Android, termasuk uji offline dan dua perangkat), lanjutkan ke **Tahap 5 — Dikte suara bahasa Indonesia** (`Web Speech API` `id-ID`).

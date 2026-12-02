@@ -106,6 +106,45 @@ export async function softDeleteLocalMedia(mediaId: string): Promise<MediaRecord
   return updated;
 }
 
+/**
+ * Tandai seluruh lampiran sebuah catatan sebagai terhapus (soft delete).
+ * Dipakai saat catatan dibuang permanen: baris `media` di Sheets tetap ada dengan
+ * penanda `is_deleted`/`status_unggah = dihapus`, dan berkas Drive dipindahkan ke sampah
+ * Drive (bukan dihapus permanen) sehingga tetap ada mekanisme pemulihan.
+ */
+export async function softDeleteMediaForCatatan(
+  catatanId: string
+): Promise<MediaRecord[]> {
+  const rows = await db.media.where('catatanId').equals(catatanId).toArray();
+  const nowIso = new Date().toISOString();
+
+  const updatedRows = rows
+    .filter((item) => !item.isDeleted && item.statusUnggah !== 'dihapus')
+    .map<MediaRecord>((item) => {
+      // Lepas blob lokal: lampiran sudah dibuang permanen sehingga tidak perlu
+      // menyimpan salinan berkas di perangkat.
+      const { blob: _omitBlob, ...metadataOnly } = item;
+      return {
+        ...metadataOnly,
+        statusUnggah: 'dihapus' as const,
+        isDeleted: true,
+        deletedAt: nowIso,
+        updatedAt: nowIso,
+      };
+    });
+
+  if (updatedRows.length === 0) return [];
+
+  await db.transaction('rw', db.media, db.outbox, async () => {
+    for (const row of updatedRows) {
+      await db.media.put(row);
+      await enqueueMediaOutbox(row, 'delete');
+    }
+  });
+
+  return updatedRows;
+}
+
 export async function cacheDownloadedMediaBlob(mediaId: string, blob: Blob): Promise<MediaRecord | null> {
   const existing = await db.media.get(mediaId);
   if (!existing) return null;

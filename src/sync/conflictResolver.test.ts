@@ -16,6 +16,7 @@ function makeNote(overrides: Partial<CatatanRecord> = {}): CatatanRecord {
     updatedAt: '2026-12-01T07:00:00.000Z',
     isDeleted: false,
     deletedAt: null,
+    statusCatatan: 'aktif',
     ...overrides,
   };
 }
@@ -105,5 +106,86 @@ describe('Resolusi konflik sinkronisasi', () => {
     expect(computeNextRetryTimestamp(1, t0) - t0).toBe(4_000);
     expect(computeNextRetryTimestamp(2, t0) - t0).toBe(8_000);
     expect(computeNextRetryTimestamp(10, t0) - t0).toBe(300_000);
+  });
+});
+
+describe('Status catatan di Sampah (soft delete & buang permanen)', () => {
+  it('menarik catatan yang sudah dibuang permanen dari perangkat lain', () => {
+    const local = makeNote({ updatedAt: '2026-12-01T08:00:00.000Z' });
+    const remote = makeNote({
+      judul: '',
+      kontenHtml: '',
+      teksPolos: '',
+      isDeleted: true,
+      deletedAt: null,
+      statusCatatan: 'dibuang',
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    });
+
+    const result = resolveNoteConflict({
+      local,
+      remote,
+      hasPendingLocalOutbox: false,
+      lastSyncedUpdatedAt: '2026-12-01T07:00:00.000Z',
+      conflictCopyId: 'copy-4',
+    });
+
+    expect(result.action).toBe('pull-remote');
+    expect(result.winningRecord.statusCatatan).toBe('dibuang');
+    expect(result.conflictCopy).toBeNull();
+  });
+
+  it('mendorong status buang permanen dari lokal tanpa membuat salinan konflik', () => {
+    const local = makeNote({
+      judul: '',
+      kontenHtml: '',
+      teksPolos: '',
+      isDeleted: true,
+      deletedAt: null,
+      statusCatatan: 'dibuang',
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    });
+    const remote = makeNote({
+      judul: 'Catatan Lama',
+      updatedAt: '2026-12-01T08:00:00.000Z',
+    });
+
+    const result = resolveNoteConflict({
+      local,
+      remote,
+      hasPendingLocalOutbox: true,
+      lastSyncedUpdatedAt: '2026-12-01T07:00:00.000Z',
+      conflictCopyId: 'copy-5',
+    });
+
+    expect(result.action).toBe('push-local');
+    expect(result.winningRecord.statusCatatan).toBe('dibuang');
+    expect(result.conflictCopy).toBeNull();
+  });
+
+  it('tidak menghasilkan salinan konflik saat kedua sisi sudah dibuang permanen', () => {
+    const local = makeNote({
+      isDeleted: true,
+      deletedAt: null,
+      statusCatatan: 'dibuang',
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    });
+    const remote = makeNote({
+      isDeleted: true,
+      deletedAt: null,
+      statusCatatan: 'dibuang',
+      updatedAt: '2026-12-01T09:00:00.000Z',
+    });
+
+    const result = resolveNoteConflict({
+      local,
+      remote,
+      hasPendingLocalOutbox: true,
+      lastSyncedUpdatedAt: '2026-12-01T07:00:00.000Z',
+      conflictCopyId: 'copy-6',
+    });
+
+    expect(result.action).toBe('noop');
+    expect(result.conflictCopy).toBeNull();
   });
 });

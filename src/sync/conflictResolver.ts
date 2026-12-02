@@ -26,8 +26,14 @@ export function hasMeaningfulDifference(a: CatatanRecord, b: CatatanRecord): boo
     a.tanggal !== b.tanggal ||
     a.kategori !== b.kategori ||
     a.font !== b.font ||
-    a.isDeleted !== b.isDeleted
+    a.isDeleted !== b.isDeleted ||
+    a.statusCatatan !== b.statusCatatan
   );
+}
+
+/** Catatan yang sudah dibuang permanen — isinya dikosongkan dan tidak dapat dipulihkan. */
+export function isDiscardedNote(note: CatatanRecord): boolean {
+  return note.statusCatatan === 'dibuang';
 }
 
 export function buildConflictCopy(
@@ -46,6 +52,7 @@ export function buildConflictCopy(
     judul: conflictTitle,
     isDeleted: false,
     deletedAt: null,
+    statusCatatan: 'aktif',
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -63,6 +70,32 @@ export function resolveNoteConflict(params: {
     params;
 
   if (!local) {
+    return {
+      action: 'pull-remote',
+      winningRecord: remote,
+      conflictCopy: null,
+    };
+  }
+
+  // Catatan yang sudah dibuang permanen: status `dibuang` bersifat final di kedua sisi.
+  // Tidak perlu membuat salinan konflik — cukup terima remote bila remote belum discarded.
+  if (isDiscardedNote(local) && isDiscardedNote(remote)) {
+    return {
+      action: 'noop',
+      winningRecord: local,
+      conflictCopy: null,
+    };
+  }
+
+  if (isDiscardedNote(local)) {
+    return {
+      action: 'push-local',
+      winningRecord: local,
+      conflictCopy: null,
+    };
+  }
+
+  if (isDiscardedNote(remote)) {
     return {
       action: 'pull-remote',
       winningRecord: remote,

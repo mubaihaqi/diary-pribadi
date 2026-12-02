@@ -26,6 +26,7 @@ function makeSampleNote(overrides: Partial<CatatanRecord> = {}): CatatanRecord {
     updatedAt: '2026-12-01T07:00:00.000Z',
     isDeleted: false,
     deletedAt: null,
+    statusCatatan: 'aktif',
     ...overrides,
   };
 }

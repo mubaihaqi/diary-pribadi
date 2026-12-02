@@ -3,6 +3,14 @@ import Dexie, { type Table } from 'dexie';
 export type KategoriCatatan = 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type FontCatatan = 'Sans' | 'Serif' | 'Script';
 
+/**
+ * Status siklus hidup catatan (soft delete).
+ * - `aktif`   : catatan normal, tampil di Beranda.
+ * - `dihapus` : ada di Sampah, masih bisa dipulihkan.
+ * - `dibuang` : dihapus permanen, isi dikosongkan dan tidak dapat dipulihkan lagi.
+ */
+export type StatusCatatan = 'aktif' | 'dihapus' | 'dibuang';
+
 export interface CatatanRecord {
   id: string;
   tanggal: string;
@@ -16,6 +24,8 @@ export interface CatatanRecord {
   updatedAt: string;
   isDeleted: boolean;
   deletedAt: string | null;
+  /** Penanda status soft delete; `aktif` bila catatan masih normal. */
+  statusCatatan: StatusCatatan;
 }
 
 export interface MediaRecord {
@@ -67,6 +77,12 @@ class DiaryDatabase extends Dexie {
     });
     this.version(2).stores({
       catatan: 'id, tanggal, kategori, updatedAt, isDeleted',
+      media: 'id, catatanId, tipe, statusUnggah, isDeleted',
+      outbox: 'id, entitas, entitasId, berikutnyaPada',
+      meta: 'key',
+    });
+    this.version(3).stores({
+      catatan: 'id, tanggal, kategori, updatedAt, isDeleted, statusCatatan',
       media: 'id, catatanId, tipe, statusUnggah, isDeleted',
       outbox: 'id, entitas, entitasId, berikutnyaPada',
       meta: 'key',

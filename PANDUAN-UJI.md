@@ -32,6 +32,12 @@ Gunakan daftar ini untuk menguji aplikasi **langsung di alamat Vercel** (HTTPS),
 - [ ] Tampilan kalender bulanan menandai hari yang memiliki catatan; mengetuk tanggal menampilkan catatan pada hari tersebut.
 - [ ] Pencarian menemukan kata dari judul maupun isi catatan (uji juga saat mode pesawat aktif).
 - [ ] Menghapus catatan memindahkannya ke Sampah dan dapat dipulihkan kembali.
+- [ ] Di halaman Sampah, tombol **Pulihkan** mengembalikan catatan ke Beranda dengan isi utuh (status kembali `aktif`).
+- [ ] Di halaman Sampah, tombol **Hapus Permanen** memunculkan dialog konfirmasi; setelah dikonfirmasi catatan hilang dari Sampah dan tidak dapat dipulihkan.
+- [ ] Setelah **Hapus Permanen**, baris catatan di Google Sheets tetap ada dengan kolom `status` bernilai `dibuang` dan isi HTML kosong (tidak ada baris yang dihapus permanen).
+- [ ] Lampiran (foto/audio) pada catatan yang dibuang permanen dipindahkan ke Sampah Google Drive dan ditandai `dihapus` di sheet `media`.
+- [ ] Setelah **Hapus Permanen** saat mode pesawat aktif: status sinkronisasi menjadi *Menunggu*, dan setelah kembali online perubahan tercatat di Google Sheets/Drive.
+- [ ] Catatan yang dibuang permanen di HP **tidak** muncul kembali di tablet setelah sinkronisasi.
 - [ ] Seluruh skenario di atas berjalan lancar saat mode pesawat aktif.
 
 ## Tahap 3 — Login Google dan sinkronisasi Sheets / PIN

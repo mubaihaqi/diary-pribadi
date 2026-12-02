@@ -15,6 +15,7 @@ import {
   readAllMediaRows,
   readAllNoteRows,
   readAllSettingsRows,
+  trashDriveFiles,
   uploadMediaFileToDrive,
   upsertMediaRow,
   upsertNoteRow,
@@ -23,7 +24,11 @@ import {
 } from '../google/driveSheetsService';
 import { clearActiveAccessToken, getActiveAccessToken } from '../google/gisAuth';
 import { extractPlainText, sanitizeCatatanHtml } from '../utils/catatanHelpers';
-import { computeNextRetryTimestamp, resolveNoteConflict } from './conflictResolver';
+import {
+  computeNextRetryTimestamp,
+  isDiscardedNote,
+  resolveNoteConflict,
+} from './conflictResolver';
 
 export type SyncHealthStatus =
   | 'lokal'
@@ -306,7 +311,7 @@ export async function runFullSync(options?: {
           await enqueueOutboxRecord(
             'catatan',
             localNote.id,
-            localNote.isDeleted ? 'delete' : 'upsert',
+            localNote.statusCatatan === 'aktif' ? 'upsert' : 'delete',
             localNote
           );
           pendingCatatanOutboxIds.add(localNote.id);
@@ -368,7 +373,7 @@ export async function runFullSync(options?: {
           await enqueueOutboxRecord(
             'catatan',
             resolution.winningRecord.id,
-            resolution.winningRecord.isDeleted ? 'delete' : 'upsert',
+            resolution.winningRecord.statusCatatan === 'aktif' ? 'upsert' : 'delete',
             resolution.winningRecord
           );
         }
@@ -404,6 +409,12 @@ export async function runFullSync(options?: {
               isDeleted: true,
               deletedAt: mediaToSync.deletedAt ?? new Date().toISOString(),
             };
+
+            // Pindahkan berkas Drive ke sampah Drive (bukan hard delete) agar masih bisa dipulihkan.
+            if (deletedRecord.driveFileId) {
+              await trashDriveFiles(accessToken, [deletedRecord.driveFileId]);
+            }
+
             await upsertMediaRow(
               accessToken,
               workspace.spreadsheetId,
@@ -475,6 +486,20 @@ export async function runFullSync(options?: {
           const noteToPush =
             freshLocal ?? (JSON.parse(item.payloadJson) as CatatanRecord);
           const existingRow = remoteNotes.get(noteToPush.id);
+
+          // Catatan dibuang permanen: pastikan lampirannya juga ikut dibuang di Drive.
+          if (isDiscardedNote(noteToPush)) {
+            const lampiranTerhapus = await db.media
+              .where('catatanId')
+              .equals(noteToPush.id)
+              .toArray();
+            const driveFileIds = lampiranTerhapus
+              .filter((m) => Boolean(m.driveFileId))
+              .map((m) => m.driveFileId as string);
+            if (driveFileIds.length > 0) {
+              await trashDriveFiles(accessToken, driveFileIds);
+            }
+          }
 
           await upsertNoteRow(
             accessToken,
