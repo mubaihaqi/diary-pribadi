@@ -3,8 +3,11 @@ import {
   CatatanSchema,
   FontCatatanSchema,
   KategoriSchema,
+  MoodCatatanSchema,
   StatusCatatanSchema,
+  WarnaCatatanSchema,
 } from '../db/catatanSchemas';
+import { parseKoleksiState, type KoleksiState } from '../db/koleksiRepo';
 import type { CatatanRecord } from '../db/database';
 import { extractPlainText, sanitizeCatatanHtml } from './catatanHelpers';
 
@@ -26,6 +29,9 @@ const RawImportedNoteSchema = z.object({
   isDeleted: z.boolean().default(false),
   deletedAt: z.string().nullable().default(null),
   statusCatatan: StatusCatatanSchema.optional(),
+  mood: MoodCatatanSchema.nullable().optional(),
+  warna: WarnaCatatanSchema.nullable().optional(),
+  koleksiId: z.string().max(80).nullable().optional(),
 });
 
 const BackupEnvelopeSchema = z.object({
@@ -34,6 +40,7 @@ const BackupEnvelopeSchema = z.object({
   exportedAt: z.string().optional(),
   totalCatatan: z.number().int().nonnegative().optional(),
   catatan: z.array(z.unknown()),
+  koleksi: z.unknown().optional(),
 });
 
 export interface DiaryBackupPayload {
@@ -42,12 +49,15 @@ export interface DiaryBackupPayload {
   exportedAt: string;
   totalCatatan: number;
   catatan: CatatanRecord[];
+  /** Daftar koleksi saat ekspor (opsional untuk berkas lama). */
+  koleksi?: KoleksiState;
 }
 
 export interface BackupValidationResult {
   ok: true;
   notes: CatatanRecord[];
   exportedAt: string | null;
+  koleksi: KoleksiState | null;
 }
 
 export interface BackupValidationError {
@@ -66,7 +76,7 @@ export interface BackupMergePlan {
  * Menyusun objek cadangan `.json` dari seluruh catatan lokal IndexedDB.
  * Tidak menyertakan rahasia (PIN hash atau token Google).
  */
-export function buildBackupPayload(notes: readonly CatatanRecord[]): DiaryBackupPayload {
+export function buildBackupPayload(notes: readonly CatatanRecord[], koleksi?: KoleksiState): DiaryBackupPayload {
   const sorted = [...notes].sort((a, b) => {
     if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal);
     return b.updatedAt.localeCompare(a.updatedAt);
@@ -78,6 +88,7 @@ export function buildBackupPayload(notes: readonly CatatanRecord[]): DiaryBackup
     exportedAt: new Date().toISOString(),
     totalCatatan: sorted.length,
     catatan: sorted,
+    ...(koleksi ? { koleksi } : {}),
   };
 }
 
@@ -193,6 +204,9 @@ export function parseAndValidateBackupJson(
       isDeleted: isDeletedNormalized,
       deletedAt: derivedStatus === 'dihapus' ? rawNote.deletedAt ?? rawNote.updatedAt : null,
       statusCatatan: derivedStatus,
+      mood: rawNote.mood ?? null,
+      warna: rawNote.warna ?? null,
+      koleksiId: rawNote.koleksiId,
     });
 
     if (!normalized.success) {
@@ -212,6 +226,7 @@ export function parseAndValidateBackupJson(
     ok: true,
     notes: Array.from(dedupedById.values()),
     exportedAt: envelope.exportedAt ?? null,
+    koleksi: envelope.koleksi ? parseKoleksiState(JSON.stringify(envelope.koleksi)) : null,
   };
 }
 

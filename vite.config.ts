@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: { allowedHosts: true },
   plugins: [
     react(),
     VitePWA({
@@ -18,8 +19,8 @@ export default defineConfig({
         name: 'Diary Pribadi',
         short_name: 'Diary Pribadi',
         description: 'Jurnal pribadi offline-first dengan nuansa tenang dan kunci PIN 6 angka.',
-        theme_color: '#FAF8F5',
-        background_color: '#FAF8F5',
+        theme_color: '#F7FBFA',
+        background_color: '#F7FBFA',
         display: 'standalone',
         orientation: 'any',
         scope: '/',

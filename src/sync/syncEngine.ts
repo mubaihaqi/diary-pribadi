@@ -1,3 +1,10 @@
+import {
+  loadKoleksiState,
+  mergeKoleksiState,
+  parseKoleksiState,
+  persistKoleksiState,
+  serializeKoleksiState,
+} from '../db/koleksiRepo';
 import { createCatatanId, CatatanSchema } from '../db/catatanRepo';
 import {
   db,
@@ -48,6 +55,8 @@ export interface SyncRunResult {
   syncedPinHash?: string;
   spreadsheetId?: string;
 }
+
+const KOLEKSI_SETTING_KEY = 'koleksi_list';
 
 let inFlightSync: Promise<SyncRunResult> | null = null;
 
@@ -266,6 +275,22 @@ export async function runFullSync(options?: {
           'pin_hash',
           localPinHash,
           remotePinRow?.rowNumber
+        );
+      }
+
+      // 1b. Sinkronkan daftar koleksi (last-write-wins lewat baris `koleksi_list` di settings)
+      const localKoleksi = await loadKoleksiState();
+      const remoteKoleksiRow = settingsRows.get(KOLEKSI_SETTING_KEY);
+      const koleksiMerge = mergeKoleksiState(localKoleksi, parseKoleksiState(remoteKoleksiRow?.value));
+      if (koleksiMerge.action === 'pull') {
+        await persistKoleksiState(koleksiMerge.winner);
+      } else if (koleksiMerge.action === 'push') {
+        await upsertSettingRow(
+          accessToken,
+          workspace.spreadsheetId,
+          KOLEKSI_SETTING_KEY,
+          serializeKoleksiState(koleksiMerge.winner),
+          remoteKoleksiRow?.rowNumber
         );
       }
 

@@ -3,6 +3,7 @@ import { useAppStore } from '../stores/useAppStore';
 import { formatTanggalCatatan } from '../utils/tanggal';
 import { KategoriChip } from '../components/KategoriChip';
 import { MaterialIcon } from '../components/MaterialIcon';
+import { SketchDoodle } from '../components/SketchDoodle';
 import type { CatatanRecord } from '../db/database';
 
 export function SampahPage() {
@@ -30,17 +31,18 @@ export function SampahPage() {
   };
 
   return (
-    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex flex-col">
-      <header className="sticky top-0 z-20 h-16 w-full bg-surface-container-lowest/95 backdrop-blur-md border-b border-outline-variant/70 px-2 tablet:px-4 flex items-center gap-2">
+    <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
+      <header className="glass !border-x-0 !border-t-0 sticky top-0 z-20 h-16 w-full px-3 tablet:px-4 flex items-center gap-3">
         <button
           type="button"
           onClick={closeSubScreen}
           aria-label="Kembali"
-          className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface m3-state"
+          data-testid="trash-back-button"
+          className="w-11 h-11 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface active:scale-95 transition-transform"
         >
           <MaterialIcon name="arrow_back" />
         </button>
-        <h1 className="m3-title-large font-semibold text-on-surface">Sampah</h1>
+        <h1 className="text-[20px] font-extrabold text-on-surface">Sampah</h1>
       </header>
 
       <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-5 space-y-4">
@@ -51,10 +53,8 @@ export function SampahPage() {
         </p>
 
         {sampahList.length === 0 ? (
-          <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-6 py-12 text-center space-y-3">
-            <div className="w-16 h-16 mx-auto rounded-3xl bg-primary-container text-primary flex items-center justify-center">
-              <MaterialIcon name="delete_outline" className="text-[30px]" />
-            </div>
+          <div data-testid="trash-empty-state" className="soft-card bg-[var(--sketch-paper)] px-6 py-12 text-center space-y-3">
+            <SketchDoodle variant="sampah" className="w-48 h-36 mx-auto animate-sketch-wiggle" />
             <p className="m3-title-medium text-on-surface">Sampah kosong</p>
             <p className="m3-body-medium text-on-surface-variant">
               Tidak ada catatan terhapus saat ini.
@@ -65,7 +65,7 @@ export function SampahPage() {
             {sampahList.map((note) => (
               <article
                 key={note.id}
-                className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-4 flex flex-col justify-between gap-3"
+                className="soft-card bg-[var(--accent-pink)] shadow-[var(--elevation-card)] p-4 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -86,6 +86,7 @@ export function SampahPage() {
                   <button
                     type="button"
                     onClick={() => setKonfirmasiTarget(note)}
+                    data-testid={`trash-delete-${note.id}-button`}
                     className="h-10 px-3.5 rounded-full text-error border border-error/50 m3-label-large inline-flex items-center gap-1.5 m3-state"
                   >
                     <MaterialIcon name="delete_forever" className="text-[18px]" />
@@ -94,6 +95,7 @@ export function SampahPage() {
                   <button
                     type="button"
                     onClick={() => void handlePulihkan(note.id)}
+                    data-testid={`trash-restore-${note.id}-button`}
                     className="h-10 px-4 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-1.5 shadow-sm m3-state"
                   >
                     <MaterialIcon name="restore_from_trash" className="text-[18px]" />
@@ -108,12 +110,12 @@ export function SampahPage() {
 
       {konfirmasiTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="sampah-hapus-permanen-judul"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <div className="flex items-center gap-3">
               <span className="w-11 h-11 rounded-2xl bg-error-container text-on-error-container flex items-center justify-center">
                 <MaterialIcon name="warning" />
@@ -138,6 +140,7 @@ export function SampahPage() {
                 type="button"
                 onClick={() => setKonfirmasiTarget(null)}
                 disabled={sedangMemproses}
+                data-testid="trash-permanent-delete-cancel-button"
                 className="m3-label-large text-on-surface-variant px-4 h-12 rounded-full m3-state disabled:opacity-45"
               >
                 Batal
@@ -146,6 +149,7 @@ export function SampahPage() {
                 type="button"
                 onClick={() => void handleHapusPermanen()}
                 disabled={sedangMemproses}
+                data-testid="trash-permanent-delete-confirm-button"
                 className="m3-label-large bg-error text-on-error px-5 h-12 rounded-full m3-state disabled:opacity-45"
               >
                 {sedangMemproses ? 'Menghapus…' : 'Hapus Permanen'}

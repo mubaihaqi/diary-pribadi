@@ -1,3 +1,5 @@
+import { MoodInsightsCard } from '../components/MoodInsightsCard';
+import { WeeklyRecapButton } from '../components/WeeklyRecapButton';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { useAppStore, type ThemePreference } from '../stores/useAppStore';
@@ -166,11 +168,11 @@ export function ProfilPage() {
   ];
 
   return (
-    <div className="w-full min-w-0 space-y-5 max-w-2xl mx-auto">
+    <div className="w-full min-w-0 space-y-4 max-w-2xl mx-auto">
       {/* Kartu identitas pengguna */}
-      <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 flex flex-col tablet:flex-row tablet:items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-full bg-primary-container text-primary ring-2 ring-primary/15 flex items-center justify-center shrink-0 overflow-hidden">
+      <section data-testid="profile-identity-card" className="soft-card w-full bg-[var(--accent-mint)] p-5 flex flex-col items-center text-center gap-3">
+        <div className="flex flex-col items-center gap-3 min-w-0">
+          <div className="w-20 h-20 rounded-full bg-[var(--sketch-paper)] text-primary ring-4 ring-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center shrink-0 overflow-hidden">
             {googlePhotoUrl ? (
               <img
                 src={googlePhotoUrl}
@@ -183,7 +185,7 @@ export function ProfilPage() {
             )}
           </div>
           <div className="space-y-0.5 min-w-0">
-            <h2 className="text-[18px] leading-[24px] font-semibold text-on-surface truncate">
+            <h2 className="text-[20px] leading-[26px] font-extrabold text-on-surface truncate">
               {googleConnected && googleName ? googleName : 'Pengguna Diary Pribadi'}
             </h2>
             <p className="m3-body-medium text-on-surface-variant truncate">
@@ -197,22 +199,25 @@ export function ProfilPage() {
         <button
           type="button"
           onClick={lockApp}
-          className="h-11 px-5 rounded-full bg-primary-container text-on-primary-container m3-label-large inline-flex items-center justify-center gap-2 shrink-0 self-end tablet:self-auto m3-state"
+          data-testid="profile-lock-app-button"
+          className="h-10 px-5 rounded-full bg-[var(--sketch-paper)] text-on-surface text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-[var(--elevation-card)]"
         >
           <MaterialIcon name="lock" className="text-[19px]" />
           <span>Kunci sekarang</span>
         </button>
       </section>
 
+      <MoodInsightsCard />
+
       {/* Kartu Akun Google & Drive */}
-      <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 space-y-3.5">
+      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-2xl bg-primary-container text-primary flex items-center justify-center shrink-0">
+            <span className="w-11 h-11 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0">
               <MaterialIcon name="account_circle" />
             </span>
             <div className="min-w-0">
-              <h3 className="m3-title-small text-on-surface">Akun Google & Penyimpanan Drive</h3>
+              <h3 className="text-[15px] font-extrabold text-on-surface">Akun Google & Penyimpanan Drive</h3>
               <p className="m3-body-medium text-on-surface-variant truncate">
                 {googleConnected
                   ? `Terhubung: ${googleEmail || 'Akun Google'} · Spreadsheet aktif`
@@ -223,7 +228,7 @@ export function ProfilPage() {
         </div>
 
         {spreadsheetId && (
-          <p className="m3-label-medium text-on-surface-variant bg-surface-container rounded-2xl px-3.5 py-2 break-all">
+          <p className="text-[12px] font-semibold text-on-surface-variant bg-[var(--sketch-soft)] rounded-full px-4 py-2 truncate">
             ID Spreadsheet: {spreadsheetId}
           </p>
         )}
@@ -234,7 +239,8 @@ export function ProfilPage() {
               type="button"
               disabled={isBusy || !isOnline}
               onClick={() => void handleConnect()}
-              className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 shadow-sm m3-state disabled:opacity-45"
+              data-testid="profile-connect-google-button"
+              className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
             >
               <MaterialIcon name="login" className="text-[18px]" />
               <span>{isBusy ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
@@ -244,7 +250,8 @@ export function ProfilPage() {
               <button
                 type="button"
                 onClick={() => setSyncDialogOpen(true)}
-                className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 shadow-sm m3-state"
+                data-testid="profile-sync-button"
+                className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state"
               >
                 <MaterialIcon name="sync" className="text-[18px]" />
                 <span>
@@ -252,10 +259,13 @@ export function ProfilPage() {
                 </span>
               </button>
 
+              <WeeklyRecapButton />
+
               <button
                 type="button"
                 onClick={() => setConfirmDisconnect(true)}
-                className="h-11 px-5 rounded-full border border-outline text-error m3-label-large inline-flex items-center gap-2 m3-state"
+                data-testid="profile-disconnect-google-button"
+                className="h-11 px-4 rounded-full bg-error-container text-error text-[13px] font-bold inline-flex items-center gap-2"
               >
                 <MaterialIcon name="logout" className="text-[18px]" />
                 <span>Keluar akun Google</span>
@@ -266,13 +276,13 @@ export function ProfilPage() {
       </section>
 
       {/* Kartu Ekspor & Impor Cadangan Lokal (.json) */}
-      <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 space-y-3.5">
+      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-3.5">
         <div className="flex items-start gap-3 min-w-0">
-          <span className="w-11 h-11 rounded-2xl bg-secondary-container text-secondary flex items-center justify-center shrink-0">
+          <span className="w-11 h-11 rounded-full bg-[var(--accent-sky)] text-[var(--accent-teal-deep)] flex items-center justify-center shrink-0">
             <MaterialIcon name="archive" />
           </span>
           <div className="min-w-0 space-y-1">
-            <h3 className="m3-title-small text-on-surface">Cadangan Data Lokal (.json)</h3>
+            <h3 className="text-[15px] font-extrabold text-on-surface">Cadangan Data Lokal (.json)</h3>
             <p className="m3-body-medium text-on-surface-variant">
               Simpan salinan seluruh {totalLocalNotes} catatan lokal (aktif &amp; Sampah) ke berkas{' '}
               <code>.json</code> atau pulihkan cadangan dengan aman ke database lokal dan antrean
@@ -303,7 +313,8 @@ export function ProfilPage() {
             type="button"
             disabled={backupBusy !== 'idle'}
             onClick={() => void handleExportBackup()}
-            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 shadow-sm m3-state disabled:opacity-45"
+            data-testid="profile-export-backup-button"
+            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="download" className="text-[18px]" />
             <span>{backupBusy === 'export' ? 'Menyiapkan…' : 'Ekspor Cadangan (.json)'}</span>
@@ -313,7 +324,8 @@ export function ProfilPage() {
             type="button"
             disabled={backupBusy !== 'idle'}
             onClick={() => fileInputRef.current?.click()}
-            className="h-11 px-5 rounded-full bg-surface-container border border-outline-variant/80 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            data-testid="profile-import-backup-button"
+            className="h-11 px-5 rounded-full bg-[var(--sketch-soft)] text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="upload_file" className="text-[18px] text-secondary" />
             <span>{backupBusy === 'import' ? 'Memvalidasi…' : 'Impor Cadangan'}</span>
@@ -331,15 +343,15 @@ export function ProfilPage() {
       </section>
 
       {/* Kartu Pengaturan Tema Tampilan */}
-      <section className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-5 space-y-3">
+      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-3">
         <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-2xl bg-tertiary-container text-tertiary flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-full bg-[var(--accent-pink)] text-[var(--accent-coral)] flex items-center justify-center shrink-0">
             <MaterialIcon name="palette" />
           </span>
           <div>
-            <h3 className="m3-title-small text-on-surface">Tema tampilan</h3>
+            <h3 className="text-[15px] font-extrabold text-on-surface">Tema tampilan</h3>
             <p className="m3-body-medium text-on-surface-variant">
-              Pilih tampilan terang ceria, gelap pastel, atau mengikuti perangkat.
+              Terang, gelap, atau mengikuti perangkat.
             </p>
           </div>
         </div>
@@ -347,7 +359,7 @@ export function ProfilPage() {
         <div
           role="group"
           aria-label="Pilih tema tampilan"
-          className="grid grid-cols-3 gap-2 bg-surface-container p-1.5 rounded-full"
+          className="grid grid-cols-3 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
         >
           {THEME_OPTIONS.map((opt) => {
             const active = themeMode === opt.id;
@@ -357,6 +369,7 @@ export function ProfilPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => void setThemeMode(opt.id)}
+                data-testid={`profile-theme-${opt.id}-button`}
                 className={`h-11 px-3 rounded-full m3-label-large inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
                   active
                     ? 'bg-primary text-on-primary shadow-sm'
@@ -374,22 +387,23 @@ export function ProfilPage() {
       {/* Daftar baris pengaturan lainnya */}
       <section
         aria-label="Pengaturan dan status tahap"
-        className="w-full rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] divide-y divide-outline-variant/60 overflow-hidden"
+        className="soft-card w-full bg-[var(--sketch-paper)] divide-y divide-[var(--md-outline-variant)] overflow-hidden"
       >
         {infoRows.map((row) => (
           <button
             key={row.title}
             type="button"
             onClick={row.onClick}
-            className="w-full min-h-[68px] px-4 py-3.5 flex items-center gap-3.5 text-left m3-state"
+            data-testid={`profile-setting-${row.title.toLowerCase().replace(/\s+/g, '-')}-button`}
+            className="w-full min-h-[64px] px-4 py-3 flex items-center gap-3.5 text-left hover:bg-[var(--sketch-soft)] transition-colors"
           >
             <span
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${row.badgeClass}`}
+              className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${row.badgeClass}`}
             >
               <MaterialIcon name={row.icon} />
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block m3-title-small text-on-surface">{row.title}</span>
+              <span className="block text-[15px] font-extrabold text-on-surface">{row.title}</span>
               <span className="block m3-body-medium text-on-surface-variant">{row.subtitle}</span>
             </span>
             <MaterialIcon name="chevron_right" className="text-on-surface-variant shrink-0" />
@@ -400,12 +414,12 @@ export function ProfilPage() {
       {/* Dialog konfirmasi keluar akun Google */}
       {confirmDisconnect && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="disconnect-dialog-title"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <h2 id="disconnect-dialog-title" className="m3-title-large font-semibold">
               Keluar dari akun Google?
             </h2>
@@ -417,6 +431,7 @@ export function ProfilPage() {
               <button
                 type="button"
                 onClick={() => setConfirmDisconnect(false)}
+                data-testid="disconnect-cancel-button"
                 className="m3-label-large text-on-surface-variant px-4 h-12 rounded-full m3-state"
               >
                 Batal
@@ -427,6 +442,7 @@ export function ProfilPage() {
                   setConfirmDisconnect(false);
                   void disconnectGoogleAccount();
                 }}
+                data-testid="disconnect-confirm-button"
                 className="m3-label-large bg-error-container text-on-error-container px-5 h-12 rounded-full m3-state"
               >
                 Keluar akun
@@ -439,12 +455,12 @@ export function ProfilPage() {
       {/* Dialog Ganti PIN 6 angka */}
       {pinDialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="change-pin-dialog-title"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
             <h2 id="change-pin-dialog-title" className="m3-title-large font-semibold">
               Ganti PIN 6 angka
             </h2>
@@ -463,7 +479,7 @@ export function ProfilPage() {
                   value={currentPin}
                   onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="••••••"
-                  className="w-full h-12 px-4 rounded-2xl bg-surface-container border border-outline-variant text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:border-primary"
+                  className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </label>
 
@@ -477,7 +493,7 @@ export function ProfilPage() {
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="••••••"
-                  className="w-full h-12 px-4 rounded-2xl bg-surface-container border border-outline-variant text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:border-primary"
+                  className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </label>
 
@@ -493,7 +509,7 @@ export function ProfilPage() {
                   value={confirmNewPin}
                   onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="••••••"
-                  className="w-full h-12 px-4 rounded-2xl bg-surface-container border border-outline-variant text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:border-primary"
+                  className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </label>
             </div>

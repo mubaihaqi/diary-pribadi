@@ -1,3 +1,14 @@
+import { clearCalendarData } from '../google/calendarService';
+import {
+  DEFAULT_KOLEKSI,
+  MAX_KOLEKSI,
+  MAX_NAMA_KOLEKSI,
+  createKoleksiId,
+  loadKoleksiState,
+  persistKoleksiState,
+  unionKoleksi,
+} from '../db/koleksiRepo';
+import type { KoleksiItem, WarnaCatatan } from '../db/database';
 import { create } from 'zustand';
 import {
   listActiveCatatan,
@@ -59,6 +70,8 @@ export type ActiveScreen =
       catatanId: string | null;
       initialMode: 'lihat' | 'edit';
       defaultDate?: string;
+      /** Judul awal, mis. saat membuat catatan dari acara Google Calendar. */
+      defaultTitle?: string;
     }
   | { name: 'search' }
   | { name: 'sampah' };
@@ -91,6 +104,9 @@ interface AppState {
   activeTab: TabUtama;
   activeScreen: ActiveScreen;
   filterKategori: FilterKategori;
+  koleksiList: KoleksiItem[];
+  /** `null` = semua koleksi. */
+  filterKoleksiId: string | null;
   modeTampilan: ModeTampilanBeranda;
   selectedCalendarDate: string;
   themeMode: ThemePreference;
@@ -133,13 +149,18 @@ interface AppState {
   downloadMediaBlobFromDrive: (mediaId: string, driveFileId: string) => Promise<Blob | null>;
 
   setActiveTab: (tab: TabUtama) => void;
-  openNewCatatan: (defaultDate?: string) => void;
+  openNewCatatan: (defaultDate?: string, defaultTitle?: string) => void;
   openExistingCatatan: (id: string) => void;
   openSearch: () => void;
   openSampah: () => void;
   closeSubScreen: () => void;
 
   setFilterKategori: (kategori: FilterKategori) => void;
+  setFilterKoleksiId: (id: string | null) => void;
+  loadKoleksi: () => Promise<void>;
+  /** Buat (tanpa `id`) atau ubah koleksi. Melempar Error berpesan bila tidak valid. */
+  simpanKoleksi: (input: { id?: string; nama: string; warna: WarnaCatatan }) => Promise<KoleksiItem>;
+  hapusKoleksi: (id: string) => Promise<void>;
   setModeTampilan: (mode: ModeTampilanBeranda) => void;
   setSelectedCalendarDate: (isoDate: string) => void;
   setThemeMode: (mode: ThemePreference) => Promise<void>;
@@ -204,6 +225,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeTab: 'beranda',
   activeScreen: { name: 'main' },
   filterKategori: 'Semua',
+  koleksiList: DEFAULT_KOLEKSI.map((item) => ({ ...item })),
+  filterKoleksiId: null,
   modeTampilan: 'grid',
   selectedCalendarDate: getTodayIsoDate(),
   themeMode: 'light',
@@ -385,6 +408,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     clearRetrySyncTimer();
     revokeAndClearAccessToken();
     await Promise.all([
+      clearCalendarData(),
       deleteMetaValue(META_KEYS.GOOGLE_CONNECTED),
       deleteMetaValue(META_KEYS.GOOGLE_EMAIL),
       deleteMetaValue(META_KEYS.GOOGLE_NAME),
@@ -685,6 +709,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   loadNotes: async () => {
     set({ isLoadingNotes: true });
+    void get().loadKoleksi();
     try {
       const [active, deleted, outboxCount] = await Promise.all([
         listActiveCatatan(),
@@ -842,7 +867,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         return { ok: false, totalCount: 0, message };
       }
 
-      const payload = buildBackupPayload(notes);
+      const payload = buildBackupPayload(notes, await loadKoleksiState());
       triggerJsonDownload(payload);
       const message = `Berhasil mengekspor ${notes.length} catatan ke berkas cadangan (.json).`;
       set({ snackbar: { message } });
@@ -870,6 +895,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
 
       const result = await mergeImportedCatatanWithOutbox(validation.notes);
+      const mergedKoleksi = unionKoleksi(await loadKoleksiState(), validation.koleksi);
+      if (mergedKoleksi) {
+        await persistKoleksiState(mergedKoleksi);
+        set({ koleksiList: mergedKoleksi.items });
+      }
       const [active, deleted, outboxCount] = await Promise.all([
         listActiveCatatan(),
         listDeletedCatatan(),
@@ -978,13 +1008,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveTab: (tab) => set({ activeTab: tab, activeScreen: { name: 'main' } }),
 
-  openNewCatatan: (defaultDate) =>
+  openNewCatatan: (defaultDate, defaultTitle) =>
     set({
       activeScreen: {
         name: 'editor',
         catatanId: null,
         initialMode: 'edit',
         defaultDate: defaultDate ?? getTodayIsoDate(),
+        defaultTitle,
       },
     }),
 
@@ -1002,6 +1033,58 @@ export const useAppStore = create<AppState>((set, get) => ({
   closeSubScreen: () => set({ activeScreen: { name: 'main' } }),
 
   setFilterKategori: (kategori) => set({ filterKategori: kategori }),
+
+  setFilterKoleksiId: (id) => set({ filterKoleksiId: id }),
+
+  loadKoleksi: async () => {
+    const state = await loadKoleksiState();
+    set((prev) => ({
+      koleksiList: state.items,
+      // Reset filter bila koleksinya sudah tidak ada (mis. dihapus di perangkat lain).
+      filterKoleksiId:
+        prev.filterKoleksiId && !state.items.some((k) => k.id === prev.filterKoleksiId) ? null : prev.filterKoleksiId,
+    }));
+  },
+
+  simpanKoleksi: async ({ id, nama, warna }) => {
+    const cleanName = nama.trim().replace(/\s+/g, ' ');
+    if (!cleanName) throw new Error('Nama koleksi tidak boleh kosong.');
+    if (cleanName.length > MAX_NAMA_KOLEKSI) {
+      throw new Error(`Nama koleksi maksimal ${MAX_NAMA_KOLEKSI} karakter.`);
+    }
+    const current = await loadKoleksiState();
+    const duplicate = current.items.some(
+      (k) => k.id !== id && k.nama.toLocaleLowerCase('id-ID') === cleanName.toLocaleLowerCase('id-ID')
+    );
+    if (duplicate) throw new Error(`Koleksi "${cleanName}" sudah ada.`);
+
+    const nowIso = new Date().toISOString();
+    let saved: KoleksiItem;
+    let items: KoleksiItem[];
+    if (id) {
+      const existing = current.items.find((k) => k.id === id);
+      if (!existing) throw new Error('Koleksi tidak ditemukan.');
+      saved = { ...existing, nama: cleanName, warna };
+      items = current.items.map((k) => (k.id === id ? saved : k));
+    } else {
+      if (current.items.length >= MAX_KOLEKSI) throw new Error(`Maksimal ${MAX_KOLEKSI} koleksi.`);
+      saved = { id: createKoleksiId(), nama: cleanName, warna, dibuatPada: nowIso };
+      items = [...current.items, saved];
+    }
+    await persistKoleksiState({ updatedAt: nowIso, items });
+    set({ koleksiList: items });
+    if (get().googleConnected) void get().syncNow();
+    return saved;
+  },
+
+  hapusKoleksi: async (id) => {
+    const current = await loadKoleksiState();
+    const items = current.items.filter((k) => k.id !== id);
+    // Catatan di dalamnya tidak dihapus; mereka otomatis menjadi "tanpa koleksi".
+    await persistKoleksiState({ updatedAt: new Date().toISOString(), items });
+    set((prev) => ({ koleksiList: items, filterKoleksiId: prev.filterKoleksiId === id ? null : prev.filterKoleksiId }));
+    if (get().googleConnected) void get().syncNow();
+  },
   setModeTampilan: (mode) => set({ modeTampilan: mode }),
   setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
 

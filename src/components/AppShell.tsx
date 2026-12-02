@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAppStore, type TabUtama } from '../stores/useAppStore';
+import { useAppStore } from '../stores/useAppStore';
 import { MaterialIcon } from './MaterialIcon';
 import { SyncStatusPill } from './SyncStatusPill';
 
@@ -7,8 +7,11 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-const NAV_ITEMS: ReadonlyArray<{ id: TabUtama; label: string; icon: string }> = [
+type NavId = 'beranda' | 'cari' | 'profil';
+
+const NAV_ITEMS: ReadonlyArray<{ id: NavId; label: string; icon: string }> = [
   { id: 'beranda', label: 'Beranda', icon: 'home' },
+  { id: 'cari', label: 'Cari', icon: 'search' },
   { id: 'profil', label: 'Profil', icon: 'person' },
 ];
 
@@ -18,168 +21,149 @@ export function AppShell({ children }: AppShellProps) {
   const isOnline = useAppStore((s) => s.isOnline);
   const openNewCatatan = useAppStore((s) => s.openNewCatatan);
   const openSearch = useAppStore((s) => s.openSearch);
+  const googlePhotoUrl = useAppStore((s) => s.googlePhotoUrl);
 
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => {
-      setIsScrolled(window.scrollY > 4);
-    };
+    const onScroll = () => setIsScrolled(window.scrollY > 4);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const handleNav = (id: NavId) => {
+    if (id === 'cari') openSearch();
+    else setActiveTab(id);
+  };
+
   return (
-    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex">
-      {/* Navigation Rail untuk tablet (>= 600px) */}
+    <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex">
+      {/* Rail navigasi kaca untuk tablet (>= 600px) */}
       <aside
-        className="hidden tablet:flex flex-col items-center w-20 shrink-0 bg-surface-container-lowest border-r border-outline-variant/80 py-5 gap-6 sticky top-0 h-dvh z-30"
+        className="hidden tablet:flex flex-col items-center w-24 shrink-0 py-5 gap-6 sticky top-0 h-dvh z-30"
         aria-label="Navigasi utama tablet"
       >
-        <button
-          type="button"
-          onClick={() => openNewCatatan()}
-          aria-label="Buat catatan baru"
-          className="w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] m3-state"
-        >
-          <MaterialIcon name="add" />
-        </button>
-
-        <nav className="flex flex-col items-center gap-3 w-full px-2">
+        <div className="glass shadow-[var(--elevation-card)] rounded-full py-3 px-2 flex flex-col items-center gap-2">
           {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.id;
+            const active = item.id === activeTab;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNav(item.id)}
+                aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
-                className="w-full min-h-[56px] flex flex-col items-center justify-center gap-1 rounded-md py-1"
+                title={item.label}
+                data-testid={`tablet-nav-${item.id}-button`}
+                className={`w-12 h-12 rounded-full flex items-center justify-center transition-colors duration-200 ${
+                  active ? 'bg-primary text-on-primary shadow-[var(--elevation-fab)]' : 'text-on-surface-variant hover:bg-[var(--sketch-soft)]'
+                }`}
               >
-                <span
-                  className={`w-14 h-8 rounded-full flex items-center justify-center transition-colors m3-state ${
-                    active
-                      ? 'bg-primary-container text-primary'
-                      : 'text-on-surface-variant'
-                  }`}
-                >
-                  <MaterialIcon name={item.icon} filled={active} />
-                </span>
-                <span
-                  className={`m3-label-medium ${
-                    active ? 'text-primary font-medium' : 'text-on-surface-variant'
-                  }`}
-                >
-                  {item.label}
-                </span>
+                <MaterialIcon name={item.icon} filled={active} />
               </button>
             );
           })}
-        </nav>
-      </aside>
-
-      {/* Area konten utama */}
-      <div className="flex-1 w-full min-w-0 flex flex-col">
-        {/* Top App Bar (64px) */}
-        <header
-          className={`sticky top-0 z-20 h-16 w-full transition-all duration-200 ${
-            isScrolled
-              ? 'bg-surface-container-lowest/95 backdrop-blur-md border-b border-outline-variant/70 shadow-sm'
-              : 'bg-surface/90 backdrop-blur-md'
-          }`}
-        >
-          <div className="w-full max-w-[1040px] h-full mx-auto px-4 tablet:px-6 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-primary-container text-primary flex items-center justify-center shrink-0">
-                <MaterialIcon name="menu_book" filled className="text-[20px]" />
-              </span>
-              <h1 className="text-[20px] leading-[26px] tablet:text-[22px] tablet:leading-[28px] font-semibold tracking-tight text-on-surface whitespace-nowrap truncate">
-                {activeTab === 'beranda' ? 'Diary Pribadi' : 'Profil'}
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <SyncStatusPill />
-
-              {activeTab === 'beranda' && (
-                <button
-                  type="button"
-                  onClick={openSearch}
-                  aria-label="Cari catatan"
-                  className="w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface shrink-0 m3-state"
-                >
-                  <MaterialIcon name="search" className="text-[22px]" />
-                </button>
-              )}
-            </div>
-          </div>
-        </header>
-
-        {/* Pita offline di bawah top app bar */}
-        {!isOnline && (
-          <div
-            role="status"
-            className="w-full bg-tertiary-container text-on-tertiary-container border-b border-outline-variant/60"
-          >
-            <div className="w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-2.5 flex items-center gap-2 m3-body-medium">
-              <MaterialIcon name="wifi_off" className="text-[18px] shrink-0" />
-              <span>Kamu sedang offline. Catatan tetap tersimpan dan akan disinkron nanti.</span>
-            </div>
-          </div>
-        )}
-
-        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-3 pb-28 tablet:pb-10 animate-fade-through">
-          {children}
-        </main>
-      </div>
-
-      {/* FAB untuk HP (< 600px) hanya pada Beranda */}
-      {activeTab === 'beranda' && (
+        </div>
         <button
           type="button"
           onClick={() => openNewCatatan()}
           aria-label="Buat catatan baru"
-          className="tablet:hidden !fixed right-4 bottom-24 z-30 w-14 h-14 rounded-2xl bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] m3-state"
+          data-testid="tablet-create-note-button"
+          className="w-14 h-14 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] m3-state"
         >
-          <MaterialIcon name="add" />
+          <MaterialIcon name="add" className="text-[28px]" />
         </button>
-      )}
+      </aside>
 
-      {/* Navigation Bar untuk HP (< 600px) */}
-      <nav
-        aria-label="Navigasi utama"
-        className="tablet:hidden fixed bottom-0 inset-x-0 z-30 h-20 w-full bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/80 shadow-[0_-4px_20px_rgb(26_38_37_/_0.05)] flex items-center justify-around px-4"
-      >
-        {NAV_ITEMS.map((item) => {
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className="flex-1 min-h-[56px] flex flex-col items-center justify-center gap-1"
-            >
-              <span
-                className={`w-16 h-8 rounded-full flex items-center justify-center transition-colors m3-state ${
-                  active
-                    ? 'bg-primary-container text-primary'
-                    : 'text-on-surface-variant'
+      <div className="flex-1 w-full min-w-0 flex flex-col">
+        {/* Header kaca: ikon & nama app · status sinkron · foto profil */}
+        <header
+          className={`sticky top-0 z-20 w-full transition-[background-color,box-shadow] duration-200 ${
+            isScrolled ? 'glass !border-x-0 !border-t-0 shadow-[0_6px_20px_-12px_rgb(30_30_30_/_0.25)]' : 'bg-transparent'
+          }`}
+        >
+          <div className="w-full max-w-[1040px] h-16 mx-auto px-4 tablet:px-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0" data-testid="app-brand">
+              <span className="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-[var(--elevation-fab)]">
+                <MaterialIcon name="auto_stories" filled className="text-[20px]" />
+              </span>
+              <h1 className="text-[20px] leading-6 font-extrabold tracking-tight text-on-surface truncate">
+                Mindnotes
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SyncStatusPill />
+              <button
+                type="button"
+                onClick={() => setActiveTab('profil')}
+                aria-label="Buka halaman Profil"
+                data-testid="header-profile-button"
+                className={`w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 bg-[var(--accent-mint)] text-primary shadow-[var(--elevation-card)] ring-2 transition-shadow ${
+                  activeTab === 'profil' ? 'ring-primary' : 'ring-white/80'
                 }`}
               >
-                <MaterialIcon name={item.icon} filled={active} />
-              </span>
-              <span
-                className={`m3-label-medium ${
-                  active ? 'text-primary font-medium' : 'text-on-surface-variant'
+                {googlePhotoUrl ? (
+                  <img src={googlePhotoUrl} alt="Foto profil" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  <MaterialIcon name="person" filled className="text-[22px]" />
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {!isOnline && (
+          <div role="status" className="w-full max-w-[1040px] mx-auto px-4 tablet:px-6">
+            <div className="rounded-full bg-[var(--accent-yellow-soft)] text-on-surface px-4 py-2 flex items-center gap-2 m3-body-medium">
+              <MaterialIcon name="wifi_off" className="text-[18px] shrink-0" />
+              <span>Kamu sedang offline. Catatan tetap tersimpan dan disinkron nanti.</span>
+            </div>
+          </div>
+        )}
+
+        <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 pt-2 pb-32 tablet:pb-10 animate-fade-through">
+          {children}
+        </main>
+      </div>
+
+      {/* Dock melayang (HP): Beranda · Cari · Profil + tombol tambah bulat */}
+      <div className="tablet:hidden fixed bottom-4 inset-x-0 z-30 flex items-center justify-center gap-3 px-4 pointer-events-none">
+        <nav
+          aria-label="Navigasi utama"
+          data-testid="floating-bottom-navbar"
+          className="glass pointer-events-auto rounded-full p-1.5 flex items-center gap-1 shadow-[var(--elevation-dialog)]"
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = item.id === activeTab;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                data-testid={`bottom-nav-${item.id}-button`}
+                className={`h-12 rounded-full flex items-center justify-center gap-1.5 transition-[background-color,padding,color] duration-300 ease-emphasized ${
+                  active ? 'bg-primary text-on-primary px-4' : 'w-12 text-on-surface-variant'
                 }`}
               >
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </nav>
+                <MaterialIcon name={item.icon} filled={active} className="text-[22px]" />
+                {active && <span className="text-[14px] font-bold">{item.label}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <button
+          type="button"
+          onClick={() => openNewCatatan()}
+          aria-label="Buat catatan baru"
+          data-testid="floating-create-note-button"
+          className="pointer-events-auto w-[60px] h-[60px] rounded-full bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] active:scale-95 transition-transform"
+        >
+          <MaterialIcon name="add" className="text-[30px]" />
+        </button>
+      </div>
     </div>
   );
 }

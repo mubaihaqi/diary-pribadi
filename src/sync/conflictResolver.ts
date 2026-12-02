@@ -26,6 +26,9 @@ export function hasMeaningfulDifference(a: CatatanRecord, b: CatatanRecord): boo
     a.tanggal !== b.tanggal ||
     a.kategori !== b.kategori ||
     a.font !== b.font ||
+    (a.mood ?? null) !== (b.mood ?? null) ||
+    (a.warna ?? null) !== (b.warna ?? null) ||
+    a.koleksiId !== b.koleksiId ||
     a.isDeleted !== b.isDeleted ||
     a.statusCatatan !== b.statusCatatan
   );

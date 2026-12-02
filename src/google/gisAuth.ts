@@ -1,4 +1,5 @@
 export const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const GOOGLE_CALENDAR_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
 
 interface TokenResponse {
   access_token?: string;
@@ -21,6 +22,7 @@ declare global {
             client_id: string;
             scope: string;
             hint?: string;
+            include_granted_scopes?: boolean;
             callback: (response: TokenResponse) => void;
             error_callback?: (error: { type?: string; message?: string }) => void;
           }) => GisTokenClient;
@@ -127,7 +129,14 @@ async function ensureGisLoaded(): Promise<void> {
 export async function requestGoogleAccessToken(options?: {
   prompt?: '' | 'consent' | 'select_account';
   loginHint?: string;
+  /**
+   * Scope tambahan (mis. Kalender). Bila diisi, token TIDAK menggantikan token
+   * Drive/Sheets di memori sehingga alur sinkronisasi tetap tidak tersentuh.
+   */
+  scope?: string;
+  onToken?: (token: string, expiresInSec: number) => void;
 }): Promise<string> {
+  const isSecondaryScope = Boolean(options?.scope && options.scope !== GOOGLE_DRIVE_FILE_SCOPE);
   const clientId = getConfiguredGoogleClientId();
   if (!clientId) {
     throw new GoogleAuthError(
@@ -151,8 +160,9 @@ export async function requestGoogleAccessToken(options?: {
 
     const client = oauth2.initTokenClient({
       client_id: clientId,
-      scope: GOOGLE_DRIVE_FILE_SCOPE,
+      scope: options?.scope ?? GOOGLE_DRIVE_FILE_SCOPE,
       hint: options?.loginHint,
+      include_granted_scopes: true,
       callback: (response) => {
         if (settled) return;
         settled = true;
@@ -178,6 +188,11 @@ export async function requestGoogleAccessToken(options?: {
         }
 
         const expiresInSec = Number(response.expires_in ?? 3600);
+        if (isSecondaryScope) {
+          options?.onToken?.(response.access_token, expiresInSec);
+          resolve(response.access_token);
+          return;
+        }
         memoryAccessToken = response.access_token;
         memoryTokenExpiresAt = Date.now() + expiresInSec * 1000;
         resolve(response.access_token);

@@ -4,6 +4,8 @@ import { filterNotes } from '../utils/catatanHelpers';
 import { CatatanCard } from './CatatanCard';
 import { KATEGORI_META } from './KategoriChip';
 import { MaterialIcon } from './MaterialIcon';
+import { SketchDoodle } from './SketchDoodle';
+import { KATEGORI_AKTIF } from '../config/fitur';
 
 const FILTER_OPTIONS: readonly FilterKategori[] = ['Semua', 'Lihat', 'Dengar', 'Tulis', 'Makan'];
 
@@ -39,20 +41,23 @@ export function SearchView() {
     query.trim().length > 0 || kategori !== 'Semua' || dateFrom !== '' || dateTo !== '';
 
   return (
-    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-surface text-on-surface flex flex-col">
+    <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
       {/* Kolom pil pencarian putih bersih dengan soft shadow */}
-      <header className="sticky top-0 z-20 w-full bg-surface/95 backdrop-blur-md border-b border-outline-variant/60 px-4 py-3.5 space-y-3">
+      <header className="glass !border-x-0 !border-t-0 sticky top-0 z-20 w-full px-4 py-3 space-y-3">
         <div className="w-full max-w-[1040px] mx-auto space-y-3">
-          <div className="h-14 w-full rounded-full bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-2 flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={closeSubScreen}
               aria-label="Kembali"
-              className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant m3-state shrink-0"
+              data-testid="search-back-button"
+              className="w-12 h-12 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface shrink-0 active:scale-95 transition-transform"
             >
               <MaterialIcon name="arrow_back" />
             </button>
 
+            <div className="h-12 flex-1 min-w-0 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] pl-4 pr-1 flex items-center gap-2">
+            <MaterialIcon name="search" className="text-[20px] text-on-surface-variant shrink-0" />
             <input
               ref={inputRef}
               type="search"
@@ -60,7 +65,8 @@ export function SearchView() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari judul atau isi catatan…"
               aria-label="Kata kunci pencarian catatan"
-              className="flex-1 min-w-0 bg-transparent text-on-surface placeholder:text-on-surface-variant m3-body-large focus:outline-none"
+              data-testid="search-input"
+              className="flex-1 min-w-0 bg-transparent text-on-surface placeholder:text-on-surface-variant text-[15px] font-semibold focus:outline-none"
             />
 
             {query && (
@@ -71,28 +77,32 @@ export function SearchView() {
                   inputRef.current?.focus();
                 }}
                 aria-label="Hapus kata pencarian"
-                className="w-12 h-12 rounded-full flex items-center justify-center text-on-surface-variant m3-state shrink-0"
+                data-testid="search-clear-button"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-[var(--sketch-soft)] shrink-0"
               >
-                <MaterialIcon name="close" />
+                <MaterialIcon name="close" className="text-[20px]" />
               </button>
             )}
+            </div>
 
             <button
               type="button"
               onClick={() => setShowDateFilter((prev) => !prev)}
               aria-label="Filter rentang tanggal"
               aria-pressed={showDateFilter || Boolean(dateFrom || dateTo)}
-              className={`w-12 h-12 rounded-full flex items-center justify-center m3-state shrink-0 ${
+              data-testid="search-date-filter-button"
+              className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-[var(--elevation-card)] transition-colors ${
                 showDateFilter || dateFrom || dateTo
-                  ? 'text-primary bg-primary-container/60'
-                  : 'text-on-surface-variant'
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-[var(--sketch-paper)] text-on-surface'
               }`}
             >
               <MaterialIcon name="date_range" />
             </button>
           </div>
 
-          {/* Filter chip kategori */}
+          {/* Filter chip kategori (disembunyikan sementara lewat KATEGORI_AKTIF) */}
+          {KATEGORI_AKTIF && (
           <div
             className="flex flex-wrap items-center gap-2 w-full"
             role="group"
@@ -120,7 +130,7 @@ export function SearchView() {
                     selected
                       ? 'bg-primary text-on-primary border-transparent shadow-sm'
                       : item === 'Semua'
-                        ? 'bg-surface-container-lowest text-on-surface-variant border-outline-variant shadow-xs'
+                        ? 'bg-[var(--sketch-paper)] text-on-surface-variant shadow-[var(--elevation-card)]'
                         : ''
                   }`}
                 >
@@ -134,17 +144,19 @@ export function SearchView() {
               );
             })}
           </div>
+          )}
 
           {/* Filter rentang tanggal */}
           {showDateFilter && (
-            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-4 flex flex-wrap items-end gap-3">
+            <div className="soft-card animate-panel-pop bg-[var(--sketch-paper)] p-4 flex flex-wrap items-end gap-3">
               <label className="flex-1 min-w-[140px] space-y-1">
                 <span className="block m3-label-medium text-on-surface-variant">Dari tanggal</span>
                 <input
                   type="date"
                   value={dateFrom}
                   onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full h-11 px-3 rounded-2xl bg-surface-container text-on-surface border border-outline-variant m3-body-medium"
+                  data-testid="search-date-from-input"
+                  className="w-full h-11 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface m3-body-medium focus:outline-none"
                 />
               </label>
 
@@ -154,7 +166,8 @@ export function SearchView() {
                   type="date"
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full h-11 px-3 rounded-2xl bg-surface-container text-on-surface border border-outline-variant m3-body-medium"
+                  data-testid="search-date-to-input"
+                  className="w-full h-11 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface m3-body-medium focus:outline-none"
                 />
               </label>
 
@@ -165,7 +178,8 @@ export function SearchView() {
                     setDateFrom('');
                     setDateTo('');
                   }}
-                  className="h-11 px-4 rounded-full bg-primary-container text-on-primary-container m3-label-large m3-state"
+                  data-testid="search-reset-date-button"
+                  className="h-11 px-4 rounded-full bg-[var(--accent-yellow)] text-[#1e1e1e] text-[13px] font-bold"
                 >
                   Reset tanggal
                 </button>
@@ -185,13 +199,11 @@ export function SearchView() {
         </div>
 
         {results.length === 0 ? (
-          <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-6 py-12 text-center space-y-3">
-            <div className="w-16 h-16 mx-auto rounded-3xl bg-primary-container text-primary flex items-center justify-center">
-              <MaterialIcon name="search_off" className="text-[30px]" />
-            </div>
+          <div data-testid="search-empty-state" className="soft-card bg-[var(--sketch-paper)] px-6 py-12 text-center space-y-3">
+            <SketchDoodle variant="pencarian" className="w-48 h-36 mx-auto animate-sketch-wiggle" />
             <p className="m3-title-medium text-on-surface">Tidak ada catatan yang cocok</p>
             <p className="m3-body-medium text-on-surface-variant">
-              Coba kata kunci lain atau ubah filter kategori dan rentang tanggal.
+              {KATEGORI_AKTIF ? "Coba kata kunci lain atau ubah filter kategori dan rentang tanggal." : "Coba kata kunci lain atau ubah rentang tanggal."}
             </p>
           </div>
         ) : (

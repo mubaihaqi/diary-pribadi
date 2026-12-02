@@ -3,14 +3,14 @@ import { MaterialIcon } from './MaterialIcon';
 export function LoadingScreen() {
   return (
     <main
-      className="min-h-dvh w-full bg-surface text-on-surface flex flex-col items-center justify-center px-6 py-10"
+      className="sketch-page min-h-dvh w-full text-on-surface flex flex-col items-center justify-center px-6 py-10"
       aria-busy="true"
       aria-label="Memuat Diary Pribadi"
     >
       <div className="w-full max-w-sm flex flex-col items-center gap-6">
         <div
-          style={{ background: 'var(--md-hero-gradient)', color: 'var(--md-primary)' }}
-          className="w-20 h-20 rounded-3xl flex items-center justify-center shadow-[var(--elevation-card)]"
+          style={{ background: 'var(--accent-yellow)', color: '#1e1e1e' }}
+          className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-[var(--elevation-card)]"
         >
           <MaterialIcon name="menu_book" filled className="text-[36px]" />
         </div>

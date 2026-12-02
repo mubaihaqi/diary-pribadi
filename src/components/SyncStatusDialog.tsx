@@ -72,12 +72,12 @@ export function SyncStatusDialog({ open, onClose }: SyncStatusDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/45 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sync-dialog-title"
     >
-      <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+      <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
         <div className="flex items-center gap-3">
           <span className={`w-11 h-11 rounded-2xl bg-surface-container flex items-center justify-center ${statusVisual.color}`}>
             <MaterialIcon name={statusVisual.icon} />
@@ -121,6 +121,7 @@ export function SyncStatusDialog({ open, onClose }: SyncStatusDialogProps) {
           <button
             type="button"
             onClick={onClose}
+            data-testid="sync-dialog-close-button"
             className="m3-label-large text-on-surface-variant px-4 h-12 rounded-full m3-state"
           >
             Tutup
@@ -129,6 +130,7 @@ export function SyncStatusDialog({ open, onClose }: SyncStatusDialogProps) {
             type="button"
             disabled={isBusy || !isOnline}
             onClick={() => void handleAction()}
+            data-testid="sync-dialog-action-button"
             className="m3-label-large bg-primary text-on-primary px-5 h-12 rounded-full m3-state disabled:opacity-45"
           >
             {isBusy

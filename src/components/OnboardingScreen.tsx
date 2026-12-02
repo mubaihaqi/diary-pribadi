@@ -25,11 +25,11 @@ export function OnboardingScreen() {
   };
 
   return (
-    <main className="min-h-dvh w-full bg-surface text-on-surface flex flex-col items-center justify-center px-6 py-10">
-      <div className="w-full max-w-sm rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] p-7 flex flex-col items-center text-center gap-6">
+    <main className="sketch-page min-h-dvh w-full text-on-surface flex flex-col items-center justify-center px-6 py-10">
+      <div className="sketch-card-alt w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] p-7 flex flex-col items-center text-center gap-6">
         <div
-          style={{ background: 'var(--md-hero-gradient)', color: 'var(--md-primary)' }}
-          className="w-20 h-20 rounded-3xl flex items-center justify-center shadow-sm"
+          style={{ background: 'var(--accent-yellow)', color: '#1e1e1e' }}
+          className="w-20 h-20 rounded-2xl flex items-center justify-center shadow-[var(--elevation-card)]"
         >
           <MaterialIcon name="menu_book" filled className="text-[40px]" />
         </div>
@@ -60,6 +60,7 @@ export function OnboardingScreen() {
             type="button"
             disabled={isConnecting || !isOnline}
             onClick={() => void handleGoogleLogin()}
+            data-testid="onboarding-google-login-button"
             className="w-full h-12 px-6 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center justify-center gap-2.5 shadow-[var(--elevation-fab)] m3-state disabled:opacity-50 disabled:pointer-events-none"
           >
             <MaterialIcon name={isConnecting ? 'sync' : 'login'} className="text-[20px]" />
@@ -76,6 +77,7 @@ export function OnboardingScreen() {
             type="button"
             disabled={isConnecting}
             onClick={() => void skipOnboardingLocal()}
+            data-testid="onboarding-local-button"
             className="w-full h-12 px-4 rounded-full text-primary m3-label-large m3-state"
           >
             Lanjutkan lokal dulu (tanpa Google)

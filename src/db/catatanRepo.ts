@@ -3,6 +3,8 @@ import {
   type CatatanRecord,
   type FontCatatan,
   type KategoriCatatan,
+  type MoodCatatan,
+  type WarnaCatatan,
 } from './database';
 import {
   CatatanSchema,
@@ -27,6 +29,9 @@ export interface SaveCatatanInput {
   judul: string;
   kontenHtml: string;
   font: FontCatatan;
+  mood?: MoodCatatan | null;
+  warna?: WarnaCatatan | null;
+  koleksiId?: string | null;
   lampiranIds?: string[];
   createdAt?: string;
 }
@@ -106,6 +111,9 @@ export async function saveCatatan(input: SaveCatatanInput): Promise<CatatanRecor
     kontenHtml: cleanHtml,
     teksPolos: plainText,
     font: input.font,
+    mood: input.mood !== undefined ? input.mood : existing?.mood ?? null,
+    warna: input.warna !== undefined ? input.warna : existing?.warna ?? null,
+    koleksiId: input.koleksiId !== undefined ? input.koleksiId : existing?.koleksiId,
     lampiranIds: input.lampiranIds ?? existing?.lampiranIds ?? [],
     createdAt: existing?.createdAt ?? input.createdAt ?? nowIso,
     updatedAt: nowIso,

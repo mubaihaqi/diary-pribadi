@@ -3,7 +3,9 @@ import type {
   FontCatatan,
   KategoriCatatan,
   MediaRecord,
+  MoodCatatan,
   StatusCatatan,
+  WarnaCatatan,
 } from '../db/database';
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
@@ -40,7 +42,12 @@ export const NOTES_HEADERS = [
   'is_deleted',
   'deleted_at',
   'status',
+  'mood',
+  'warna',
+  'koleksi_id',
 ] as const;
+
+const NOTES_LAST_COLUMN = String.fromCharCode(64 + NOTES_HEADERS.length);
 
 export const MEDIA_HEADERS = [
   'id',
@@ -248,7 +255,7 @@ async function ensureSpreadsheetStructure(
     valueRanges?: Array<{ range?: string; values?: string[][] }>;
   }>(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchGet?ranges=${encodeURIComponent(
-      `${SHEET_TABS.NOTES}!A1:M1`
+      `${SHEET_TABS.NOTES}!A1:${NOTES_LAST_COLUMN}1`
     )}&ranges=${encodeURIComponent(`${SHEET_TABS.MEDIA}!A1:K1`)}&ranges=${encodeURIComponent(
       `${SHEET_TABS.SETTINGS}!A1:C1`
     )}`,
@@ -259,12 +266,14 @@ async function ensureSpreadsheetStructure(
   const updates: Array<{ range: string; values: string[][] }> = [];
 
   if (!ranges[0]?.values?.[0]?.length) {
-    updates.push({ range: `${SHEET_TABS.NOTES}!A1:M1`, values: [[...NOTES_HEADERS]] });
+    updates.push({ range: `${SHEET_TABS.NOTES}!A1:${NOTES_LAST_COLUMN}1`, values: [[...NOTES_HEADERS]] });
   } else if ((ranges[0]?.values?.[0]?.length ?? 0) < NOTES_HEADERS.length) {
-    // Tambahkan kolom `status` (aktif/dihapus/dibuang) pada spreadsheet lama.
+    // Lengkapi kolom yang belum ada (mis. `status`, `mood`) pada spreadsheet lama.
+    const existingLength = ranges[0]?.values?.[0]?.length ?? 0;
+    const startColumn = String.fromCharCode(65 + existingLength);
     updates.push({
-      range: `${SHEET_TABS.NOTES}!M1`,
-      values: [[NOTES_HEADERS[NOTES_HEADERS.length - 1]]],
+      range: `${SHEET_TABS.NOTES}!${startColumn}1:${NOTES_LAST_COLUMN}1`,
+      values: [[...NOTES_HEADERS.slice(existingLength)]],
     });
   }
   if ((ranges[1]?.values?.[0]?.length ?? 0) < MEDIA_HEADERS.length) {
@@ -388,6 +397,27 @@ function parseLampiranIds(raw: string | undefined): string[] {
   }
 }
 
+const MOOD_VALUES: readonly MoodCatatan[] = ['Senang', 'Tenang', 'Semangat', 'Lelah', 'Sedih', 'Marah'];
+
+const WARNA_VALUES: readonly WarnaCatatan[] = ['putih', 'mint', 'kuning', 'pink', 'biru', 'teal', 'coral', 'lavender'];
+
+function parseWarna(raw: string | undefined): WarnaCatatan | null {
+  const value = (raw ?? '').trim();
+  return (WARNA_VALUES as readonly string[]).includes(value) ? (value as WarnaCatatan) : null;
+}
+
+/** Kosong → catatan lama (ikut kategori); `none` → sengaja tanpa koleksi. */
+function parseKoleksiId(raw: string | undefined): string | null | undefined {
+  const value = (raw ?? '').trim();
+  if (!value) return undefined;
+  return value === 'none' ? null : value;
+}
+
+function parseMood(raw: string | undefined): MoodCatatan | null {
+  const value = (raw ?? '').trim();
+  return (MOOD_VALUES as readonly string[]).includes(value) ? (value as MoodCatatan) : null;
+}
+
 function parseStatusCatatan(raw: string | undefined): StatusCatatan {
   if (raw === 'aktif' || raw === 'dihapus' || raw === 'dibuang') return raw;
   return 'aktif';
@@ -408,6 +438,9 @@ export function serializeCatatanRow(note: CatatanRecord): string[] {
     note.isDeleted ? 'true' : 'false',
     note.deletedAt ?? '',
     note.statusCatatan ?? 'aktif',
+    note.mood ?? '',
+    note.warna ?? '',
+    note.koleksiId === undefined ? '' : note.koleksiId ?? 'none',
   ];
 }
 
@@ -417,7 +450,7 @@ export async function readAllNoteRows(
 ): Promise<Map<string, RemoteNoteRow>> {
   const data = await googleFetch<{ values?: string[][] }>(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
-      `${SHEET_TABS.NOTES}!A2:M`
+      `${SHEET_TABS.NOTES}!A2:${NOTES_LAST_COLUMN}`
     )}`,
     accessToken
   );
@@ -446,6 +479,9 @@ export async function readAllNoteRows(
       isDeleted,
       deletedAt: row[11] ? row[11] : null,
       statusCatatan,
+      mood: parseMood(row[13]),
+      warna: parseWarna(row[14]),
+      koleksiId: parseKoleksiId(row[15]),
     };
 
     map.set(id, {
@@ -467,7 +503,7 @@ export async function upsertNoteRow(
   if (existingRowNumber && existingRowNumber >= 2) {
     await googleFetch(
       `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
-        `${SHEET_TABS.NOTES}!A${existingRowNumber}:M${existingRowNumber}`
+        `${SHEET_TABS.NOTES}!A${existingRowNumber}:${NOTES_LAST_COLUMN}${existingRowNumber}`
       )}?valueInputOption=RAW`,
       accessToken,
       {
@@ -480,7 +516,7 @@ export async function upsertNoteRow(
 
   await googleFetch(
     `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
-      `${SHEET_TABS.NOTES}!A:M`
+      `${SHEET_TABS.NOTES}!A:${NOTES_LAST_COLUMN}`
     )}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     accessToken,
     {
@@ -868,4 +904,39 @@ export async function trashDriveFiles(
       throw err;
     }
   }
+}
+
+export const RECAP_SHEET_TAB = 'rekap_mingguan';
+
+/**
+ * Tulis ulang tab `rekap_mingguan` (dibuat bila belum ada) dengan baris rekap terbaru.
+ * Hanya menyentuh tab rekap; tab `notes`, `media`, dan `settings` tidak diubah.
+ */
+export async function writeWeeklyRecapSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  rows: string[][]
+): Promise<void> {
+  const base = `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}`;
+  const meta = await googleFetch<{ sheets?: Array<{ properties?: { title?: string } }> }>(
+    `${base}?fields=sheets.properties.title`,
+    accessToken
+  );
+  const exists = (meta.sheets ?? []).some((s) => s.properties?.title === RECAP_SHEET_TAB);
+  if (!exists) {
+    await googleFetch(`${base}:batchUpdate`, accessToken, {
+      method: 'POST',
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: RECAP_SHEET_TAB } } }] }),
+    });
+  }
+
+  await googleFetch(`${base}/values/${encodeURIComponent(`${RECAP_SHEET_TAB}!A:Z`)}:clear`, accessToken, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+  await googleFetch(
+    `${base}/values/${encodeURIComponent(`${RECAP_SHEET_TAB}!A1`)}?valueInputOption=RAW`,
+    accessToken,
+    { method: 'PUT', body: JSON.stringify({ values: rows }) }
+  );
 }

@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const KategoriSchema = z.enum(['Lihat', 'Dengar', 'Tulis', 'Makan']);
 export const FontCatatanSchema = z.enum(['Sans', 'Serif', 'Script']);
+export const MoodCatatanSchema = z.enum(['Senang', 'Tenang', 'Semangat', 'Lelah', 'Sedih', 'Marah']);
+export const WarnaCatatanSchema = z.enum(['putih', 'mint', 'kuning', 'pink', 'biru', 'teal', 'coral', 'lavender']);
 export const StatusCatatanSchema = z.enum(['aktif', 'dihapus', 'dibuang']);
 
 export const CatatanSchema = z.object({
@@ -18,4 +20,7 @@ export const CatatanSchema = z.object({
   isDeleted: z.boolean(),
   deletedAt: z.string().nullable(),
   statusCatatan: StatusCatatanSchema.default('aktif'),
+  mood: MoodCatatanSchema.nullable().default(null),
+  warna: WarnaCatatanSchema.nullable().default(null),
+  koleksiId: z.string().max(80).nullable().optional(),
 });

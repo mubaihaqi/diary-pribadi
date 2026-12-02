@@ -2,6 +2,16 @@ import Dexie, { type Table } from 'dexie';
 
 export type KategoriCatatan = 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type FontCatatan = 'Sans' | 'Serif' | 'Script';
+export type MoodCatatan = 'Senang' | 'Tenang' | 'Semangat' | 'Lelah' | 'Sedih' | 'Marah';
+export type WarnaCatatan = 'putih' | 'mint' | 'kuning' | 'pink' | 'biru' | 'teal' | 'coral' | 'lavender';
+
+/** Koleksi buatan pengguna (pengganti tag kategori). Satu catatan = maksimal satu koleksi. */
+export interface KoleksiItem {
+  id: string;
+  nama: string;
+  warna: WarnaCatatan;
+  dibuatPada: string;
+}
 
 /**
  * Status siklus hidup catatan (soft delete).
@@ -26,6 +36,15 @@ export interface CatatanRecord {
   deletedAt: string | null;
   /** Penanda status soft delete; `aktif` bila catatan masih normal. */
   statusCatatan: StatusCatatan;
+  /** Stiker mood opsional; `null`/kosong bila belum dipilih (catatan lama). */
+  mood?: MoodCatatan | null;
+  /** Warna kartu pilihan pengguna; `null`/kosong = otomatis (mood/pastel). */
+  warna?: WarnaCatatan | null;
+  /**
+   * Koleksi catatan. `undefined` = catatan lama → mengikuti kategori lama (`kat-<kategori>`);
+   * `null` = sengaja tanpa koleksi.
+   */
+  koleksiId?: string | null;
 }
 
 export interface MediaRecord {
@@ -114,6 +133,13 @@ export const META_KEYS = {
 
   // Tahap 6 — Preferensi tema
   THEME_MODE: 'theme_mode',
+
+  // Jadwal Google Calendar (hari ini & besok)
+  CALENDAR_CACHE: 'calendar_cache',
+  CALENDAR_ENABLED: 'calendar_enabled',
+
+  // Daftar koleksi (JSON { updatedAt, items })
+  KOLEKSI_LIST: 'koleksi_list',
 } as const;
 
 export async function getMetaValue(key: string): Promise<string | null> {

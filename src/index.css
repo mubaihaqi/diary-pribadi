@@ -1,3 +1,8 @@
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/500.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/nunito/800.css';
 @import '@fontsource/roboto/400.css';
 @import '@fontsource/roboto/500.css';
 @import '@fontsource/roboto/700.css';
@@ -25,10 +30,9 @@
   html,
   body {
     background-color: var(--md-surface);
-    background-image: var(--md-ambient-glow);
-    background-attachment: fixed;
+    background-image: none;
     color: var(--md-on-surface);
-    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    font-family: 'Nunito', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
     min-height: 100dvh;
@@ -38,9 +42,136 @@
   a:focus-visible,
   input:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid var(--md-primary);
+    outline: 2px solid var(--accent-teal);
     outline-offset: 2px;
   }
+}
+
+@layer utilities {
+  /* Kartu bersih: tanpa garis tepi, sudut bulat besar, bayangan lembut */
+  .sketch-card,
+  .sketch-card-alt,
+  .soft-card {
+    border: 0;
+    border-radius: 26px;
+    box-shadow: var(--elevation-card);
+  }
+
+  .sketch-button {
+    border: 0;
+    border-radius: 999px;
+    box-shadow: var(--elevation-card);
+    transition: transform 160ms var(--ease-emphasized), box-shadow 160ms var(--ease-emphasized);
+  }
+
+  .sketch-button:hover {
+    transform: translateY(-1px);
+  }
+
+  .sketch-button:active {
+    transform: scale(0.96);
+  }
+
+  .sketch-pill {
+    border: 0;
+    box-shadow: var(--elevation-card);
+  }
+
+  .sketch-input {
+    border: 0;
+    border-radius: 999px;
+    box-shadow: none;
+  }
+
+  .sketch-dialog {
+    border: 0;
+    border-radius: 28px;
+    box-shadow: var(--elevation-dialog);
+  }
+
+  .sketch-page {
+    background-color: var(--md-surface);
+    background-image: none;
+  }
+
+  /* Kaca buram (glassmorphism) untuk header, dock, dan panel melayang */
+  .glass {
+    background-color: var(--glass-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    border: 1px solid var(--glass-border);
+  }
+
+  .highlight-yellow {
+    background-image: linear-gradient(transparent 55%, var(--accent-yellow) 55%, var(--accent-yellow) 92%, transparent 92%);
+    padding: 0 0.1em;
+  }
+}
+
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* Komponen lama yang memakai kelas M3 ikut gaya bersih */
+.rounded-3xl.bg-surface-container-lowest,
+.rounded-2xl.bg-surface-container-lowest {
+  border-color: transparent;
+  box-shadow: var(--elevation-card);
+}
+
+button.bg-primary,
+a.bg-primary {
+  font-weight: 700;
+  transition: transform 160ms var(--ease-emphasized), box-shadow 160ms var(--ease-emphasized);
+}
+
+button.bg-primary:active,
+a.bg-primary:active {
+  transform: scale(0.97);
+}
+
+@keyframes soft-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes soft-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes panel-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-sketch-wiggle {
+  animation: soft-float 4s ease-in-out infinite;
+}
+
+.animate-panel-pop {
+  animation: panel-pop 220ms var(--ease-emphasized);
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 38s linear infinite;
+}
+
+.marquee-mask:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
 
 .material-symbols-rounded {
@@ -248,7 +379,7 @@
 }
 
 .animate-fade-through {
-  animation: fade-through var(--motion-duration) var(--ease-emphasized);
+  animation: soft-rise 300ms var(--ease-emphasized);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -257,10 +388,19 @@
     animation: none;
   }
   .m3-state,
-  .m3-state::after {
+  .m3-state::after,
+  .sketch-button {
     transition: none;
   }
   .m3-state:active {
     transform: none;
+  }
+
+  .animate-sketch-wiggle,
+  .animate-panel-pop {
+    animation: none;
+  }
+  .marquee-track {
+    animation-duration: 120s;
   }
 }

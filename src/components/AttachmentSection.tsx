@@ -207,7 +207,7 @@ export function AttachmentSection({
   return (
     <section
       aria-label="Lampiran catatan"
-      className="pt-4 border-t border-outline-variant/40 space-y-4"
+      className="pt-2 space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 className="m3-title-small text-on-surface-variant flex items-center gap-2">
@@ -265,7 +265,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => galleryInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="photo_library" className="text-[18px] text-cat-lihat" />
             <span>Galeri</span>
@@ -275,7 +275,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => cameraInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="photo_camera" className="text-[18px] text-cat-tulis" />
             <span>Kamera</span>
@@ -290,7 +290,7 @@ export function AttachmentSection({
                 ? 'Hentikan dikte suara terlebih dahulu untuk merekam lampiran audio'
                 : 'Rekam suara'
             }
-            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="mic" className="text-[18px] text-cat-dengar" />
             <span>{disableAudioRecorder ? 'Dikte aktif' : 'Rekam suara'}</span>
@@ -300,7 +300,7 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => audioInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="audio_file" className="text-[18px] text-cat-makan" />
             <span>File audio</span>
@@ -319,7 +319,7 @@ export function AttachmentSection({
             return (
               <div
                 key={photo.id}
-                className="relative rounded-2xl bg-surface-container border border-outline-variant/70 overflow-hidden aspect-[4/3] flex flex-col justify-center"
+                className="relative rounded-2xl bg-surface-container overflow-hidden aspect-[4/3] flex flex-col justify-center"
               >
                 {url ? (
                   <button
@@ -412,7 +412,7 @@ export function AttachmentSection({
             return (
               <div
                 key={audio.id}
-                className="rounded-2xl bg-surface-container border border-outline-variant/70 p-3.5 space-y-2.5"
+                className="rounded-2xl bg-surface-container p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -515,7 +515,7 @@ export function AttachmentSection({
               type="button"
               onClick={() => setLightboxImage(null)}
               aria-label="Tutup pratinjau foto"
-              className="w-12 h-12 rounded-full bg-white/15 text-white flex items-center justify-center m3-state"
+              className="w-12 h-12 rounded-full bg-[var(--sketch-paper)]/15 text-white flex items-center justify-center m3-state"
             >
               <MaterialIcon name="close" />
             </button>

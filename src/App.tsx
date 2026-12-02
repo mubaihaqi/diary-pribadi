@@ -43,7 +43,7 @@ export function App() {
       if (themeMeta) {
         themeMeta.setAttribute(
           'content',
-          effectiveTheme === 'dark' ? '#141218' : '#FAF8F5',
+          effectiveTheme === 'dark' ? '#141519' : '#F7FBFA',
         );
       }
     };
@@ -124,10 +124,11 @@ export function App() {
     <>
       {activeScreen.name === 'editor' ? (
         <EditorPage
-          key={activeScreen.catatanId ?? `new-${activeScreen.defaultDate ?? ''}`}
+          key={activeScreen.catatanId ?? `new-${activeScreen.defaultDate ?? ''}-${activeScreen.defaultTitle ?? ''}`}
           catatanId={activeScreen.catatanId}
           initialMode={activeScreen.initialMode}
           defaultDate={activeScreen.defaultDate}
+          defaultTitle={activeScreen.defaultTitle}
         />
       ) : activeScreen.name === 'search' ? (
         <SearchView />
@@ -143,7 +144,8 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed left-4 right-4 tablet:left-auto tablet:right-6 tablet:max-w-md z-50 rounded-md bg-inverse-surface text-inverse-on-surface px-4 py-3 shadow-[var(--elevation-dialog)] flex items-center justify-between gap-3 ${
+          data-testid="app-snackbar"
+          className={`fixed left-4 right-4 tablet:left-auto tablet:right-6 tablet:max-w-md z-50 rounded-full bg-inverse-surface text-inverse-on-surface pl-5 pr-2 py-2 shadow-[var(--elevation-dialog)] flex items-center justify-between gap-3 ${
             isMainScreen ? 'bottom-24 tablet:bottom-6' : 'bottom-6'
           }`}
         >
@@ -157,6 +159,7 @@ export function App() {
                   dismissSnackbar();
                   fn?.();
                 }}
+                data-testid="snackbar-action-button"
                 className="m3-label-large text-inverse-primary px-2.5 py-1 min-h-[40px] rounded-full"
               >
                 {snackbar.actionLabel}
@@ -165,6 +168,7 @@ export function App() {
             <button
               type="button"
               onClick={dismissSnackbar}
+              data-testid="snackbar-close-button"
               className="m3-label-large text-inverse-on-surface/80 px-2 py-1 min-h-[40px] rounded-full"
             >
               Tutup

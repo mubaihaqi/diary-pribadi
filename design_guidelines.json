@@ -1,0 +1,172 @@
+{
+  "theme": {
+    "philosophy": "Artistic Sketchy & Hand-drawn Neo-Brutalist Diary. Combines tactile physical stationery, playful organic doodle frames, crisp hand-inked borders (#111316), and vibrant solid pastel-punch cards over a soothing Warm Cream (#F7FBFA) base.",
+    "emotional_tone": "Warm, creative, intimate, expressive, delightful, and non-generic. Feels like an artist's personal scrapbook/journal filled with personality.",
+    "base_background": "#F7FBFA",
+    "mode": "Light warm cream solid background across all pages without gradients",
+    "forbidden_patterns": [
+      "No full-screen gradients",
+      "No generic clinical rounded-xl cards without character",
+      "No transparent dropdown or navigation backgrounds",
+      "No AI slop emoji (🤖🧠💭💡🔮🎯) for UI iconography",
+      "No center-everything text alignment in articles and content cards"
+    ]
+  },
+  "color_palette": {
+    "background": {
+      "main": "#F7FBFA",
+      "paper_white": "#FFFFFF",
+      "subtle_cream": "#F0F5F3"
+    },
+    "ink_borders_and_text": {
+      "charcoal": "#111316",
+      "charcoal_muted": "#4B5563",
+      "border_solid": "#111316",
+      "border_width": "2px"
+    },
+    "primary_accents": {
+      "coral": {
+        "hex": "#FF5A4F",
+        "description": "Bold lively coral for main CTAs, active highlights, action accents"
+      },
+      "sky_blue": {
+        "hex": "#4D4AFF",
+        "description": "Electric friendly blue for primary navigation pills and Lihat category"
+      },
+      "lime": {
+        "hex": "#AEECA0",
+        "description": "Zesty refreshing lime for badges, Dengar category, and success chips"
+      },
+      "warm_yellow": {
+        "hex": "#FFC830",
+        "description": "Sunny warm yellow for motivational quote cards and Makan category"
+      },
+      "lavender_punch": {
+        "hex": "#D8B4FE",
+        "description": "Playful violet/lilac for Tulis category and creative notes"
+      }
+    },
+    "kategori_map": {
+      "Lihat": {
+        "bg": "#E8F0FE",
+        "text": "#111316",
+        "border": "#111316",
+        "badge": "#4D4AFF",
+        "icon": "visibility"
+      },
+      "Dengar": {
+        "bg": "#EDFBE8",
+        "text": "#111316",
+        "border": "#111316",
+        "badge": "#AEECA0",
+        "icon": "hearing"
+      },
+      "Tulis": {
+        "bg": "#F5EEFD",
+        "text": "#111316",
+        "border": "#111316",
+        "badge": "#D8B4FE",
+        "icon": "edit"
+      },
+      "Makan": {
+        "bg": "#FFF8E7",
+        "text": "#111316",
+        "border": "#111316",
+        "badge": "#FFC830",
+        "icon": "restaurant"
+      }
+    }
+  },
+  "visual_enhancers": {
+    "sketchy_border_classes": {
+      "card_sketch_1": "rounded-[22px_14px_24px_16px/16px_24px_14px_22px] border-2 border-[#111316] shadow-[3px_3px_0px_#111316]",
+      "card_sketch_2": "rounded-[16px_24px_18px_24px/24px_16px_22px_14px] border-2 border-[#111316] shadow-[3px_3px_0px_#111316]",
+      "button_sketch": "rounded-[18px_14px_20px_14px/14px_20px_14px_18px] border-2 border-[#111316] shadow-[2.5px_2.5px_0px_#111316] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-transform",
+      "pill_sketch": "rounded-[999px] border-2 border-[#111316] shadow-[2px_2px_0px_#111316]",
+      "dialog_sketch": "rounded-[28px_20px_26px_22px/22px_26px_20px_28px] border-[2.5px] border-[#111316] shadow-[6px_6px_0px_#111316]",
+      "input_sketch": "rounded-[16px_14px_18px_14px] border-2 border-[#111316] bg-[#FFFFFF] shadow-[inset_1px_1px_0px_rgba(0,0,0,0.06),2px_2px_0px_#111316] focus:outline-none focus:ring-2 focus:ring-[#FF5A4F]"
+    },
+    "paper_texture": "Subtle hand-inked line aesthetics, crisp contrast, non-blurred offsets, sticker-like badge tags"
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Lora, Georgia, serif",
+      "hero_h1": "text-2xl sm:text-3xl font-bold tracking-tight text-[#111316]",
+      "section_h2": "text-xl sm:text-2xl font-bold text-[#111316]",
+      "card_title_h3": "text-base sm:text-lg font-bold text-[#111316] leading-snug"
+    },
+    "body": {
+      "font_family": "Roboto, system-ui, sans-serif",
+      "size": "text-sm sm:text-base leading-relaxed text-[#111316]"
+    },
+    "handwritten_notes": {
+      "font_family": "Caveat, cursive",
+      "size": "text-lg sm:text-xl text-[#111316]"
+    },
+    "labels_and_badges": {
+      "font_family": "Roboto, system-ui, sans-serif",
+      "classes": "text-xs font-semibold tracking-wider uppercase text-[#111316]"
+    }
+  },
+  "layout_and_navigation": {
+    "floating_bottom_navbar": {
+      "wrapper": "fixed bottom-4 inset-x-0 z-40 max-w-sm sm:max-w-md mx-auto px-4",
+      "bar_container": "h-16 rounded-[26px_22px_26px_22px] bg-[#111316] border-2 border-[#111316] shadow-[4px_4px_0px_rgba(17,19,22,0.3)] flex items-center justify-around px-5 text-white",
+      "action_center_button": "w-13 h-13 -mt-6 rounded-full bg-[#FF5A4F] text-white border-2 border-[#111316] shadow-[3px_3px_0px_#111316] flex items-center justify-center hover:scale-105 active:translate-y-1 active:shadow-none transition-transform"
+    },
+    "header_home": {
+      "greeting_row": "flex items-center justify-between gap-3 pt-2 pb-1",
+      "motivation_banner": "p-4 sm:p-5 rounded-[24px_18px_26px_18px/18px_26px_18px_24px] bg-[#FFC830] border-2 border-[#111316] shadow-[3.5px_3.5px_0px_#111316] text-[#111316]",
+      "view_toggle_segmented": "inline-flex p-1 rounded-full bg-[#FFFFFF] border-2 border-[#111316] shadow-[2px_2px_0px_#111316]"
+    },
+    "editor_page": {
+      "container": "max-w-[760px] mx-auto p-4 sm:p-6",
+      "card_surface": "rounded-[26px_18px_28px_20px/20px_28px_18px_26px] bg-[#FFFFFF] border-2 border-[#111316] shadow-[4px_4px_0px_#111316] p-5 sm:p-7 space-y-5",
+      "toolbar": "sticky bottom-2 z-30 max-w-[760px] mx-auto p-2 bg-[#FFFFFF] rounded-2xl border-2 border-[#111316] shadow-[3px_3px_0px_#111316]"
+    },
+    "profile_page": {
+      "container": "max-w-2xl mx-auto space-y-5 pb-28",
+      "card_surface": "rounded-[24px_16px_24px_16px/16px_24px_16px_24px] bg-[#FFFFFF] border-2 border-[#111316] shadow-[3.5px_3.5px_0px_#111316] p-5 space-y-4"
+    }
+  },
+  "interactive_states": {
+    "buttons": "border-2 border-[#111316] shadow-[3px_3px_0px_#111316] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[4px_4px_0px_#111316] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all",
+    "chips": "border-2 border-[#111316] shadow-[2px_2px_0px_#111316] active:shadow-none active:translate-x-[1px] active:translate-y-[1px]",
+    "focus_state": "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5A4F] focus-visible:ring-offset-2"
+  },
+  "image_assets": [
+    {
+      "category": "journal_artistic_inspiration",
+      "url": "https://images.unsplash.com/photo-1535837487710-a191373a20ae?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwxfHxjb3p5JTIwam91cm5hbCUyMGRpYXJ5JTIwZG9vZGxlJTIwaWxsdXN0cmF0aW9ufGVufDB8fHx8MTc5NjE5MDM3Nnww&ixlib=rb-4.1.0&q=85",
+      "description": "An open scrapbook journal with watercolor dried flowers and artistic collage stationery on warm cream desk"
+    },
+    {
+      "category": "empty_state_doodle_illustration",
+      "url": "https://images.pexels.com/photos/8434764/pexels-photo-8434764.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Hand-drawn cute doodle bunny sketch on notebook paper for empty states or avatar placeholder"
+    },
+    {
+      "category": "notebook_calligraphy",
+      "url": "https://images.pexels.com/photos/1074914/pexels-photo-1074914.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Black and white hand-drawn calligraphy and doodle flowers in notebook"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "Retain 100% of existing functionality: Dexie local database, Google Drive & Sheets synchronization, 6-digit PIN lock & policy, Tiptap rich-text editor, backup export/import (.json), voice dictation, trash lifecycle, and local outbox queue.",
+    "Do NOT add new third-party integrations or remove existing business logic.",
+    "Apply the hand-drawn sketchy UI style consistently across all components: Beranda, Editor, Detail, Profil, Sampah, Modals, PIN Screen, and Onboarding.",
+    "Use solid Warm Cream (#F7FBFA) as page background. Absolutely NO full-screen gradients.",
+    "Use solid Charcoal (#111316) 2px borders with subtle hand-drawn radii (organic border-radius syntax) and hard solid offset shadows ([3px_3px_0px_#111316]).",
+    "Keep the solid color palette: Coral #FF5A4F, Sky Blue #4D4AFF, Lime #AEECA0, Warm Yellow #FFC830, Lavender #D8B4FE, and Charcoal #111316.",
+    "Style the floating bottom navbar: floating dark charcoal pill container with the iconic center + button in Coral #FF5A4F with hand-drawn shadow.",
+    "Ensure every interactive element and crucial information element has a kebab-case data-testid (e.g., data-testid='create-note-fab', data-testid='catatan-card-item', data-testid='kategori-filter-chip').",
+    "Keep TypeScript and React components fully typed and error-free when running tsc and vite build."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": {
+    "test_attributes": "All buttons, inputs, links, and actionable cards MUST include data-testid attributes.",
+    "no_transparent_surfaces": "Dropdowns, dialogs, and headers must have solid backgrounds (#FFFFFF or #111316) with backdrop-blur, never 100% transparent.",
+    "accessibility": "Ensure text-to-background contrast exceeds 4.5:1 (Charcoal #111316 on #FFFFFF or #F7FBFA is >15:1).",
+    "no_universal_transition": "Do NOT apply transition: all globally. Use targeted transitions like transform and box-shadow.",
+    "spacing": "Maintain generous breathing room with p-4 to p-6 inside cards to prevent text colliding with the 2px hand-inked borders."
+  }
+}

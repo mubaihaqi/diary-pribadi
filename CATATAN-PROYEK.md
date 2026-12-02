@@ -35,6 +35,10 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 **Tahap 6 selesai** (Fitur **Ekspor Cadangan (.json)** & **Impor Cadangan** dengan validasi skema Zod ketat sebelum penulisan atomik ke Dexie + antrean `outbox` sinkronisasi Google Drive/Sheets, ditambah pemilih tema `Terang`/`Gelap`/`Sistem` dan dialog **Ganti PIN 6 angka** di `ProfilPage`). Siap diuji di HP Android lalu berlanjut ke **Tahap 7** (uji menyeluruh, audit pengamanan, dokumentasi `PANDUAN.md`/`README.md`, dan finalisasi).
 
+## Pembaruan redesign UI
+
+- `2026-12-02` | Penyegaran visual artistic sketchy UI | Seluruh shell, Beranda, kartu catatan, Kalender, Editor, Profil, Sampah, Pencarian, PIN, onboarding, navbar melayang, dan modal menggunakan palet solid Warm Cream/Coral/Sky Blue/Lime/Warm Yellow/Charcoal, border tinta 2px, shadow offset, dan radius organik. Seluruh fungsi penyimpanan, sinkronisasi, auth, editor, lampiran, backup, dan Sampah tidak diubah.
+
 ## Alamat penting
 
 - Repositori GitHub: https://github.com/mubaihaqi/diary-pribadi
@@ -62,3 +66,5 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 ## Cara melanjutkan sesi berikutnya
 
 Setelah menguji **Ekspor/Impor Cadangan (.json)**, **Tema tampilan**, dan **Ganti PIN** di `https://diary-pribadi-hjaeqss.vercel.app` lewat Chrome HP/tablet Android, lanjutkan ke **Tahap 7 — Uji menyeluruh, pengamanan, dokumentasi (`PANDUAN.md` & `README.md`), dan finalisasi rilis**.
+
+- `2026-12-02` | Redesign bersih + palet referensi 2, dock bulat, kategori dinonaktifkan sementara (`src/config/fitur.ts`), Kalender Mood, Statistik Mood, Catatan dari Acara, Rekap Mingguan Sheets (tombol di Profil). Semua fungsi penyimpanan/sinkron/PIN/editor/lampiran/backup/Sampah tetap.

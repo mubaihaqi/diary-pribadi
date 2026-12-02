@@ -17,6 +17,7 @@ Buka **APIs & Services → Library** (*Pustaka*), cari dan klik **Enable / Aktif
 
 1. **Google Sheets API** (diperlukan di Tahap 3)
 2. **Google Drive API** (diperlukan di Tahap 3)
+3. **Google Calendar API** (untuk kartu *Jadwal Kalender* di Beranda — hanya membaca)
 3. **Google Calendar API** (diperlukan di Tahap 6; boleh diaktifkan sekarang atau saat masuk Tahap 6)
 
 ## C. Layar persetujuan (OAuth Consent Screen / Google Auth Platform)
@@ -30,6 +31,7 @@ Buka **APIs & Services → Library** (*Pustaka*), cari dan klik **Enable / Aktif
 7. Pada bagian **Audience**, pastikan status berada pada **Testing**, lalu tambahkan `justnuqthoh@gmail.com` ke daftar **Test users**.
 8. Pada bagian **Data Access** (*Scopes*), tambahkan *scope* berikut:
    - `https://www.googleapis.com/auth/drive.file` (Tahap 3)
+   - `https://www.googleapis.com/auth/calendar.readonly` (kartu Jadwal Kalender; diminta terpisah hanya saat pengguna mengetuk **Tampilkan jadwalku**, sehingga login & sinkronisasi Drive tidak terpengaruh)
    - `https://www.googleapis.com/auth/calendar.readonly` (Tahap 6)
 9. Simpan perubahan.
 

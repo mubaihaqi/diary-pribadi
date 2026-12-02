@@ -66,9 +66,10 @@ export function KategoriChip({
         type="button"
         onClick={onClick}
         aria-pressed={selected}
+        data-testid={`kategori-chip-${kategori.toLowerCase()}${selected ? '-selected' : ''}`}
         style={style}
-        className={`${baseClass} transition-colors m3-state ${
-          selected ? 'bg-primary text-on-primary border-transparent shadow-sm' : ''
+        className={`${baseClass} shadow-[var(--elevation-card)] transition-transform m3-state ${
+          selected ? 'bg-primary text-on-primary' : ''
         }`}
       >
         <MaterialIcon
@@ -81,7 +82,7 @@ export function KategoriChip({
   }
 
   return (
-    <span style={style} className={baseClass}>
+    <span data-testid={`kategori-badge-${kategori.toLowerCase()}`} style={style} className={`${baseClass} shadow-[var(--elevation-card)]`}>
       <MaterialIcon name={meta.icon} className="text-[15px]" />
       <span>{kategori}</span>
     </span>

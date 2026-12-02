@@ -56,7 +56,7 @@ export default {
         full: 'var(--shape-full)',
       },
       fontFamily: {
-        sans: ['Roboto', 'system-ui', 'sans-serif'],
+        sans: ['Nunito', 'system-ui', 'sans-serif'],
         serif: ['Lora', 'Georgia', 'serif'],
         script: ['Caveat', 'cursive'],
       },

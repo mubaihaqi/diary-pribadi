@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { CatatanRecord, KategoriCatatan, MediaRecord } from '../db/database';
+import type { CatatanRecord, MediaRecord, MoodCatatan } from '../db/database';
+import { KATEGORI_AKTIF } from '../config/fitur';
 import { listMediaForCatatan } from '../db/mediaRepo';
 import { useAppStore } from '../stores/useAppStore';
 import { createSearchExcerpt, splitHighlightSegments } from '../utils/catatanHelpers';
 import { formatTanggalCatatan } from '../utils/tanggal';
 import { KategoriChip } from './KategoriChip';
 import { MaterialIcon } from './MaterialIcon';
+import { MoodSticker } from './MoodSticker';
 
 interface CatatanCardProps {
   catatan: CatatanRecord;
@@ -13,12 +15,33 @@ interface CatatanCardProps {
   highlightQuery?: string;
 }
 
-const CARD_BORDER_TOKENS: Record<KategoriCatatan, string> = {
-  Lihat: 'var(--md-cat-lihat-border)',
-  Dengar: 'var(--md-cat-dengar-border)',
-  Tulis: 'var(--md-cat-tulis-border)',
-  Makan: 'var(--md-cat-makan-border)',
+
+const MOOD_FILL: Record<MoodCatatan, string> = {
+  Senang: 'var(--accent-yellow-soft)',
+  Tenang: 'var(--accent-mint)',
+  Semangat: 'var(--accent-pink)',
+  Lelah: 'var(--accent-sky)',
+  Sedih: 'var(--accent-sky)',
+  Marah: 'var(--accent-pink)',
 };
+
+// Variasi pastel & panjang pratinjau yang stabil per catatan agar grid masonry terasa dinamis.
+const PASTEL_FILLS = [
+  'var(--sketch-paper)',
+  'var(--accent-mint)',
+  'var(--sketch-paper)',
+  'var(--accent-yellow-soft)',
+  'var(--accent-pink)',
+  'var(--sketch-paper)',
+  'var(--accent-sky)',
+];
+const PREVIEW_CLAMPS = ['line-clamp-3', 'line-clamp-6', 'line-clamp-4', 'line-clamp-8', 'line-clamp-5'];
+
+function hashId(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return hash;
+}
 
 function HighlightedText({ text, query }: { text: string; query?: string }) {
   if (!query || !query.trim()) {
@@ -31,7 +54,7 @@ function HighlightedText({ text, query }: { text: string; query?: string }) {
         seg.match ? (
           <mark
             key={idx}
-            className="bg-tertiary-container text-on-tertiary-container rounded-xs px-0.5"
+            className="bg-[var(--accent-yellow)] text-[#1e1e1e] rounded-md px-0.5"
           >
             {seg.text}
           </mark>
@@ -87,6 +110,8 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
   }, [mediaSummary.thumbBlob]);
 
   const judulTampil = catatan.judul.trim() || 'Tanpa judul';
+  const seed = hashId(catatan.id);
+  const previewClamp = highlightQuery?.trim() ? 'line-clamp-4' : PREVIEW_CLAMPS[seed % PREVIEW_CLAMPS.length];
   const previewTeks = highlightQuery?.trim()
     ? createSearchExcerpt(catatan.teksPolos, highlightQuery, 180)
     : catatan.teksPolos.replace(/\s+/g, ' ').trim();
@@ -104,33 +129,43 @@ export function CatatanCard({ catatan, onOpen, highlightQuery }: CatatanCardProp
       : catatan.lampiranIds?.length ?? 0;
 
   return (
-    <article className="break-inside-avoid mb-3.5 last:mb-0">
+    <article className="break-inside-avoid mb-3 last:mb-0">
       <button
         type="button"
         onClick={() => onOpen(catatan)}
-        style={{ borderColor: CARD_BORDER_TOKENS[catatan.kategori] }}
-        className="w-full text-left rounded-3xl bg-surface-container-lowest border shadow-[var(--elevation-card)] overflow-hidden m3-state block"
+        data-testid={`catatan-card-${catatan.id}`}
+        style={{
+          backgroundColor: catatan.mood ? MOOD_FILL[catatan.mood] : PASTEL_FILLS[seed % PASTEL_FILLS.length],
+        }}
+        className="soft-card w-full text-left overflow-hidden block transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
       >
         {thumbUrl && (
-          <div className="w-full aspect-[16/10] bg-surface-container overflow-hidden">
+          <div className={`mx-2 mt-2 rounded-[20px] bg-surface-container overflow-hidden ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}>
             <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
           </div>
         )}
 
-        <div className="p-4 space-y-2.5">
+        <div className="p-4 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="m3-label-medium text-on-surface-variant whitespace-nowrap">
               {formatTanggalCatatan(catatan.tanggal)}
             </span>
-            <KategoriChip kategori={catatan.kategori} size="sm" />
+            <span className="inline-flex items-center gap-1.5">
+              {catatan.mood && (
+                <span data-testid={`catatan-card-mood-${catatan.mood.toLowerCase()}`} className="-rotate-6">
+                  <MoodSticker mood={catatan.mood} className="w-7 h-7" />
+                </span>
+              )}
+              {KATEGORI_AKTIF && <KategoriChip kategori={catatan.kategori} size="sm" />}
+            </span>
           </div>
 
-          <h3 className="text-[16px] leading-[22px] font-semibold text-on-surface line-clamp-2">
+          <h3 className="text-[16px] leading-[21px] font-extrabold text-on-surface line-clamp-3">
             <HighlightedText text={judulTampil} query={highlightQuery} />
           </h3>
 
           {previewTeks ? (
-            <p className={`m3-body-medium text-on-surface-variant line-clamp-4 ${fontPreviewClass}`}>
+            <p className={`m3-body-medium text-on-surface-variant ${previewClamp} ${fontPreviewClass}`}>
               <HighlightedText text={previewTeks} query={highlightQuery} />
             </p>
           ) : !thumbUrl ? (

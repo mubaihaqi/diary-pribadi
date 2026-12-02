@@ -11,10 +11,11 @@ import {
 } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
 import { useMemo, useState } from 'react';
-import type { CatatanRecord } from '../db/database';
+import type { CatatanRecord, MoodCatatan } from '../db/database';
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
 import { CatatanCard } from './CatatanCard';
 import { MaterialIcon } from './MaterialIcon';
+import { MoodSticker } from './MoodSticker';
 
 interface KalenderBulananProps {
   notes: readonly CatatanRecord[];
@@ -25,6 +26,32 @@ interface KalenderBulananProps {
 }
 
 const HARI_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+/** Mood dominan per tanggal: paling sering muncul; bila seri, mood catatan terbaru. */
+export function computeDailyMoods(notes: readonly CatatanRecord[]): Map<string, MoodCatatan> {
+  const perDay = new Map<string, Map<MoodCatatan, { count: number; latest: string }>>();
+  for (const note of notes) {
+    if (!note.mood) continue;
+    const day = perDay.get(note.tanggal) ?? new Map();
+    const prev = day.get(note.mood) ?? { count: 0, latest: '' };
+    day.set(note.mood, {
+      count: prev.count + 1,
+      latest: note.updatedAt > prev.latest ? note.updatedAt : prev.latest,
+    });
+    perDay.set(note.tanggal, day);
+  }
+  const result = new Map<string, MoodCatatan>();
+  for (const [iso, moods] of perDay) {
+    let best: { mood: MoodCatatan; count: number; latest: string } | null = null;
+    for (const [mood, info] of moods) {
+      if (!best || info.count > best.count || (info.count === best.count && info.latest > best.latest)) {
+        best = { mood, ...info };
+      }
+    }
+    if (best) result.set(iso, best.mood);
+  }
+  return result;
+}
 
 export function KalenderBulanan({
   notes,
@@ -38,17 +65,16 @@ export function KalenderBulanan({
 
   const countsByDate = useMemo(() => {
     const map = new Map<string, number>();
-    for (const note of notes) {
-      map.set(note.tanggal, (map.get(note.tanggal) ?? 0) + 1);
-    }
+    for (const note of notes) map.set(note.tanggal, (map.get(note.tanggal) ?? 0) + 1);
     return map;
   }, [notes]);
 
+  const moodByDate = useMemo(() => computeDailyMoods(notes), [notes]);
+
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(bulanAktif);
-    const monthEnd = endOfMonth(bulanAktif);
     const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-    const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
+    const gridEnd = endOfWeek(endOfMonth(bulanAktif), { weekStartsOn: 1 });
     return eachDayOfInterval({ start: gridStart, end: gridEnd });
   }, [bulanAktif]);
 
@@ -61,64 +87,61 @@ export function KalenderBulanan({
 
   return (
     <div className="w-full min-w-0 space-y-5">
-      <section
-        aria-label="Kalender bulanan"
-        className="w-full rounded-3xl bg-surface-container-lowest p-4 tablet:p-5 border border-outline-variant/80 shadow-[var(--elevation-card)] space-y-3"
-      >
-        {/* Header navigasi bulan */}
+      <section aria-label="Kalender bulanan" className="soft-card w-full bg-[var(--sketch-paper)] p-4 tablet:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-0.5 min-w-0">
+          <h3 data-testid="calendar-month-label" className="text-[17px] font-extrabold text-on-surface capitalize truncate pl-1">
+            {labelBulan}
+          </h3>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const now = new Date();
+                setBulanAktif(startOfMonth(now));
+                onSelectDate(getTodayIsoDate(now));
+              }}
+              data-testid="calendar-today-button"
+              className="h-9 px-3.5 rounded-full bg-[var(--accent-yellow)] text-[#1e1e1e] text-[13px] font-bold"
+            >
+              Hari ini
+            </button>
             <button
               type="button"
               onClick={() => setBulanAktif((prev) => subMonths(prev, 1))}
               aria-label="Bulan sebelumnya"
-              className="w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant m3-state shrink-0"
+              data-testid="calendar-previous-month-button"
+              className="w-9 h-9 rounded-full bg-[var(--sketch-soft)] flex items-center justify-center text-on-surface"
             >
-              <MaterialIcon name="chevron_left" />
+              <MaterialIcon name="chevron_left" className="text-[20px]" />
             </button>
-            <h3 className="m3-title-medium text-on-surface capitalize text-center truncate px-1">
-              {labelBulan}
-            </h3>
             <button
               type="button"
               onClick={() => setBulanAktif((prev) => addMonths(prev, 1))}
               aria-label="Bulan berikutnya"
-              className="w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant m3-state shrink-0"
+              data-testid="calendar-next-month-button"
+              className="w-9 h-9 rounded-full bg-[var(--sketch-soft)] flex items-center justify-center text-on-surface"
             >
-              <MaterialIcon name="chevron_right" />
+              <MaterialIcon name="chevron_right" className="text-[20px]" />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              const now = new Date();
-              setBulanAktif(startOfMonth(now));
-              onSelectDate(getTodayIsoDate(now));
-            }}
-            className="h-10 px-4 rounded-full bg-primary-container text-on-primary-container m3-label-large shrink-0 m3-state"
-          >
-            Hari ini
-          </button>
         </div>
 
-        {/* Nama hari */}
-        <div className="grid grid-cols-7 gap-1 text-center">
+        <div className="grid grid-cols-7 text-center">
           {HARI_LABELS.map((hari) => (
-            <span key={hari} className="m3-label-medium text-on-surface-variant py-1">
+            <span key={hari} className="text-[12px] font-bold text-on-surface-variant py-1">
               {hari}
             </span>
           ))}
         </div>
 
-        {/* Grid tanggal */}
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-y-1">
           {calendarDays.map((day) => {
             const iso = format(day, 'yyyy-MM-dd');
             const inCurrentMonth = isSameMonth(day, bulanAktif);
             const isToday = iso === todayIso;
             const isSelected = iso === selectedDate;
             const hasNotes = (countsByDate.get(iso) ?? 0) > 0;
+            const mood = moodByDate.get(iso);
 
             return (
               <button
@@ -126,49 +149,51 @@ export function KalenderBulanan({
                 type="button"
                 onClick={() => {
                   onSelectDate(iso);
-                  if (!inCurrentMonth) {
-                    setBulanAktif(startOfMonth(day));
-                  }
+                  if (!inCurrentMonth) setBulanAktif(startOfMonth(day));
                 }}
-                aria-label={`${formatTanggalCatatanLengkap(iso)}${hasNotes ? ', ada catatan' : ''}`}
+                aria-label={`${formatTanggalCatatanLengkap(iso)}${hasNotes ? ', ada catatan' : ''}${mood ? `, mood ${mood}` : ''}`}
                 aria-pressed={isSelected}
-                className={`min-h-[48px] rounded-2xl flex flex-col items-center justify-center gap-1 transition-colors m3-state ${
-                  isSelected
-                    ? 'bg-primary text-on-primary font-medium shadow-sm'
-                    : isToday
-                      ? 'bg-primary-container text-on-primary-container font-medium'
-                      : inCurrentMonth
-                        ? 'text-on-surface'
-                        : 'text-on-surface-variant/45'
-                }`}
+                data-testid={`calendar-day-${iso}`}
+                className="flex flex-col items-center gap-0.5 py-0.5"
               >
-                <span className="m3-body-medium leading-none">{format(day, 'd')}</span>
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    hasNotes
-                      ? isSelected
-                        ? 'bg-on-primary'
-                        : 'bg-tertiary'
-                      : 'bg-transparent'
+                  className={`w-10 h-10 rounded-full flex items-center justify-center text-[14px] transition-colors duration-200 ${
+                    isSelected
+                      ? 'bg-primary text-on-primary font-extrabold shadow-[var(--elevation-fab)]'
+                      : isToday
+                        ? 'ring-2 ring-primary text-primary font-extrabold'
+                        : inCurrentMonth
+                          ? 'text-on-surface font-semibold hover:bg-[var(--sketch-soft)]'
+                          : 'text-on-surface-variant/40'
                   }`}
-                  aria-hidden="true"
-                />
+                >
+                  {format(day, 'd')}
+                </span>
+                <span className="h-[18px] flex items-center justify-center" aria-hidden="true">
+                  {mood ? (
+                    <span data-testid={`calendar-mood-${iso}`}>
+                      <MoodSticker mood={mood} className="w-[18px] h-[18px]" />
+                    </span>
+                  ) : hasNotes ? (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-coral)]" />
+                  ) : null}
+                </span>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Daftar catatan pada tanggal terpilih */}
       <section className="w-full space-y-3" aria-label="Catatan pada tanggal terpilih">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="m3-title-medium text-on-surface capitalize min-w-0 truncate">
+          <h3 className="text-[15px] font-extrabold text-on-surface capitalize min-w-0 truncate">
             {formatTanggalCatatanLengkap(selectedDate)}
           </h3>
           <button
             type="button"
             onClick={() => onCreateForDate(selectedDate)}
-            className="h-10 px-4 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-1.5 shrink-0 shadow-sm m3-state"
+            data-testid="calendar-add-note-button"
+            className="h-9 px-4 rounded-full bg-primary text-on-primary text-[13px] inline-flex items-center gap-1.5 shrink-0"
           >
             <MaterialIcon name="add" className="text-[18px]" />
             <span>Tambah</span>
@@ -176,13 +201,11 @@ export function KalenderBulanan({
         </div>
 
         {notesForSelectedDate.length === 0 ? (
-          <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/80 shadow-[var(--elevation-card)] px-4 py-8 text-center space-y-2">
-            <p className="m3-body-medium text-on-surface-variant">
-              Belum ada catatan pada tanggal ini.
-            </p>
+          <div className="soft-card bg-[var(--sketch-paper)] px-4 py-7 text-center">
+            <p className="m3-body-medium text-on-surface-variant">Belum ada catatan pada tanggal ini.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3">
+          <div className="columns-2 tablet:columns-3 gap-3">
             {notesForSelectedDate.map((note) => (
               <CatatanCard key={note.id} catatan={note} onOpen={onOpenCatatan} />
             ))}
