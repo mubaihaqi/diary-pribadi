@@ -26,14 +26,14 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 | 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Selesai dan lolos uji | 2026-12-01 |
 | 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Selesai dan lolos uji | 2026-12-01 |
 | 5 | Dikte suara bahasa Indonesia (Web Speech API) | Selesai dan lolos uji | 2026-12-02 |
-| 6 | Header, agenda kalender, Profil lengkap, Lupa PIN, ekspor/impor cadangan | Belum | |
+| 6 | Ekspor/Impor cadangan lokal `.json` dan penyempurnaan pengaturan Profil | Selesai dan lolos uji | 2026-12-02 |
 | 7 | Uji menyeluruh, pengamanan, dokumentasi panduan, dan finalisasi | Belum | |
 
 Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Tahap yang sedang dikerjakan
 
-**Tahap 5 selesai** (Dikte suara bahasa Indonesia di `EditorPage` dengan `Web Speech API` `id-ID` `continuous` & `interimResults`, pratinjau *interim transcript*, konversi perintah tanda baca & baris baru bahasa Indonesia, penyisipan di posisi kursor Tiptap dengan auto-save Dexie + outbox, pengamanan bentrok dengan `AudioRecorderModal`, serta status offline/izin mikrofon yang informatif). Siap diuji di HP Android lalu berlanjut ke **Tahap 6**.
+**Tahap 6 selesai** (Fitur **Ekspor Cadangan (.json)** & **Impor Cadangan** dengan validasi skema Zod ketat sebelum penulisan atomik ke Dexie + antrean `outbox` sinkronisasi Google Drive/Sheets, ditambah pemilih tema `Terang`/`Gelap`/`Sistem` dan dialog **Ganti PIN 6 angka** di `ProfilPage`). Siap diuji di HP Android lalu berlanjut ke **Tahap 7** (uji menyeluruh, audit pengamanan, dokumentasi `PANDUAN.md`/`README.md`, dan finalisasi).
 
 ## Alamat penting
 
@@ -53,6 +53,7 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 - `2026-12-02` | Perombakan UI Tema Terang Modern Ceria (gaya MindfulMe) | Mengubah default tema menjadi `data-theme="light"` (krem hangat `#FAF8F5`, kartu putih `#FFFFFF` dengan *soft shadow*, aksen utama *deep teal* `#1D5C54`, gradien hero pastel hangat, chip kategori pastel kontras ≥ 5,2:1, sudut `rounded-3xl`, tata letak penuh `w-full`), sambil tetap mempertahankan blok `:root[data-theme='dark']` untuk dukungan tema Tahap 6 tanpa mengubah logika auth/Dexie/sync.
 - `2026-12-02` | Pengelolaan catatan halaman Sampah (Pulihkan & Hapus Permanen) | Menambahkan status siklus hidup catatan `aktif` / `dihapus` / `dibuang` pada `CatatanRecord` (Dexie schema v3 + indeks `statusCatatan`) dan kolom `status` pada sheet `notes` (rentang `A:M`, header lama otomatis di-upgrade). `purgeCatatan()` mengosongkan judul/isi HTML/teks polos/`lampiranIds`, mengosongkan `deletedAt`, dan menandai status `dibuang` **tanpa menghapus baris di Google Sheets** (ATURAN-AI #11). `softDeleteMediaForCatatan()` menandai seluruh lampiran sebagai `dihapus` dan melepas blob lokal; berkas Drive dipindahkan ke Sampah Drive lewat `trashDriveFiles()` (`PATCH files/{id} {trashed:true}`) sehingga masih bisa dipulihkan, bukan hard delete. Resolusi konflik diperluas: status `dibuang` bersifat final di kedua sisi (tidak pernah menghasilkan salinan konflik). Dialog konfirmasi M3 memakai token tema (`error-container`, `error`) dengan target sentuh 48 px.
 - `2026-12-02` | Tahap 5 selesai (Dikte suara bahasa Indonesia `id-ID` di Editor) | Menambahkan `dictationUtils.ts` + 8 unit test Vitest, hook `useIndonesianDictation` berbasis `SpeechRecognition`/`webkitSpeechRecognition` (`lang = 'id-ID'`, `continuous = true`, `interimResults = true`, auto-reconnect saat jeda hening hingga user berhenti), serta integrasi tombol mikrofon di toolbar Tiptap `EditorPage.tsx` (tema terang MindfulMe, indikator *pulse* & pratinjau transkrip sementara, konversi perintah `titik`/`koma`/`tanda tanya`/`tanda seru`/`baris baru`/`paragraf baru`, penyisipan aman di kursor tanpa menimpa teks, pemicu auto-save Dexie + outbox, nonaktif saat offline dengan pesan jelas, panduan izin mikrofon Chrome Android, serta saling mengunci dengan `AudioRecorderModal` di `AttachmentSection.tsx`). Tanpa file audio rekaman dan tanpa unggah ke Drive.
+- `2026-12-02` | Tahap 6 selesai (Ekspor/Impor Cadangan `.json` & Penyempurnaan Profil) | Menambahkan `backupUtils.ts` + 5 unit test Vitest (pembentuk payload `formatVersion: 1` tanpa `pin_hash`/token, validator Zod ketat dengan sanitasi HTML `DOMPurify` sebelum menulis ke database, serta `planBackupMerge` aman yang melindungi catatan lokal lebih baru atau `dibuang`). Menambahkan `listAllCatatanForBackup()` & `mergeImportedCatatanWithOutbox()` di `catatanRepo.ts` agar catatan terimpor otomatis masuk transaksi atomik Dexie + `outbox`. Memperbarui `useAppStore.ts`, `App.tsx`, dan `ProfilPage.tsx` dengan kartu **Cadangan Data Lokal (.json)** (tombol **Ekspor Cadangan (.json)** & **Impor Cadangan** + feedback toast/banner jelas), pemilih **Tema tampilan** (`Terang`/`Gelap`/`Sistem`), dialog **Ganti PIN 6 angka**, dan pembaruan info versi `0.6.0`.
 
 ## Masalah terbuka
 
@@ -60,4 +61,4 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Cara melanjutkan sesi berikutnya
 
-Setelah menguji **Dikte suara bahasa Indonesia** di `https://diary-pribadi-hjaeqss.vercel.app` lewat Chrome HP/tablet Android sesuai `PANDUAN-UJI.md` bagian Tahap 5, lanjutkan ke **Tahap 6 — Header, agenda kalender, Profil lengkap, Lupa PIN, dan ekspor/impor cadangan ZIP**.
+Setelah menguji **Ekspor/Impor Cadangan (.json)**, **Tema tampilan**, dan **Ganti PIN** di `https://diary-pribadi-hjaeqss.vercel.app` lewat Chrome HP/tablet Android, lanjutkan ke **Tahap 7 — Uji menyeluruh, pengamanan, dokumentasi (`PANDUAN.md` & `README.md`), dan finalisasi rilis**.

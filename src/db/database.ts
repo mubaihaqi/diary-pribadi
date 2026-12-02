@@ -111,6 +111,9 @@ export const META_KEYS = {
   SHEETS_SPREADSHEET_ID: 'sheets_spreadsheet_id',
   SYNCED_NOTE_VERSIONS: 'synced_note_versions',
   LAST_SYNC_AT: 'last_sync_at',
+
+  // Tahap 6 — Preferensi tema
+  THEME_MODE: 'theme_mode',
 } as const;
 
 export async function getMetaValue(key: string): Promise<string | null> {

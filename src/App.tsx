@@ -15,6 +15,7 @@ export function App() {
   const authStage = useAppStore((s) => s.authStage);
   const activeTab = useAppStore((s) => s.activeTab);
   const activeScreen = useAppStore((s) => s.activeScreen);
+  const themeMode = useAppStore((s) => s.themeMode);
   const snackbar = useAppStore((s) => s.snackbar);
   const syncDialogOpen = useAppStore((s) => s.syncDialogOpen);
   const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
@@ -27,6 +28,36 @@ export function App() {
   useEffect(() => {
     void initializeApp();
   }, [initializeApp]);
+
+  useEffect(() => {
+    const applyTheme = () => {
+      const prefersDark =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const effectiveTheme =
+        themeMode === 'system' ? (prefersDark ? 'dark' : 'light') : themeMode;
+
+      document.documentElement.setAttribute('data-theme', effectiveTheme);
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) {
+        themeMeta.setAttribute(
+          'content',
+          effectiveTheme === 'dark' ? '#141218' : '#FAF8F5',
+        );
+      }
+    };
+
+    applyTheme();
+    if (themeMode !== 'system' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => applyTheme();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [themeMode]);
 
   useEffect(() => {
     if (!snackbar) return undefined;

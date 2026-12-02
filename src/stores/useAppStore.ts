@@ -1,13 +1,21 @@
 import { create } from 'zustand';
 import {
   listActiveCatatan,
+  listAllCatatanForBackup,
   listDeletedCatatan,
+  mergeImportedCatatanWithOutbox,
   moveCatatanToTrash,
   purgeCatatan as purgeCatatanRecord,
   restoreCatatanFromTrash,
   saveCatatan,
   type SaveCatatanInput,
 } from '../db/catatanRepo';
+import {
+  buildBackupPayload,
+  MAX_BACKUP_FILE_BYTES,
+  parseAndValidateBackupJson,
+  triggerJsonDownload,
+} from '../utils/backupUtils';
 import {
   db,
   deleteMetaValue,
@@ -42,6 +50,7 @@ export type TabUtama = 'beranda' | 'profil';
 export type FilterKategori = 'Semua' | 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type ModeTampilanBeranda = 'grid' | 'kalender';
 export type AuthStage = 'loading' | 'onboarding' | 'setup-pin' | 'locked' | 'unlocked';
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export type ActiveScreen =
   | { name: 'main' }
@@ -84,6 +93,7 @@ interface AppState {
   filterKategori: FilterKategori;
   modeTampilan: ModeTampilanBeranda;
   selectedCalendarDate: string;
+  themeMode: ThemePreference;
   isOnline: boolean;
   snackbar: SnackbarState | null;
 
@@ -102,6 +112,10 @@ interface AppState {
   setSyncDialogOpen: (open: boolean) => void;
 
   setupPin: (pin: string) => Promise<void>;
+  changePin: (
+    currentPin: string,
+    newPin: string,
+  ) => Promise<{ ok: boolean; errorMessage?: string }>;
   submitPin: (pin: string) => Promise<{ ok: boolean; errorMessage?: string }>;
   lockApp: () => void;
   recordBackgroundTime: () => Promise<void>;
@@ -113,6 +127,8 @@ interface AppState {
   trashCatatan: (id: string) => Promise<void>;
   restoreCatatan: (id: string) => Promise<void>;
   purgeCatatan: (id: string) => Promise<void>;
+  exportLocalBackup: () => Promise<{ ok: boolean; totalCount: number; message: string }>;
+  importLocalBackup: (file: File) => Promise<{ ok: boolean; message: string }>;
   notifyMediaChanged: () => Promise<void>;
   downloadMediaBlobFromDrive: (mediaId: string, driveFileId: string) => Promise<Blob | null>;
 
@@ -126,6 +142,7 @@ interface AppState {
   setFilterKategori: (kategori: FilterKategori) => void;
   setModeTampilan: (mode: ModeTampilanBeranda) => void;
   setSelectedCalendarDate: (isoDate: string) => void;
+  setThemeMode: (mode: ThemePreference) => Promise<void>;
   setOnlineStatus: (online: boolean) => void;
   showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
   dismissSnackbar: () => void;
@@ -189,6 +206,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   filterKategori: 'Semua',
   modeTampilan: 'grid',
   selectedCalendarDate: getTodayIsoDate(),
+  themeMode: 'light',
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   snackbar: null,
 
@@ -211,6 +229,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         onboardingSkipped,
         spreadsheetId,
         lastSyncAt,
+        storedTheme,
         outboxCount,
       ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
@@ -223,8 +242,14 @@ export const useAppStore = create<AppState>((set, get) => ({
         getMetaValue(META_KEYS.ONBOARDING_SKIPPED),
         getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID),
         getMetaValue(META_KEYS.LAST_SYNC_AT),
+        getMetaValue(META_KEYS.THEME_MODE),
         db.outbox.count(),
       ]);
+
+      const resolvedThemeMode: ThemePreference =
+        storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
+          ? storedTheme
+          : 'light';
 
       const failedAttempts = storedAttempts ? Number.parseInt(storedAttempts, 10) || 0 : 0;
       const cooldownUntil = storedCooldown ? Number.parseInt(storedCooldown, 10) || 0 : 0;
@@ -259,6 +284,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         googlePhotoUrl: googlePhoto ?? '',
         spreadsheetId,
         lastSyncAt,
+        themeMode: resolvedThemeMode,
         outboxCount,
         syncStatus: initialSyncStatus,
         syncMessage: isGoogleConnected
@@ -481,6 +507,44 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     }
     await get().loadNotes();
+  },
+
+  changePin: async (currentPin: string, newPin: string) => {
+    const { pinHash, googleConnected } = get();
+    if (!/^\d{6}$/.test(newPin)) {
+      return { ok: false, errorMessage: 'PIN baru harus terdiri dari tepat 6 angka.' };
+    }
+    if (!pinHash) {
+      return { ok: false, errorMessage: 'PIN belum diatur di perangkat ini.' };
+    }
+
+    const isMatch = await verifyPin(currentPin, pinHash);
+    if (!isMatch) {
+      return { ok: false, errorMessage: 'PIN saat ini tidak sesuai.' };
+    }
+
+    const hashed = await hashPin(newPin);
+    await setMetaValue(META_KEYS.PIN_HASH, hashed);
+    set({
+      pinHash: hashed,
+      snackbar: { message: 'PIN 6 angka berhasil diperbarui.' },
+    });
+
+    const token = getActiveAccessToken();
+    if (googleConnected && token) {
+      try {
+        await pushPinHashToRemoteSettings(token, hashed);
+      } catch {
+        set({
+          snackbar: {
+            message:
+              'PIN lokal diperbarui. Sinkronkan sesi Google untuk memperbarui PIN di perangkat lain.',
+          },
+        });
+      }
+    }
+
+    return { ok: true };
   },
 
   submitPin: async (pin: string) => {
@@ -769,6 +833,94 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  exportLocalBackup: async () => {
+    try {
+      const notes = await listAllCatatanForBackup();
+      if (notes.length === 0) {
+        const message = 'Belum ada catatan lokal untuk diekspor.';
+        set({ snackbar: { message } });
+        return { ok: false, totalCount: 0, message };
+      }
+
+      const payload = buildBackupPayload(notes);
+      triggerJsonDownload(payload);
+      const message = `Berhasil mengekspor ${notes.length} catatan ke berkas cadangan (.json).`;
+      set({ snackbar: { message } });
+      return { ok: true, totalCount: notes.length, message };
+    } catch {
+      const message = 'Gagal mengekspor cadangan lokal. Silakan coba lagi.';
+      set({ snackbar: { message } });
+      return { ok: false, totalCount: 0, message };
+    }
+  },
+
+  importLocalBackup: async (file: File) => {
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      const message = 'Ukuran berkas terlalu besar (maksimal 20 MB). Impor dibatalkan.';
+      set({ snackbar: { message } });
+      return { ok: false, message };
+    }
+
+    try {
+      const rawText = await file.text();
+      const validation = parseAndValidateBackupJson(rawText);
+      if (!validation.ok) {
+        set({ snackbar: { message: validation.errorMessage } });
+        return { ok: false, message: validation.errorMessage };
+      }
+
+      const result = await mergeImportedCatatanWithOutbox(validation.notes);
+      const [active, deleted, outboxCount] = await Promise.all([
+        listActiveCatatan(),
+        listDeletedCatatan(),
+        db.outbox.count(),
+      ]);
+
+      const { googleConnected, isOnline } = get();
+      const changedCount = result.addedCount + result.updatedCount;
+      const parts: string[] = [];
+      if (result.addedCount > 0) parts.push(`${result.addedCount} ditambahkan`);
+      if (result.updatedCount > 0) parts.push(`${result.updatedCount} diperbarui`);
+      if (result.skippedCount > 0) parts.push(`${result.skippedCount} sudah mutakhir`);
+
+      const summary = parts.length > 0 ? parts.join(', ') : '0 perubahan';
+      const syncHint =
+        changedCount > 0 && googleConnected
+          ? isOnline && getActiveAccessToken()
+            ? ' · Mulai menyinkronkan ke Google.'
+            : ' · Masuk antrean sinkronisasi.'
+          : '';
+      const message = `Impor cadangan selesai (${summary})${syncHint}`;
+
+      set({
+        catatanList: active,
+        sampahList: deleted,
+        outboxCount,
+        syncStatus: !googleConnected
+          ? 'lokal'
+          : outboxCount > 0
+            ? !isOnline
+              ? 'menunggu'
+              : getActiveAccessToken()
+                ? 'menunggu'
+                : 'perlu-login'
+            : get().syncStatus,
+        snackbar: { message },
+      });
+
+      if (changedCount > 0 && googleConnected && isOnline && getActiveAccessToken()) {
+        void get().syncNow({ manual: true });
+      }
+
+      return { ok: true, message };
+    } catch {
+      const message =
+        'Gagal membaca atau mengimpor berkas cadangan. Data lokal Anda tetap aman.';
+      set({ snackbar: { message } });
+      return { ok: false, message };
+    }
+  },
+
   notifyMediaChanged: async () => {
     const outboxCount = await db.outbox.count();
     const { googleConnected, isOnline } = get();
@@ -852,6 +1004,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   setFilterKategori: (kategori) => set({ filterKategori: kategori }),
   setModeTampilan: (mode) => set({ modeTampilan: mode }),
   setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
+
+  setThemeMode: async (mode) => {
+    await setMetaValue(META_KEYS.THEME_MODE, mode);
+    const label =
+      mode === 'light' ? 'Terang ceria' : mode === 'dark' ? 'Gelap pastel' : 'Ikut sistem';
+    set({
+      themeMode: mode,
+      snackbar: { message: `Tema tampilan diubah ke ${label}.` },
+    });
+  },
 
   setOnlineStatus: (online) => {
     set({ isOnline: online });

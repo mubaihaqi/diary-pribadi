@@ -1,31 +1,24 @@
-import { z } from 'zod';
 import {
   db,
   type CatatanRecord,
   type FontCatatan,
   type KategoriCatatan,
 } from './database';
+import {
+  CatatanSchema,
+  FontCatatanSchema,
+  KategoriSchema,
+  StatusCatatanSchema,
+} from './catatanSchemas';
 import { extractPlainText, sanitizeCatatanHtml } from '../utils/catatanHelpers';
+import { planBackupMerge } from '../utils/backupUtils';
 
-export const KategoriSchema = z.enum(['Lihat', 'Dengar', 'Tulis', 'Makan']);
-export const FontCatatanSchema = z.enum(['Sans', 'Serif', 'Script']);
-export const StatusCatatanSchema = z.enum(['aktif', 'dihapus', 'dibuang']);
-
-export const CatatanSchema = z.object({
-  id: z.string().min(1),
-  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  kategori: KategoriSchema,
-  judul: z.string(),
-  kontenHtml: z.string(),
-  teksPolos: z.string(),
-  font: FontCatatanSchema,
-  lampiranIds: z.array(z.string()),
-  createdAt: z.string().min(1),
-  updatedAt: z.string().min(1),
-  isDeleted: z.boolean(),
-  deletedAt: z.string().nullable(),
-  statusCatatan: StatusCatatanSchema.default('aktif'),
-});
+export {
+  CatatanSchema,
+  FontCatatanSchema,
+  KategoriSchema,
+  StatusCatatanSchema,
+};
 
 export interface SaveCatatanInput {
   id: string;
@@ -203,4 +196,41 @@ export async function purgeCatatan(id: string): Promise<CatatanRecord | null> {
   });
 
   return updated;
+}
+
+/** Mengambil seluruh catatan lokal (aktif & di Sampah, tidak termasuk yang sudah dibuang permanen) untuk ekspor cadangan. */
+export async function listAllCatatanForBackup(): Promise<CatatanRecord[]> {
+  const all = await db.catatan.toArray();
+  return all.filter((item) => item.statusCatatan !== 'dibuang');
+}
+
+export interface ImportCatatanBatchResult {
+  addedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+}
+
+/**
+ * Menggabungkan catatan hasil validasi cadangan `.json` ke IndexedDB secara atomik
+ * dan memasukkan setiap catatan yang ditambahkan/diperbarui ke antrean outbox.
+ */
+export async function mergeImportedCatatanWithOutbox(
+  importedNotes: readonly CatatanRecord[],
+): Promise<ImportCatatanBatchResult> {
+  return db.transaction('rw', db.catatan, db.outbox, async () => {
+    const existingNotes = await db.catatan.toArray();
+    const plan = planBackupMerge(existingNotes, importedNotes);
+
+    for (const record of plan.recordsToUpsert) {
+      const validated = CatatanSchema.parse(record);
+      await db.catatan.put(validated);
+      await enqueueCatatanOutbox(validated);
+    }
+
+    return {
+      addedCount: plan.addedCount,
+      updatedCount: plan.updatedCount,
+      skippedCount: plan.skippedCount,
+    };
+  });
 }
