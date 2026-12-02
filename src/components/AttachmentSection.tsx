@@ -18,12 +18,16 @@ interface AttachmentSectionProps {
   catatanId: string;
   mode: 'lihat' | 'edit';
   onLampiranIdsChange: (nextIds: string[]) => Promise<void>;
+  disableAudioRecorder?: boolean;
+  onRecorderOpenChange?: (open: boolean) => void;
 }
 
 export function AttachmentSection({
   catatanId,
   mode,
   onLampiranIdsChange,
+  disableAudioRecorder = false,
+  onRecorderOpenChange,
 }: AttachmentSectionProps) {
   const mediaVersion = useAppStore((s) => s.mediaVersion);
   const mediaUploadProgress = useAppStore((s) => s.mediaUploadProgress);
@@ -40,6 +44,11 @@ export function AttachmentSection({
   const [isProcessing, setIsProcessing] = useState(false);
   const [recorderOpen, setRecorderOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<{ url: string; name: string } | null>(null);
+
+  const updateRecorderOpen = (nextOpen: boolean) => {
+    setRecorderOpen(nextOpen);
+    onRecorderOpenChange?.(nextOpen);
+  };
 
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -274,12 +283,17 @@ export function AttachmentSection({
 
           <button
             type="button"
-            disabled={isProcessing}
-            onClick={() => setRecorderOpen(true)}
+            disabled={isProcessing || disableAudioRecorder}
+            onClick={() => updateRecorderOpen(true)}
+            title={
+              disableAudioRecorder
+                ? 'Hentikan dikte suara terlebih dahulu untuk merekam lampiran audio'
+                : 'Rekam suara'
+            }
             className="h-11 px-4 rounded-full bg-surface-container border border-outline-variant/70 text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
           >
             <MaterialIcon name="mic" className="text-[18px] text-cat-dengar" />
-            <span>Rekam suara</span>
+            <span>{disableAudioRecorder ? 'Dikte aktif' : 'Rekam suara'}</span>
           </button>
 
           <button
@@ -475,7 +489,7 @@ export function AttachmentSection({
       {/* Modal perekam suara */}
       <AudioRecorderModal
         open={recorderOpen}
-        onClose={() => setRecorderOpen(false)}
+        onClose={() => updateRecorderOpen(false)}
         onAttachAudio={async (payload) => {
           await addLocalMedia({
             catatanId,

@@ -5,12 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCatatanId, getCatatanById } from '../db/catatanRepo';
 import type { FontCatatan, KategoriCatatan } from '../db/database';
 import { IndentExtension } from '../editor/IndentExtension';
+import { useIndonesianDictation } from '../hooks/useIndonesianDictation';
 import { useAppStore } from '../stores/useAppStore';
 import {
   evaluateNoteLength,
   extractPlainText,
   sanitizeCatatanHtml,
 } from '../utils/catatanHelpers';
+import { prepareTiptapInsertion } from '../utils/dictationUtils';
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
 import { AttachmentSection } from '../components/AttachmentSection';
 import { ALL_KATEGORI, KategoriChip } from '../components/KategoriChip';
@@ -50,6 +52,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
 
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [showMenu, setShowMenu] = useState(false);
+  const [isAudioRecorderOpen, setIsAudioRecorderOpen] = useState(false);
 
   const autosaveTimerRef = useRef<number | null>(null);
   const latestDraftRef = useRef({
@@ -183,8 +186,47 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
     };
   }, []);
 
+  const handleDictatedTranscript = useCallback(
+    (processedText: string) => {
+      if (!editor) return;
+      const { from, to } = editor.state.selection;
+      const blockStart = editor.state.selection.$to.start();
+      const textBeforeCursor = editor.state.doc.textBetween(blockStart, to, ' ', ' ');
+      const plan = prepareTiptapInsertion(textBeforeCursor, processedText);
+      if (!plan) return;
+
+      let chain = editor.chain().focus();
+      if (from !== to) {
+        chain = chain.setTextSelection(to);
+      }
+
+      const firstSegment = `${plan.leadingSpace}${plan.paragraphs[0] ?? ''}`;
+      if (firstSegment.length > 0) {
+        chain = chain.insertContent(firstSegment);
+      }
+
+      for (let i = 1; i < plan.paragraphs.length; i += 1) {
+        chain = chain.splitBlock();
+        const segment = plan.paragraphs[i] ?? '';
+        if (segment.length > 0) {
+          chain = chain.insertContent(segment);
+        }
+      }
+
+      chain.run();
+    },
+    [editor]
+  );
+
+  const dictation = useIndonesianDictation({
+    isOnline,
+    disabled: mode !== 'edit' || isAudioRecorderOpen,
+    onFinalTranscript: handleDictatedTranscript,
+  });
+
   const flushAndSwitchMode = async (nextMode: 'lihat' | 'edit') => {
     if (nextMode === 'lihat') {
+      dictation.stop();
       if (autosaveTimerRef.current !== null) {
         window.clearTimeout(autosaveTimerRef.current);
         autosaveTimerRef.current = null;
@@ -197,6 +239,7 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
   };
 
   const handleBack = async () => {
+    dictation.stop();
     if (autosaveTimerRef.current !== null) {
       window.clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
@@ -448,6 +491,8 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
         <AttachmentSection
           catatanId={resolvedId}
           mode={mode}
+          disableAudioRecorder={dictation.isListening}
+          onRecorderOpenChange={setIsAudioRecorderOpen}
           onLampiranIdsChange={async (nextIds) => {
             setLampiranIds(nextIds);
             const nextDraft = { ...latestDraftRef.current, lampiranIds: nextIds };
@@ -464,6 +509,71 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
           aria-label="Toolbar format dan pilihan font"
           className="sticky bottom-0 z-20 w-full bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/80 shadow-[0_-4px_20px_rgb(26_38_37_/_0.06)]"
         >
+          {/* Banner error / panduan izin dikte suara */}
+          {dictation.errorMsg && (
+            <div
+              role="alert"
+              className="max-w-[720px] mx-auto px-3 py-2 bg-error-container text-on-error-container border-b border-outline-variant/40 flex items-start justify-between gap-2"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <MaterialIcon name="mic_off" className="text-[18px] shrink-0 mt-0.5" />
+                <p className="m3-body-medium text-xs leading-snug">{dictation.errorMsg}</p>
+              </div>
+              <button
+                type="button"
+                onClick={dictation.clearError}
+                aria-label="Tutup pesan dikte"
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 m3-state"
+              >
+                <MaterialIcon name="close" className="text-[18px]" />
+              </button>
+            </div>
+          )}
+
+          {/* Panel indikator aktif & pratinjau transkrip sementara (interim) */}
+          {(dictation.isListening || dictation.interimText) && (
+            <div
+              aria-live="polite"
+              className="max-w-[720px] mx-auto px-3 py-2 bg-primary-container/75 text-on-primary-container border-b border-primary/15 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse motion-reduce:animate-none shrink-0" />
+                <div className="min-w-0 flex-1">
+                  {dictation.interimText ? (
+                    <p className="m3-body-medium text-on-surface truncate">
+                      {dictation.interimText}
+                    </p>
+                  ) : (
+                    <p className="m3-label-medium text-primary truncate">
+                      Mendengarkan bahasa Indonesia… ucapkan titik, koma, atau baris baru
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={dictation.stop}
+                className="h-8 px-3 rounded-full bg-surface-container-lowest text-primary border border-primary/25 m3-label-medium shrink-0 m3-state"
+              >
+                Berhenti
+              </button>
+            </div>
+          )}
+
+          {/* Pemberitahuan singkat saat tombol dikte nonaktif (offline / browser tidak mendukung / rekaman lampiran) */}
+          {(!isOnline || !dictation.isSupported || isAudioRecorderOpen) && (
+            <div className="max-w-[720px] mx-auto px-3 py-1.5 bg-surface-container text-on-surface-variant border-b border-outline-variant/30 flex items-center gap-1.5">
+              <MaterialIcon name="info" className="text-[16px] shrink-0" />
+              <span className="m3-label-medium text-[11px] leading-snug">
+                {!dictation.isSupported
+                  ? 'Dikte suara tidak didukung browser ini. Gunakan Chrome terbaru.'
+                  : !isOnline
+                    ? 'Dikte suara dinonaktifkan saat offline. Sambungkan internet untuk mendikte.'
+                    : 'Dikte suara dijeda selama perekam lampiran audio terbuka.'}
+              </span>
+            </div>
+          )}
+
           {/* Baris pilihan font (Sans / Serif / Script) */}
           <div className="max-w-[720px] mx-auto px-3 pt-2 pb-1 flex items-center justify-between gap-2 border-b border-outline-variant/30">
             <div className="flex items-center gap-1.5" role="group" aria-label="Pilihan font catatan">
@@ -498,8 +608,29 @@ export function EditorPage({ catatanId, initialMode, defaultDate }: EditorPagePr
             </span>
           </div>
 
-          {/* Baris ikon format Tiptap (area sentuh 48x48px sesuai DESAIN.md) */}
+          {/* Baris ikon format Tiptap & tombol dikte suara (area sentuh 48x48px sesuai DESAIN.md) */}
           <div className="max-w-[720px] mx-auto px-2 py-1 flex items-center gap-1 overflow-x-auto">
+            <ToolbarButton
+              icon={!isOnline || !dictation.isSupported ? 'mic_off' : 'mic'}
+              label={
+                dictation.isListening
+                  ? 'Hentikan dikte suara'
+                  : !dictation.isSupported
+                    ? 'Dikte suara tidak didukung'
+                    : !isOnline
+                      ? 'Dikte suara nonaktif (offline)'
+                      : isAudioRecorderOpen
+                        ? 'Dikte nonaktif saat merekam lampiran'
+                        : 'Dikte suara bahasa Indonesia'
+              }
+              active={dictation.isListening}
+              pulse={dictation.isListening}
+              disabled={!isOnline || !dictation.isSupported || isAudioRecorderOpen}
+              onClick={dictation.toggle}
+            />
+
+            <span className="w-px h-6 bg-outline-variant mx-1 shrink-0" aria-hidden="true" />
+
             <ToolbarButton
               icon="format_bold"
               label="Tebal"
@@ -560,18 +691,32 @@ interface ToolbarButtonProps {
   label: string;
   active: boolean;
   onClick: () => void;
+  disabled?: boolean;
+  pulse?: boolean;
 }
 
-function ToolbarButton({ icon, label, active, onClick }: ToolbarButtonProps) {
+function ToolbarButton({
+  icon,
+  label,
+  active,
+  onClick,
+  disabled = false,
+  pulse = false,
+}: ToolbarButtonProps) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
       aria-label={label}
       aria-pressed={active}
       title={label}
-      className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 m3-state ${
-        active ? 'bg-primary-container text-primary' : 'text-on-surface-variant'
+      className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 m3-state disabled:opacity-45 transition-colors ${
+        pulse
+          ? 'bg-primary text-on-primary ring-4 ring-primary/20 animate-pulse motion-reduce:animate-none'
+          : active
+            ? 'bg-primary-container text-primary'
+            : 'text-on-surface-variant'
       }`}
     >
       <MaterialIcon name={icon} />

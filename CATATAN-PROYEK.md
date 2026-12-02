@@ -25,7 +25,7 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 | 2 | Catatan lokal, editor, kategori (`Lihat`/`Dengar`/`Tulis`/`Makan`), pencarian offline, sampah | Selesai dan lolos uji | 2026-12-01 |
 | 3 | Login Google (OAuth) dan sinkronisasi Sheets/Drive/PIN | Selesai dan lolos uji | 2026-12-01 |
 | 4 | Lampiran gambar dan audio (rekam, unggah Drive, pratinjau, sinkron) | Selesai dan lolos uji | 2026-12-01 |
-| 5 | Dikte suara bahasa Indonesia (Web Speech API) | Belum | |
+| 5 | Dikte suara bahasa Indonesia (Web Speech API) | Selesai dan lolos uji | 2026-12-02 |
 | 6 | Header, agenda kalender, Profil lengkap, Lupa PIN, ekspor/impor cadangan | Belum | |
 | 7 | Uji menyeluruh, pengamanan, dokumentasi panduan, dan finalisasi | Belum | |
 
@@ -33,7 +33,7 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 
 ## Tahap yang sedang dikerjakan
 
-Pengelolaan catatan di halaman **Sampah** selesai: tombol **Pulihkan** (status kembali `aktif`, `dihapus_pada` dikosongkan, masuk antrean sinkronisasi) dan tombol **Hapus Permanen** dengan dialog konfirmasi (status menjadi `dibuang`, isi HTML dikosongkan, lampiran di-*soft delete* di IndexedDB/Drive, dan baris Google Sheets tetap utuh dengan kolom status). Lulus `tsc --noEmit`, Vitest 20/20, dan `vite build`; siap masuk ke Tahap 5 (Dikte suara bahasa Indonesia).
+**Tahap 5 selesai** (Dikte suara bahasa Indonesia di `EditorPage` dengan `Web Speech API` `id-ID` `continuous` & `interimResults`, pratinjau *interim transcript*, konversi perintah tanda baca & baris baru bahasa Indonesia, penyisipan di posisi kursor Tiptap dengan auto-save Dexie + outbox, pengamanan bentrok dengan `AudioRecorderModal`, serta status offline/izin mikrofon yang informatif). Siap diuji di HP Android lalu berlanjut ke **Tahap 6**.
 
 ## Alamat penting
 
@@ -52,6 +52,7 @@ Pengelolaan catatan di halaman **Sampah** selesai: tombol **Pulihkan** (status k
 - `2026-12-01` | Penyegaran UI berkarakter per kategori & Lampiran Tahap 4 | Menambahkan token permukaan kartu bertint pastel per kategori (`--md-cat-*-card`, kontras teks tetap > 9:1), kompresi gambar maks 1600px JPEG 0.8, rekam audio `MediaRecorder` maks 5 menit, batas berkas audio 15 MB, unggah Drive multipart/*resumable* sebelum catatan dengan *soft delete* pada sheet `media` (`A:K`), serta unduh cache lintas perangkat.
 - `2026-12-02` | Perombakan UI Tema Terang Modern Ceria (gaya MindfulMe) | Mengubah default tema menjadi `data-theme="light"` (krem hangat `#FAF8F5`, kartu putih `#FFFFFF` dengan *soft shadow*, aksen utama *deep teal* `#1D5C54`, gradien hero pastel hangat, chip kategori pastel kontras ≥ 5,2:1, sudut `rounded-3xl`, tata letak penuh `w-full`), sambil tetap mempertahankan blok `:root[data-theme='dark']` untuk dukungan tema Tahap 6 tanpa mengubah logika auth/Dexie/sync.
 - `2026-12-02` | Pengelolaan catatan halaman Sampah (Pulihkan & Hapus Permanen) | Menambahkan status siklus hidup catatan `aktif` / `dihapus` / `dibuang` pada `CatatanRecord` (Dexie schema v3 + indeks `statusCatatan`) dan kolom `status` pada sheet `notes` (rentang `A:M`, header lama otomatis di-upgrade). `purgeCatatan()` mengosongkan judul/isi HTML/teks polos/`lampiranIds`, mengosongkan `deletedAt`, dan menandai status `dibuang` **tanpa menghapus baris di Google Sheets** (ATURAN-AI #11). `softDeleteMediaForCatatan()` menandai seluruh lampiran sebagai `dihapus` dan melepas blob lokal; berkas Drive dipindahkan ke Sampah Drive lewat `trashDriveFiles()` (`PATCH files/{id} {trashed:true}`) sehingga masih bisa dipulihkan, bukan hard delete. Resolusi konflik diperluas: status `dibuang` bersifat final di kedua sisi (tidak pernah menghasilkan salinan konflik). Dialog konfirmasi M3 memakai token tema (`error-container`, `error`) dengan target sentuh 48 px.
+- `2026-12-02` | Tahap 5 selesai (Dikte suara bahasa Indonesia `id-ID` di Editor) | Menambahkan `dictationUtils.ts` + 8 unit test Vitest, hook `useIndonesianDictation` berbasis `SpeechRecognition`/`webkitSpeechRecognition` (`lang = 'id-ID'`, `continuous = true`, `interimResults = true`, auto-reconnect saat jeda hening hingga user berhenti), serta integrasi tombol mikrofon di toolbar Tiptap `EditorPage.tsx` (tema terang MindfulMe, indikator *pulse* & pratinjau transkrip sementara, konversi perintah `titik`/`koma`/`tanda tanya`/`tanda seru`/`baris baru`/`paragraf baru`, penyisipan aman di kursor tanpa menimpa teks, pemicu auto-save Dexie + outbox, nonaktif saat offline dengan pesan jelas, panduan izin mikrofon Chrome Android, serta saling mengunci dengan `AudioRecorderModal` di `AttachmentSection.tsx`). Tanpa file audio rekaman dan tanpa unggah ke Drive.
 
 ## Masalah terbuka
 
@@ -59,4 +60,4 @@ Pengelolaan catatan di halaman **Sampah** selesai: tombol **Pulihkan** (status k
 
 ## Cara melanjutkan sesi berikutnya
 
-Setelah menguji **Pulihkan** dan **Hapus Permanen** di `https://diary-pribadi-hjaeqss.vercel.app` (HP/tablet Android, termasuk uji offline dan dua perangkat), lanjutkan ke **Tahap 5 — Dikte suara bahasa Indonesia** (`Web Speech API` `id-ID`).
+Setelah menguji **Dikte suara bahasa Indonesia** di `https://diary-pribadi-hjaeqss.vercel.app` lewat Chrome HP/tablet Android sesuai `PANDUAN-UJI.md` bagian Tahap 5, lanjutkan ke **Tahap 6 — Header, agenda kalender, Profil lengkap, Lupa PIN, dan ekspor/impor cadangan ZIP**.
