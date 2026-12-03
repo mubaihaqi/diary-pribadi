@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore, type ThemePreference } from '../stores/useAppStore';
+import { AUTO_LOCK_OPTIONS, getAutoLockOption } from '../utils/pinLockPolicy';
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string; icon: string }> = [
   { id: 'light', label: 'Terang', icon: 'light_mode' },
@@ -33,7 +34,12 @@ export function ProfilPage() {
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const exportLocalBackup = useAppStore((s) => s.exportLocalBackup);
   const importLocalBackup = useAppStore((s) => s.importLocalBackup);
+  const pinEnabled = useAppStore((s) => s.pinEnabled);
+  const autoLockTimeout = useAppStore((s) => s.autoLockTimeout);
+  const setupPin = useAppStore((s) => s.setupPin);
   const changePin = useAppStore((s) => s.changePin);
+  const disablePin = useAppStore((s) => s.disablePin);
+  const setAutoLockTimeout = useAppStore((s) => s.setAutoLockTimeout);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
   const [isBusy, setIsBusy] = useState(false);
@@ -47,8 +53,8 @@ export function ProfilPage() {
     message: string;
   } | null>(null);
 
-  // State Dialog Ganti PIN
-  const [pinDialogOpen, setPinDialogOpen] = useState(false);
+  // State Dialog Kunci PIN (aktifkan, ganti, nonaktifkan)
+  const [pinDialogMode, setPinDialogMode] = useState<'closed' | 'enable' | 'change' | 'disable'>('closed');
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
   const [confirmNewPin, setConfirmNewPin] = useState('');
@@ -92,37 +98,55 @@ export function ProfilPage() {
     }
   };
 
-  const openChangePinDialog = () => {
+  const openPinDialog = (mode: 'enable' | 'change' | 'disable') => {
     setCurrentPin('');
     setNewPin('');
     setConfirmNewPin('');
     setPinError(null);
-    setPinDialogOpen(true);
+    setPinDialogMode(mode);
   };
 
-  const handleSubmitChangePin = async () => {
-    if (!/^\d{6}$/.test(currentPin)) {
-      setPinError('Masukkan PIN saat ini (6 angka).');
-      return;
+  const handleSubmitPinDialog = async () => {
+    if (pinDialogMode === 'closed') return;
+
+    if (pinDialogMode === 'change' || pinDialogMode === 'disable') {
+      if (!/^\d{6}$/.test(currentPin)) {
+        setPinError('Masukkan PIN saat ini (6 angka).');
+        return;
+      }
     }
-    if (!/^\d{6}$/.test(newPin)) {
-      setPinError('PIN baru harus terdiri dari 6 angka.');
-      return;
-    }
-    if (newPin !== confirmNewPin) {
-      setPinError('Konfirmasi PIN baru tidak cocok.');
-      return;
+
+    if (pinDialogMode === 'enable' || pinDialogMode === 'change') {
+      if (!/^\d{6}$/.test(newPin)) {
+        setPinError('PIN baru harus terdiri dari 6 angka.');
+        return;
+      }
+      if (newPin !== confirmNewPin) {
+        setPinError('Konfirmasi PIN baru tidak cocok.');
+        return;
+      }
     }
 
     setPinBusy(true);
     setPinError(null);
     try {
-      const res = await changePin(currentPin, newPin);
-      if (!res.ok) {
-        setPinError(res.errorMessage ?? 'Gagal mengubah PIN.');
+      if (pinDialogMode === 'enable') {
+        await setupPin(newPin);
+        setPinDialogMode('closed');
         return;
       }
-      setPinDialogOpen(false);
+
+      const res =
+        pinDialogMode === 'change'
+          ? await changePin(currentPin, newPin)
+          : await disablePin(currentPin);
+      if (!res.ok) {
+        setPinError(res.errorMessage ?? 'Gagal memperbarui pengaturan PIN.');
+        return;
+      }
+      setPinDialogMode('closed');
+    } catch (err) {
+      setPinError(err instanceof Error ? err.message : 'Gagal memperbarui pengaturan PIN.');
     } finally {
       setPinBusy(false);
     }
@@ -147,15 +171,6 @@ export function ProfilPage() {
           ? 'Kosong · Tidak ada catatan terhapus'
           : `${sampahList.length} catatan di Sampah (dapat dipulihkan atau dibuang permanen)`,
       onClick: openSampah,
-    },
-    {
-      icon: 'lock',
-      badgeClass: 'bg-primary-container text-primary',
-      title: 'Ganti PIN 6 angka',
-      subtitle: googleConnected
-        ? 'Tersinkron dengan akun Google · Auto-lock 5 menit di latar belakang'
-        : 'Aktif lokal · Auto-lock 5 menit di latar belakang',
-      onClick: openChangePinDialog,
     },
     {
       icon: 'info',
@@ -198,15 +213,17 @@ export function ProfilPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={lockApp}
-          data-testid="profile-lock-app-button"
-          className="h-10 px-5 rounded-full bg-[var(--sketch-paper)] text-on-surface text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-[var(--elevation-card)]"
-        >
-          <MaterialIcon name="lock" className="text-[19px]" />
-          <span>Kunci sekarang</span>
-        </button>
+        {pinEnabled && (
+          <button
+            type="button"
+            onClick={lockApp}
+            data-testid="profile-lock-app-button"
+            className="h-10 px-5 rounded-full bg-[var(--sketch-paper)] text-on-surface text-[13px] font-bold inline-flex items-center justify-center gap-2 shadow-[var(--elevation-card)]"
+          >
+            <MaterialIcon name="lock" className="text-[19px]" />
+            <span>Kunci sekarang</span>
+          </button>
+        )}
       </section>
 
       <MoodInsightsCard />
@@ -386,6 +403,103 @@ export function ProfilPage() {
         </div>
       </section>
 
+      {/* Kartu Pengaturan Keamanan & Kunci PIN (Opsional + Durasi Auto-Lock) */}
+      <section
+        data-testid="profile-pin-security-card"
+        className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-4"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
+              <MaterialIcon name={pinEnabled ? 'lock' : 'lock_open'} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-extrabold text-on-surface">Kunci PIN 6 angka</h3>
+              <p className="m3-body-medium text-on-surface-variant">
+                {pinEnabled
+                  ? `Aktif · ${getAutoLockOption(autoLockTimeout).label}${googleConnected ? ' · Tersinkron Google' : ''}`
+                  : 'Nonaktif (opsional) · Buka Mindnotes langsung tanpa PIN'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pinEnabled}
+            aria-label={pinEnabled ? 'Nonaktifkan Kunci PIN' : 'Aktifkan Kunci PIN'}
+            data-testid="profile-pin-toggle"
+            onClick={() => openPinDialog(pinEnabled ? 'disable' : 'enable')}
+            className={`relative w-14 h-8 rounded-full p-1 transition-colors shrink-0 ${
+              pinEnabled ? 'bg-primary' : 'bg-surface-container-highest'
+            }`}
+          >
+            <span
+              className={`block w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
+                pinEnabled ? 'translate-x-6' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {pinEnabled && (
+          <div className="space-y-3 pt-1">
+            <div className="space-y-1.5">
+              <p className="text-[12px] font-bold text-on-surface-variant">
+                Kunci otomatis saat keluar dari aplikasi
+              </p>
+              <div
+                role="group"
+                aria-label="Pilih durasi penguncian otomatis"
+                data-testid="profile-autolock-selector"
+                className="grid grid-cols-2 gap-1.5 bg-[var(--sketch-soft)] p-1.5 rounded-3xl"
+              >
+                {AUTO_LOCK_OPTIONS.map((opt) => {
+                  const active = autoLockTimeout === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void setAutoLockTimeout(opt.id)}
+                      data-testid={`profile-autolock-${opt.id}-button`}
+                      className={`h-10 px-3 rounded-full text-[13px] font-bold transition-colors m3-state ${
+                        active
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => openPinDialog('change')}
+                data-testid="profile-change-pin-button"
+                className="h-10 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[13px] font-bold inline-flex items-center gap-1.5 m3-state"
+              >
+                <MaterialIcon name="pin" className="text-[18px] text-primary" />
+                <span>Ganti PIN 6 angka</span>
+              </button>
+              <button
+                type="button"
+                onClick={lockApp}
+                data-testid="profile-security-lock-button"
+                className="h-10 px-4 rounded-full bg-[var(--accent-mint)] text-[var(--md-on-primary-container)] text-[13px] font-bold inline-flex items-center gap-1.5 m3-state"
+              >
+                <MaterialIcon name="lock" className="text-[18px]" />
+                <span>Kunci sekarang</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Daftar baris pengaturan lainnya */}
       <section
         aria-label="Pengaturan dan status tahap"
@@ -454,77 +568,95 @@ export function ProfilPage() {
         </div>
       )}
 
-      {/* Dialog Ganti PIN 6 angka */}
-      {pinDialogOpen && (
+      {/* Dialog Pengaturan PIN 6 angka (Aktifkan / Ganti / Nonaktifkan) */}
+      {pinDialogMode !== 'closed' && (
         <div
           style={isKeyboardOpen ? { paddingBottom: keyboardHeight + 12 } : undefined}
           className="fixed inset-0 z-50 flex items-end tablet:items-center justify-center p-3 tablet:p-6 bg-scrim/30 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="change-pin-dialog-title"
+          aria-labelledby="pin-dialog-title"
+          data-testid="profile-pin-dialog"
         >
           <div
             style={{ maxHeight: Math.max(240, viewportHeight - 24) }}
             className="sketch-dialog w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-5 tablet:p-6 shadow-[var(--elevation-dialog)] space-y-4"
           >
-            <h2 id="change-pin-dialog-title" className="m3-title-large font-semibold">
-              Ganti PIN 6 angka
+            <h2 id="pin-dialog-title" className="m3-title-large font-semibold">
+              {pinDialogMode === 'enable'
+                ? 'Aktifkan Kunci PIN'
+                : pinDialogMode === 'disable'
+                  ? 'Nonaktifkan Kunci PIN'
+                  : 'Ganti PIN 6 angka'}
             </h2>
             <p className="m3-body-medium text-on-surface-variant">
-              Masukkan PIN saat ini lalu tentukan PIN 6 angka baru.
+              {pinDialogMode === 'enable'
+                ? 'Buat PIN 6 angka untuk mengunci catatanmu saat aplikasi dibuka.'
+                : pinDialogMode === 'disable'
+                  ? 'Masukkan PIN saat ini untuk menonaktifkan kunci layar aplikasi.'
+                  : 'Masukkan PIN saat ini lalu tentukan PIN 6 angka baru.'}
             </p>
 
             <div className="space-y-3">
-              <label className="block space-y-1">
-                <span className="m3-label-medium text-on-surface-variant">PIN saat ini</span>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoComplete="current-password"
-                  value={currentPin}
-                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
-                  onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="••••••"
-                  className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </label>
+              {(pinDialogMode === 'change' || pinDialogMode === 'disable') && (
+                <label className="block space-y-1">
+                  <span className="m3-label-medium text-on-surface-variant">PIN saat ini</span>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="current-password"
+                    value={currentPin}
+                    data-testid="pin-dialog-current-input"
+                    onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+                    onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                </label>
+              )}
 
-              <label className="block space-y-1">
-                <span className="m3-label-medium text-on-surface-variant">PIN baru (6 angka)</span>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoComplete="new-password"
-                  value={newPin}
-                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
-                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="••••••"
-                  className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </label>
+              {(pinDialogMode === 'enable' || pinDialogMode === 'change') && (
+                <>
+                  <label className="block space-y-1">
+                    <span className="m3-label-medium text-on-surface-variant">PIN baru (6 angka)</span>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoComplete="new-password"
+                      value={newPin}
+                      data-testid="pin-dialog-new-input"
+                      onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+                      onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="••••••"
+                      className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </label>
 
-              <label className="block space-y-1">
-                <span className="m3-label-medium text-on-surface-variant">
-                  Ulangi PIN baru
-                </span>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={6}
-                  autoComplete="new-password"
-                  value={confirmNewPin}
-                  onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
-                  onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="••••••"
-                  className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </label>
+                  <label className="block space-y-1">
+                    <span className="m3-label-medium text-on-surface-variant">
+                      Ulangi PIN baru
+                    </span>
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoComplete="new-password"
+                      value={confirmNewPin}
+                      data-testid="pin-dialog-confirm-input"
+                      onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+                      onChange={(e) => setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="••••••"
+                      className="w-full h-12 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface tracking-[0.35em] text-center font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                  </label>
+                </>
+              )}
             </div>
 
             {pinError && (
-              <p className="m3-body-medium bg-error-container text-on-error-container px-3.5 py-2 rounded-2xl">
+              <p role="alert" className="m3-body-medium bg-error-container text-on-error-container px-3.5 py-2 rounded-2xl">
                 {pinError}
               </p>
             )}
@@ -533,7 +665,8 @@ export function ProfilPage() {
               <button
                 type="button"
                 disabled={pinBusy}
-                onClick={() => setPinDialogOpen(false)}
+                onClick={() => setPinDialogMode('closed')}
+                data-testid="pin-dialog-cancel-button"
                 className="m3-label-large text-on-surface-variant px-4 h-12 rounded-full m3-state"
               >
                 Batal
@@ -541,10 +674,19 @@ export function ProfilPage() {
               <button
                 type="button"
                 disabled={pinBusy}
-                onClick={() => void handleSubmitChangePin()}
-                className="m3-label-large bg-primary text-on-primary px-5 h-12 rounded-full m3-state disabled:opacity-45"
+                onClick={() => void handleSubmitPinDialog()}
+                data-testid="pin-dialog-submit-button"
+                className={`m3-label-large px-5 h-12 rounded-full m3-state disabled:opacity-45 ${
+                  pinDialogMode === 'disable'
+                    ? 'bg-error-container text-on-error-container'
+                    : 'bg-primary text-on-primary'
+                }`}
               >
-                {pinBusy ? 'Menyimpan…' : 'Simpan PIN'}
+                {pinBusy
+                  ? 'Menyimpan…'
+                  : pinDialogMode === 'disable'
+                    ? 'Nonaktifkan PIN'
+                    : 'Simpan PIN'}
               </button>
             </div>
           </div>

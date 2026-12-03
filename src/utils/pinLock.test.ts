@@ -6,6 +6,7 @@ import {
   COOLDOWN_MS,
   getCooldownRemainingSeconds,
   MAX_PIN_ATTEMPTS,
+  parseAutoLockTimeout,
   registerFailedPinAttempt,
   shouldAutoLock,
 } from './pinLockPolicy';
@@ -30,11 +31,19 @@ describe('Keamanan PIN 6 angka', () => {
     expect(await verifyPin('111111', hash1)).toBe(false);
   });
 
-  it('mengunci otomatis setelah tepat 5 menit di latar belakang', () => {
+  it('mengunci otomatis sesuai opsi durasi auto-lock', () => {
     const t0 = 1_000_000;
     expect(shouldAutoLock(null, t0)).toBe(false);
     expect(shouldAutoLock(t0, t0 + AUTO_LOCK_MS - 1)).toBe(false);
     expect(shouldAutoLock(t0, t0 + AUTO_LOCK_MS)).toBe(true);
+
+    expect(shouldAutoLock(t0, t0, 'segera')).toBe(true);
+    expect(shouldAutoLock(t0, t0 + 59_999, '1m')).toBe(false);
+    expect(shouldAutoLock(t0, t0 + 60_000, '1m')).toBe(true);
+    expect(shouldAutoLock(t0, t0 + 999_999_999, 'tidak-pernah')).toBe(false);
+
+    expect(parseAutoLockTimeout('1m')).toBe('1m');
+    expect(parseAutoLockTimeout('acak')).toBe('5m');
   });
 
   it('memicu jeda cooldown setelah 5 kali salah berturut-turut', () => {

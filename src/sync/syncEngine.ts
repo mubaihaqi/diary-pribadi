@@ -172,6 +172,10 @@ export async function initializeGoogleConnection(accessToken: string): Promise<{
   };
 }
 
+export async function enqueueSettingSync(key: string, value: string): Promise<void> {
+  await enqueueOutboxRecord('settings', key, 'upsert', { key, value });
+}
+
 export async function pushPinHashToRemoteSettings(
   accessToken: string,
   pinHash: string
@@ -252,30 +256,31 @@ export async function runFullSync(options?: {
       await saveWorkspaceIdsToMeta(workspace);
 
       // 1. Sinkronkan settings (pin_hash & metadata folder)
-      const [settingsRows, localPinHash] = await Promise.all([
+      const [settingsRows, localPinHash, localPinEnabled, existingOutbox] = await Promise.all([
         readAllSettingsRows(accessToken, workspace.spreadsheetId),
         getMetaValue(META_KEYS.PIN_HASH),
+        getMetaValue(META_KEYS.PIN_ENABLED),
+        db.outbox.toArray(),
       ]);
 
+      const hasPendingPinOutbox = existingOutbox.some(
+        (item) => item.entitas === 'settings' && item.entitasId === 'pin_hash'
+      );
       const remotePinRow = settingsRows.get('pin_hash');
-      if (remotePinRow?.value && localPinHash !== remotePinRow.value) {
-        if (!localPinHash) {
+      if (!hasPendingPinOutbox && localPinEnabled !== 'false') {
+        if (remotePinRow?.value && localPinHash !== remotePinRow.value) {
           await setMetaValue(META_KEYS.PIN_HASH, remotePinRow.value);
+          await setMetaValue(META_KEYS.PIN_ENABLED, 'true');
           syncedPinHash = remotePinRow.value;
-        } else {
-          // Jika perangkat baru saja menghubungkan Google dan remote sudah punya pin_hash,
-          // selaraskan lokal ke pin_hash remote agar konsisten antar perangkat.
-          await setMetaValue(META_KEYS.PIN_HASH, remotePinRow.value);
-          syncedPinHash = remotePinRow.value;
+        } else if (!remotePinRow?.value && localPinHash) {
+          await upsertSettingRow(
+            accessToken,
+            workspace.spreadsheetId,
+            'pin_hash',
+            localPinHash,
+            remotePinRow?.rowNumber
+          );
         }
-      } else if (!remotePinRow?.value && localPinHash) {
-        await upsertSettingRow(
-          accessToken,
-          workspace.spreadsheetId,
-          'pin_hash',
-          localPinHash,
-          remotePinRow?.rowNumber
-        );
       }
 
       // 1b. Sinkronkan daftar koleksi (last-write-wins lewat baris `koleksi_list` di settings)

@@ -9,9 +9,12 @@ const DIGIT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 export function PinLockScreen() {
   const authStage = useAppStore((s) => s.authStage);
   const cooldownUntil = useAppStore((s) => s.cooldownUntil);
+  const googleConnected = useAppStore((s) => s.googleConnected);
+  const googleEmail = useAppStore((s) => s.googleEmail);
+  const isOnline = useAppStore((s) => s.isOnline);
   const setupPin = useAppStore((s) => s.setupPin);
   const submitPin = useAppStore((s) => s.submitPin);
-  const resetLocalPinForTesting = useAppStore((s) => s.resetLocalPinForTesting);
+  const recoverPinWithGoogle = useAppStore((s) => s.recoverPinWithGoogle);
 
   const isSetup = authStage === 'setup-pin';
   const [setupStep, setSetupStep] = useState<'create' | 'confirm'>('create');
@@ -22,6 +25,8 @@ export function PinLockScreen() {
   const [isBusy, setIsBusy] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(() => getCooldownRemainingSeconds(cooldownUntil));
   const [showForgotDialog, setShowForgotDialog] = useState(false);
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotError, setForgotError] = useState<string | null>(null);
 
   useEffect(() => {
     const updateRemaining = () => {
@@ -249,7 +254,11 @@ export function PinLockScreen() {
         {!isSetup ? (
           <button
             type="button"
-            onClick={() => setShowForgotDialog(true)}
+            onClick={() => {
+              setForgotError(null);
+              setShowForgotDialog(true);
+            }}
+            data-testid="pin-forgot-button"
             className="m3-label-large text-primary px-4 min-h-[48px] rounded-full m3-state"
           >
             Lupa PIN
@@ -267,35 +276,96 @@ export function PinLockScreen() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="dialog-lupa-pin-title"
+          data-testid="pin-forgot-dialog"
         >
           <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl bg-surface-container-lowest text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
-            <h2 id="dialog-lupa-pin-title" className="m3-title-large">
-              Lupa PIN?
+            <h2 id="dialog-lupa-pin-title" className="m3-title-large font-semibold">
+              Pulihkan PIN lewat Google
             </h2>
-            <p className="m3-body-medium text-on-surface-variant">
-              Pemulihan PIN melalui verifikasi Login Google akan aktif pada tahap integrasi Google
-              (Tahap 3 dan 6). Untuk pengujian lokal pada Tahap 1 saat ini, kamu dapat mengatur
-              ulang PIN lokal di perangkat ini.
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowForgotDialog(false)}
-                className="m3-label-large text-primary px-4 h-12 rounded-full m3-state"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowForgotDialog(false);
-                  void resetLocalPinForTesting();
-                }}
-                className="m3-label-large bg-error-container text-on-error-container px-4 h-12 rounded-full m3-state"
-              >
-                Reset PIN lokal
-              </button>
-            </div>
+
+            {googleConnected ? (
+              <>
+                <p className="m3-body-medium text-on-surface-variant">
+                  Untuk mereset PIN yang terlupa, verifikasi kepemilikan dengan masuk kembali
+                  menggunakan akun Google yang tertaut
+                  {googleEmail ? ` (${googleEmail})` : ''}. Setelah berhasil, kamu dapat langsung
+                  membuat PIN 6 angka yang baru.
+                </p>
+
+                {!isOnline && (
+                  <p
+                    role="status"
+                    className="rounded-2xl bg-[var(--accent-yellow-soft)] text-on-surface px-3.5 py-2.5 m3-body-medium"
+                  >
+                    Kamu sedang offline. Hubungkan ke internet terlebih dahulu untuk memverifikasi
+                    akun Google.
+                  </p>
+                )}
+
+                {forgotError && (
+                  <p
+                    role="alert"
+                    data-testid="pin-forgot-error"
+                    className="rounded-2xl bg-error-container text-on-error-container px-3.5 py-2.5 m3-body-medium"
+                  >
+                    {forgotError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={forgotBusy}
+                    onClick={() => setShowForgotDialog(false)}
+                    data-testid="pin-forgot-cancel-button"
+                    className="m3-label-large text-on-surface-variant px-4 h-12 rounded-full m3-state disabled:opacity-45"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={forgotBusy || !isOnline}
+                    onClick={async () => {
+                      setForgotBusy(true);
+                      setForgotError(null);
+                      try {
+                        const res = await recoverPinWithGoogle();
+                        if (res.ok) {
+                          setShowForgotDialog(false);
+                        } else {
+                          setForgotError(res.errorMessage ?? 'Verifikasi Google gagal.');
+                        }
+                      } finally {
+                        setForgotBusy(false);
+                      }
+                    }}
+                    data-testid="pin-forgot-google-verify-button"
+                    className="m3-label-large bg-primary text-on-primary px-5 h-12 rounded-full inline-flex items-center gap-2 m3-state disabled:opacity-45"
+                  >
+                    <MaterialIcon name={forgotBusy ? 'sync' : 'verified_user'} className="text-[18px]" />
+                    <span>{forgotBusy ? 'Memverifikasi…' : 'Verifikasi Google'}</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="m3-body-medium text-on-surface-variant">
+                  Akun Google belum tertaut di perangkat ini, sehingga pemulihan PIN lewat
+                  verifikasi Google belum tersedia. Pemulihan PIN hanya dapat memverifikasi akun
+                  Google yang sudah ditautkan sebelumnya di menu Profil.
+                </p>
+                <div className="flex items-center justify-end pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotDialog(false)}
+                    data-testid="pin-forgot-close-button"
+                    className="m3-label-large bg-primary text-on-primary px-5 h-12 rounded-full m3-state"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -113,6 +113,8 @@ export const db = new DiaryDatabase();
 
 export const META_KEYS = {
   PIN_HASH: 'pin_hash',
+  PIN_ENABLED: 'pin_enabled',
+  AUTO_LOCK_TIMEOUT: 'auto_lock_timeout',
   PIN_FAILED_ATTEMPTS: 'pin_failed_attempts',
   PIN_COOLDOWN_UNTIL: 'pin_cooldown_until',
   LAST_BACKGROUND_AT: 'last_background_at',

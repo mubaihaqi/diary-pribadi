@@ -43,8 +43,13 @@ import {
   requestGoogleAccessToken,
   revokeAndClearAccessToken,
 } from '../google/gisAuth';
-import { downloadDriveMediaBlob, GoogleApiError } from '../google/driveSheetsService';
 import {
+  downloadDriveMediaBlob,
+  fetchGoogleUserProfile,
+  GoogleApiError,
+} from '../google/driveSheetsService';
+import {
+  enqueueSettingSync,
   initializeGoogleConnection,
   pushPinHashToRemoteSettings,
   runFullSync,
@@ -52,9 +57,12 @@ import {
 } from '../sync/syncEngine';
 import { hashPin, verifyPin } from '../utils/pinCrypto';
 import {
+  getAutoLockOption,
   getCooldownRemainingSeconds,
+  parseAutoLockTimeout,
   registerFailedPinAttempt,
   shouldAutoLock,
+  type AutoLockTimeoutOption,
 } from '../utils/pinLockPolicy';
 import { getTodayIsoDate } from '../utils/tanggal';
 
@@ -88,6 +96,8 @@ export interface SnackbarState {
 interface AppState {
   authStage: AuthStage;
   pinHash: string | null;
+  pinEnabled: boolean;
+  autoLockTimeout: AutoLockTimeoutOption;
   failedAttempts: number;
   cooldownUntil: number;
   lastBackgroundAt: number | null;
@@ -135,11 +145,13 @@ interface AppState {
     currentPin: string,
     newPin: string,
   ) => Promise<{ ok: boolean; errorMessage?: string }>;
+  disablePin: (currentPin: string) => Promise<{ ok: boolean; errorMessage?: string }>;
+  setAutoLockTimeout: (timeout: AutoLockTimeoutOption) => Promise<void>;
   submitPin: (pin: string) => Promise<{ ok: boolean; errorMessage?: string }>;
   lockApp: () => void;
   recordBackgroundTime: () => Promise<void>;
   checkAutoLockOnForeground: () => Promise<void>;
-  resetLocalPinForTesting: () => Promise<void>;
+  recoverPinWithGoogle: () => Promise<{ ok: boolean; errorMessage?: string }>;
 
   loadNotes: () => Promise<void>;
   saveCatatanLocal: (input: SaveCatatanInput) => Promise<CatatanRecord>;
@@ -209,6 +221,8 @@ function writeBackgroundFallback(ts: number | null): void {
 export const useAppStore = create<AppState>((set, get) => ({
   authStage: 'loading',
   pinHash: null,
+  pinEnabled: false,
+  autoLockTimeout: '5m',
   failedAttempts: 0,
   cooldownUntil: 0,
   lastBackgroundAt: null,
@@ -246,6 +260,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const [
         storedPinHash,
+        storedPinEnabled,
+        storedAutoLock,
         storedAttempts,
         storedCooldown,
         googleConn,
@@ -259,6 +275,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         outboxCount,
       ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
+        getMetaValue(META_KEYS.PIN_ENABLED),
+        getMetaValue(META_KEYS.AUTO_LOCK_TIMEOUT),
         getMetaValue(META_KEYS.PIN_FAILED_ATTEMPTS),
         getMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL),
         getMetaValue(META_KEYS.GOOGLE_CONNECTED),
@@ -277,6 +295,14 @@ export const useAppStore = create<AppState>((set, get) => ({
           ? storedTheme
           : 'light';
 
+      const resolvedPinEnabled =
+        storedPinEnabled === 'true'
+          ? true
+          : storedPinEnabled === 'false'
+            ? false
+            : Boolean(storedPinHash);
+      const resolvedAutoLock = parseAutoLockTimeout(storedAutoLock);
+
       const failedAttempts = storedAttempts ? Number.parseInt(storedAttempts, 10) || 0 : 0;
       const cooldownUntil = storedCooldown ? Number.parseInt(storedCooldown, 10) || 0 : 0;
 
@@ -294,14 +320,18 @@ export const useAppStore = create<AppState>((set, get) => ({
             ? 'tersinkron'
             : 'perlu-login';
 
-      const nextAuthStage: AuthStage = storedPinHash
-        ? 'locked'
+      const nextAuthStage: AuthStage = resolvedPinEnabled
+        ? storedPinHash
+          ? 'locked'
+          : 'setup-pin'
         : isGoogleConnected || onboardingSkipped === 'true'
-          ? 'setup-pin'
+          ? 'unlocked'
           : 'onboarding';
 
       set({
         pinHash: storedPinHash,
+        pinEnabled: resolvedPinEnabled,
+        autoLockTimeout: resolvedAutoLock,
         failedAttempts,
         cooldownUntil: activeCooldownUntil,
         googleConnected: isGoogleConnected,
@@ -320,6 +350,13 @@ export const useAppStore = create<AppState>((set, get) => ({
           : 'Akun Google belum terhubung.',
         authStage: nextAuthStage,
       });
+
+      if (nextAuthStage === 'unlocked') {
+        await get().loadNotes();
+        if (isGoogleConnected && getActiveAccessToken()) {
+          void get().syncNow();
+        }
+      }
     } catch {
       set({
         authStage: 'onboarding',
@@ -328,8 +365,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   skipOnboardingLocal: async () => {
-    await setMetaValue(META_KEYS.ONBOARDING_SKIPPED, 'true');
-    set({ authStage: 'setup-pin' });
+    await Promise.all([
+      setMetaValue(META_KEYS.ONBOARDING_SKIPPED, 'true'),
+      setMetaValue(META_KEYS.PIN_ENABLED, 'false'),
+    ]);
+    set({
+      pinEnabled: false,
+      authStage: 'unlocked',
+      snackbar: {
+        message: 'Selamat datang di Mindnotes! Kunci PIN dapat diaktifkan kapan saja di Profil.',
+      },
+    });
+    await get().loadNotes();
   },
 
   connectGoogleAccount: async (options) => {
@@ -353,8 +400,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     const localPinHash = get().pinHash;
 
     if (conn.remotePinHash) {
-      await setMetaValue(META_KEYS.PIN_HASH, conn.remotePinHash);
-      set({ pinHash: conn.remotePinHash });
+      await Promise.all([
+        setMetaValue(META_KEYS.PIN_HASH, conn.remotePinHash),
+        setMetaValue(META_KEYS.PIN_ENABLED, 'true'),
+      ]);
+      set({ pinHash: conn.remotePinHash, pinEnabled: true });
 
       await get().syncNow({ manual: true });
 
@@ -362,7 +412,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({
           authStage: 'locked',
           snackbar: {
-            message: 'Akun Google terhubung. Masukkan PIN 6 angka untuk membuka diary.',
+            message: 'Akun Google terhubung. Masukkan PIN 6 angka untuk membuka Mindnotes.',
           },
         });
       } else {
@@ -376,10 +426,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     // Belum ada pin_hash di Google Sheets
-    if (localPinHash) {
+    if (localPinHash && get().pinEnabled) {
       await pushPinHashToRemoteSettings(accessToken, localPinHash);
       await get().syncNow({ manual: true });
       set({
+        authStage: 'unlocked',
         snackbar: {
           message: 'Akun Google terhubung dan catatan lokal mulai disinkronkan.',
         },
@@ -387,15 +438,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       return;
     }
 
-    // Perangkat baru pertama kali: atur PIN 6 angka setelah login Google
+    // Kunci PIN bersifat opsional: langsung buka aplikasi setelah login Google
+    await setMetaValue(META_KEYS.PIN_ENABLED, 'false');
     set({
-      authStage: 'setup-pin',
-      syncStatus: 'tersinkron',
-      syncMessage: 'Akun Google siap. Buat PIN 6 angka.',
+      pinEnabled: false,
+      authStage: 'unlocked',
       snackbar: {
-        message: 'Akun Google terhubung. Sekarang buat PIN 6 angka.',
+        message: 'Akun Google terhubung. Aktifkan Kunci PIN di Profil bila diperlukan.',
       },
     });
+    await get().syncNow({ manual: true });
   },
 
   refreshGoogleSessionAndSync: async () => {
@@ -471,6 +523,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       lastSyncAt,
       spreadsheetId,
       pinHash: result.syncedPinHash ?? state.pinHash,
+      pinEnabled: result.syncedPinHash ? true : state.pinEnabled,
       mediaUploadProgress: {},
       mediaVersion: state.mediaVersion + 1,
     }));
@@ -509,6 +562,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const hashed = await hashPin(pin);
     await Promise.all([
       setMetaValue(META_KEYS.PIN_HASH, hashed),
+      setMetaValue(META_KEYS.PIN_ENABLED, 'true'),
       setMetaValue(META_KEYS.PIN_FAILED_ATTEMPTS, '0'),
       deleteMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL),
       deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT),
@@ -517,27 +571,32 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     set({
       pinHash: hashed,
+      pinEnabled: true,
       failedAttempts: 0,
       cooldownUntil: 0,
       lastBackgroundAt: null,
       authStage: 'unlocked',
-      snackbar: { message: 'PIN 6 angka berhasil disimpan.' },
+      snackbar: { message: 'Kunci PIN 6 angka aktif dan tersimpan.' },
     });
 
     const token = getActiveAccessToken();
-    if (get().googleConnected && token) {
-      try {
-        await pushPinHashToRemoteSettings(token, hashed);
-        await get().syncNow({ manual: true });
-      } catch {
-        // Jika gagal sementara, tetap aman secara lokal
+    if (get().googleConnected) {
+      if (token && get().isOnline) {
+        try {
+          await pushPinHashToRemoteSettings(token, hashed);
+          await get().syncNow({ manual: true });
+        } catch {
+          await enqueueSettingSync('pin_hash', hashed);
+        }
+      } else {
+        await enqueueSettingSync('pin_hash', hashed);
       }
     }
     await get().loadNotes();
   },
 
   changePin: async (currentPin: string, newPin: string) => {
-    const { pinHash, googleConnected } = get();
+    const { pinHash, googleConnected, isOnline } = get();
     if (!/^\d{6}$/.test(newPin)) {
       return { ok: false, errorMessage: 'PIN baru harus terdiri dari tepat 6 angka.' };
     }
@@ -551,27 +610,89 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     const hashed = await hashPin(newPin);
-    await setMetaValue(META_KEYS.PIN_HASH, hashed);
+    await Promise.all([
+      setMetaValue(META_KEYS.PIN_HASH, hashed),
+      setMetaValue(META_KEYS.PIN_ENABLED, 'true'),
+    ]);
     set({
       pinHash: hashed,
+      pinEnabled: true,
       snackbar: { message: 'PIN 6 angka berhasil diperbarui.' },
     });
 
     const token = getActiveAccessToken();
-    if (googleConnected && token) {
-      try {
-        await pushPinHashToRemoteSettings(token, hashed);
-      } catch {
-        set({
-          snackbar: {
-            message:
-              'PIN lokal diperbarui. Sinkronkan sesi Google untuk memperbarui PIN di perangkat lain.',
-          },
-        });
+    if (googleConnected) {
+      if (token && isOnline) {
+        try {
+          await pushPinHashToRemoteSettings(token, hashed);
+        } catch {
+          await enqueueSettingSync('pin_hash', hashed);
+          set({
+            snackbar: {
+              message:
+                'PIN lokal diperbarui. Perubahan PIN masuk antrean sinkronisasi Google.',
+            },
+          });
+        }
+      } else {
+        await enqueueSettingSync('pin_hash', hashed);
       }
     }
 
     return { ok: true };
+  },
+
+  disablePin: async (currentPin: string) => {
+    const { pinHash, googleConnected, isOnline } = get();
+    if (pinHash) {
+      const isMatch = await verifyPin(currentPin, pinHash);
+      if (!isMatch) {
+        return { ok: false, errorMessage: 'PIN saat ini tidak sesuai.' };
+      }
+    }
+
+    await Promise.all([
+      deleteMetaValue(META_KEYS.PIN_HASH),
+      setMetaValue(META_KEYS.PIN_ENABLED, 'false'),
+      setMetaValue(META_KEYS.PIN_FAILED_ATTEMPTS, '0'),
+      deleteMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL),
+      deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT),
+    ]);
+    writeBackgroundFallback(null);
+
+    set({
+      pinHash: null,
+      pinEnabled: false,
+      failedAttempts: 0,
+      cooldownUntil: 0,
+      lastBackgroundAt: null,
+      snackbar: { message: 'Kunci PIN dinonaktifkan.' },
+    });
+
+    const token = getActiveAccessToken();
+    if (googleConnected) {
+      if (token && isOnline) {
+        try {
+          await pushPinHashToRemoteSettings(token, '');
+          await get().syncNow({ manual: true });
+        } catch {
+          await enqueueSettingSync('pin_hash', '');
+        }
+      } else {
+        await enqueueSettingSync('pin_hash', '');
+      }
+    }
+
+    return { ok: true };
+  },
+
+  setAutoLockTimeout: async (timeout) => {
+    await setMetaValue(META_KEYS.AUTO_LOCK_TIMEOUT, timeout);
+    const label = getAutoLockOption(timeout).label;
+    set({
+      autoLockTimeout: timeout,
+      snackbar: { message: `Penguncian otomatis diatur ke: ${label}.` },
+    });
   },
 
   submitPin: async (pin: string) => {
@@ -641,8 +762,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   lockApp: () => {
-    const { pinHash } = get();
-    if (!pinHash) return;
+    const { pinEnabled, pinHash } = get();
+    if (!pinEnabled || !pinHash) return;
     writeBackgroundFallback(null);
     set({
       authStage: 'locked',
@@ -651,8 +772,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   recordBackgroundTime: async () => {
-    const { authStage, pinHash } = get();
-    if (!pinHash || authStage !== 'unlocked') return;
+    const { authStage, pinEnabled, pinHash, autoLockTimeout } = get();
+    if (!pinEnabled || !pinHash || authStage !== 'unlocked') return;
+    if (autoLockTimeout === 'tidak-pernah') return;
     const now = Date.now();
     writeBackgroundFallback(now);
     set({ lastBackgroundAt: now });
@@ -664,8 +786,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   checkAutoLockOnForeground: async () => {
-    const { authStage, pinHash, lastBackgroundAt } = get();
-    if (!pinHash || authStage !== 'unlocked') return;
+    const { authStage, pinEnabled, pinHash, lastBackgroundAt, autoLockTimeout } = get();
+    if (!pinEnabled || !pinHash || authStage !== 'unlocked') return;
 
     let bgAt = lastBackgroundAt ?? readBackgroundFallback();
     if (bgAt === null) {
@@ -676,13 +798,18 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
     }
 
-    if (shouldAutoLock(bgAt, Date.now())) {
+    if (shouldAutoLock(bgAt, Date.now(), autoLockTimeout)) {
       writeBackgroundFallback(null);
       await deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT);
       set({
         authStage: 'locked',
         lastBackgroundAt: null,
-        snackbar: { message: 'Aplikasi dikunci otomatis setelah 5 menit tidak aktif.' },
+        snackbar: {
+          message:
+            autoLockTimeout === 'segera'
+              ? 'Aplikasi dikunci otomatis.'
+              : 'Aplikasi dikunci otomatis setelah tidak aktif.',
+        },
       });
       return;
     }
@@ -692,22 +819,67 @@ export const useAppStore = create<AppState>((set, get) => ({
     await deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT);
   },
 
-  resetLocalPinForTesting: async () => {
-    await Promise.all([
-      deleteMetaValue(META_KEYS.PIN_HASH),
-      deleteMetaValue(META_KEYS.PIN_FAILED_ATTEMPTS),
-      deleteMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL),
-      deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT),
-    ]);
-    writeBackgroundFallback(null);
-    set({
-      pinHash: null,
-      failedAttempts: 0,
-      cooldownUntil: 0,
-      lastBackgroundAt: null,
-      authStage: 'setup-pin',
-      snackbar: { message: 'PIN lokal direset. Silakan buat PIN 6 angka baru.' },
-    });
+  recoverPinWithGoogle: async () => {
+    const { googleConnected, googleEmail, isOnline } = get();
+    if (!googleConnected) {
+      return {
+        ok: false,
+        errorMessage:
+          'Akun Google belum tertaut di perangkat ini. Pemulihan PIN lewat Google hanya tersedia bila sinkronisasi Google sudah aktif sebelumnya.',
+      };
+    }
+    if (!isOnline) {
+      return {
+        ok: false,
+        errorMessage: 'Koneksi internet diperlukan untuk memverifikasi akun Google.',
+      };
+    }
+
+    try {
+      const accessToken = await requestGoogleAccessToken({
+        prompt: 'select_account',
+        loginHint: googleEmail || undefined,
+      });
+      const profile = await fetchGoogleUserProfile(accessToken);
+      if (
+        googleEmail &&
+        profile.email &&
+        profile.email.toLocaleLowerCase() !== googleEmail.toLocaleLowerCase()
+      ) {
+        return {
+          ok: false,
+          errorMessage: `Akun Google (${profile.email}) tidak sesuai dengan akun yang tertaut (${googleEmail}).`,
+        };
+      }
+
+      await Promise.all([
+        deleteMetaValue(META_KEYS.PIN_HASH),
+        setMetaValue(META_KEYS.PIN_ENABLED, 'true'),
+        setMetaValue(META_KEYS.PIN_FAILED_ATTEMPTS, '0'),
+        deleteMetaValue(META_KEYS.PIN_COOLDOWN_UNTIL),
+        deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT),
+      ]);
+      writeBackgroundFallback(null);
+
+      set({
+        pinHash: null,
+        pinEnabled: true,
+        failedAttempts: 0,
+        cooldownUntil: 0,
+        lastBackgroundAt: null,
+        authStage: 'setup-pin',
+        snackbar: {
+          message: 'Akun Google terverifikasi. Silakan buat PIN 6 angka baru.',
+        },
+      });
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        errorMessage:
+          err instanceof Error ? err.message : 'Verifikasi Google gagal. Silakan coba lagi.',
+      };
+    }
   },
 
   loadNotes: async () => {
