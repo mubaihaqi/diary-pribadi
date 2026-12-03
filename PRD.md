@@ -1,7 +1,7 @@
-# PRD — Aplikasi Diary Pribadi (Offline-First PWA)
+# PRD — Aplikasi Mindnotes (Offline-First PWA)
 
 ## 1. Ringkasan & Tujuan Produk
-Membangun aplikasi *Diary Pribadi* berbasis **Progressive Web App (PWA)** yang sepenuhnya berjalan di sisi klien (*zero-backend*) untuk digunakan secara nyaman di **HP Android** dan **Tablet Android** (melalui Google Chrome, serta tetap dapat diakses/diuji di browser desktop).
+Membangun aplikasi *Mindnotes* berbasis **Progressive Web App (PWA)** yang sepenuhnya berjalan di sisi klien (*zero-backend*) untuk digunakan secara nyaman di **HP Android** dan **Tablet Android** (melalui Google Chrome, serta tetap dapat diakses/diuji di browser desktop).
 
 Tujuan utamanya:
 * Memberikan ruang jurnal pribadi yang cepat, tenang, dan privat dengan dukungan penuh mode *offline* (*local-first*).
@@ -99,7 +99,7 @@ Aplikasi ini **100% frontend** (tidak menggunakan Supabase, Firebase, backend se
 ---
 
 ## 6. Struktur Penyimpanan Google Sheets & Google Drive
-* **Google Drive:** Folder utama aplikasi (misalnya `Diary Pribadi`) dengan subfolder terstruktur untuk **foto**, **audio**, dan **profil** (serta *spreadsheet* aplikasi di dalamnya).
+* **Google Drive:** Folder utama aplikasi (`Mindnotes`, atau `Diary Pribadi` untuk akun lama) dengan subfolder terstruktur untuk **foto**, **audio**, dan **profil** (serta *spreadsheet* aplikasi di dalamnya).
 * **Google Sheets:** *Spreadsheet* aplikasi memuat *sheet* terstruktur untuk:
   * **Catatan (`notes`):** Identitas catatan, waktu buat/ubah, tanggal catatan, kategori (`Lihat` | `Dengar` | `Tulis` | `Makan`), judul, konten, metadata lampiran, dan status (*soft delete* / aktif).
   * **Media (`media`):** Metadata lampiran (tipe gambar/audio, ID berkas Drive, nama/ukuran/MIME, relasi ke catatan, dan status unggah).

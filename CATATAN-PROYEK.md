@@ -1,4 +1,4 @@
-# CATATAN-PROYEK — Diary Pribadi
+# CATATAN-PROYEK — Mindnotes
 
 AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap tahap.
 
@@ -11,7 +11,7 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
   - Google Sheets: penyimpanan data terstruktur catatan, pengaturan/metadata, dan status/indeks media.
   - Google Drive: penyimpanan berkas lampiran (foto/gambar, rekaman audio/file audio, dan foto profil) dalam folder khusus aplikasi.
   - Google Calendar: baca saja (*read-only*) dari kalender utama untuk menampilkan agenda hari ini dan besok.
-- **Akun Google utama:** `justnuqthoh@gmail.com` (didaftarkan sebagai *Test user* pada OAuth Consent Screen saat mode Testing).
+- **Akun Google utama:** `justnuqthoh@gmail.com` (didaftarkan sebagai *Test user* pada OAuth Consent Screen saat mode Testing, dan bisa ditambah hingga 100 email Gmail teman).
 - **Kunci keamanan aplikasi:** **PIN 6 angka** (disimpan dalam bentuk *hash* kriptografis di *sheet* `settings` agar konsisten di HP dan tablet Android, serta di-cache secara aman untuk akses offline, dengan *auto-lock* setelah 5 menit di latar belakang dan pemulihan via Login Google).
 - **Tampilan UI:** Material Design 3, nuansa pastel lembut, **tema gelap pastel sebagai default**, dengan dukungan tema terang pastel dan mode ikut sistem. Rincian lengkap di `DESAIN.md`.
 - **Fitur inti & tambahan yang sudah masuk:** Multi-catatan per hari, kategori catatan (`Lihat`, `Dengar`, `Tulis`, `Makan`), pencarian offline (judul, isi teks polos, kategori, rentang tanggal), lampiran gambar & audio, dikte suara bahasa Indonesia, widget motivasi & jadwal kalender, serta ekspor dan impor cadangan (ZIP / JSON / Markdown).
@@ -42,9 +42,9 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 ## Alamat penting
 
 - Repositori GitHub: https://github.com/mubaihaqi/diary-pribadi
-- Alamat Vercel (produksi): https://diary-pribadi-hjaeqss.vercel.app
+- Alamat Vercel (produksi): https://diary-pribadi-hjaeqss.vercel.app (dapat diubah menjadi `https://mindnotes-...vercel.app` lewat Vercel Settings → Domains)
 - Google Cloud project: `diary-pribadi` (`VITE_GOOGLE_CLIENT_ID`: `287567383459-su4m4ioh88r6n8nhgpia0i261a6kuskc.apps.googleusercontent.com`)
-- Spreadsheet "Diary Pribadi": `Diary_Pribadi_DB` di folder Drive `Diary Pribadi` (dibuat otomatis saat login pertama)
+- Spreadsheet "Mindnotes": `Mindnotes_DB` di folder Drive `Mindnotes` (akun lama tetap mengenali `Diary_Pribadi_DB` di folder `Diary Pribadi`)
 
 ## Keputusan dan perubahan selama pengerjaan
 
@@ -68,3 +68,4 @@ Status: `Belum` / `Sedang dikerjakan` / `Selesai dan lolos uji`.
 Setelah menguji **Ekspor/Impor Cadangan (.json)**, **Tema tampilan**, dan **Ganti PIN** di `https://diary-pribadi-hjaeqss.vercel.app` lewat Chrome HP/tablet Android, lanjutkan ke **Tahap 7 — Uji menyeluruh, pengamanan, dokumentasi (`PANDUAN.md` & `README.md`), dan finalisasi rilis**.
 
 - `2026-12-02` | Redesign bersih + palet referensi 2, dock bulat, kategori dinonaktifkan sementara (`src/config/fitur.ts`), Kalender Mood, Statistik Mood, Catatan dari Acara, Rekap Mingguan Sheets (tombol di Profil). Semua fungsi penyimpanan/sinkron/PIN/editor/lampiran/backup/Sampah tetap.
+- `2026-12-03` | Koleksi/Tag dinamis, Auto-Set Tag, Glassmorphism Kartu, Fix Virtual Keyboard Mobile, dan Rebranding ke Mindnotes | Menambah integrasi tag koleksi (1 catatan = maks. 1 tag) beserta auto-set tag dari filter aktif Beranda, memfokuskan efek glassmorphism pada `CatatanCard.tsx` di atas latar `#F7FBFA`, menambahkan hook `useVisualViewport` + `interactive-widget=resizes-content` untuk menangani keyboard virtual mobile, mengganti seluruh teks/metadata/aset ikon PWA (`auto_stories`) ke **Mindnotes**, serta menjaga kompatibilitas mundur folder Drive lama (`Diary Pribadi` / `Diary_Pribadi_DB`) dan cadangan `.json` lama.

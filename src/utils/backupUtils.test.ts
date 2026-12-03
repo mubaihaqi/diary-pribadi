@@ -44,7 +44,16 @@ describe('buildBackupPayload', () => {
 
   it('membuat nama file dengan format tanggal YYYY-MM-DD', () => {
     const filename = createBackupFilename(new Date('2026-12-02T10:00:00+07:00'));
-    expect(filename).toBe('diary-pribadi-cadangan-2026-12-02.json');
+    expect(filename).toBe('mindnotes-cadangan-2026-12-02.json');
+  });
+
+  it('tetap menerima berkas cadangan lama berlabel diary-pribadi', () => {
+    const legacy = {
+      ...buildBackupPayload([makeSampleNote()]),
+      app: 'diary-pribadi',
+    };
+    const res = parseAndValidateBackupJson(JSON.stringify(legacy));
+    expect(res.ok).toBe(true);
   });
 });
 

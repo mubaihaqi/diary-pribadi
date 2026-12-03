@@ -1,4 +1,4 @@
-# DESAIN — Sistem Desain Diary Pribadi (Material Design 3)
+# DESAIN — Sistem Desain Mindnotes (Material Design 3)
 
 Wajib diikuti untuk semua tampilan. Semua warna, permukaan, bentuk, dan tipografi hidup di satu tempat (`src/theme/`) sebagai variabel CSS dan konfigurasi tema/Tailwind. Komponen **tidak boleh** memakai nilai warna hex mentah atau ukuran sembarang secara langsung di luar token tema.
 

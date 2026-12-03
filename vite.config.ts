@@ -16,9 +16,9 @@ export default defineConfig({
         'icons/apple-touch-icon.png',
       ],
       manifest: {
-        name: 'Diary Pribadi',
-        short_name: 'Diary Pribadi',
-        description: 'Jurnal pribadi offline-first dengan nuansa tenang dan kunci PIN 6 angka.',
+        name: 'Mindnotes',
+        short_name: 'Mindnotes',
+        description: 'Mindnotes — jurnal pribadi offline-first dengan nuansa tenang dan kunci PIN 6 angka.',
         theme_color: '#F7FBFA',
         background_color: '#F7FBFA',
         display: 'standalone',

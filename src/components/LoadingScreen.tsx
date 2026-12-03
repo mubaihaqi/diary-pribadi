@@ -5,7 +5,7 @@ export function LoadingScreen() {
     <main
       className="sketch-page min-h-dvh w-full text-on-surface flex flex-col items-center justify-center px-6 py-10"
       aria-busy="true"
-      aria-label="Memuat Diary Pribadi"
+      aria-label="Memuat Mindnotes"
     >
       <div className="w-full max-w-sm flex flex-col items-center gap-6">
         <div
@@ -16,7 +16,7 @@ export function LoadingScreen() {
         </div>
 
         <div className="text-center space-y-1">
-          <h1 className="text-[22px] leading-[28px] font-semibold text-on-surface">Diary Pribadi</h1>
+          <h1 className="text-[22px] leading-[28px] font-semibold text-on-surface">Mindnotes</h1>
           <p className="m3-body-medium text-on-surface-variant">Menyiapkan ruang catatanmu…</p>
         </div>
 

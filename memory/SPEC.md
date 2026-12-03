@@ -1,7 +1,7 @@
-# Diary Pribadi — Living Spec
+# Mindnotes — Living Spec
 
 ## Tujuan
-Diary Pribadi adalah PWA offline-first untuk menulis, mencari, mengedit, menghapus, memulihkan, mengekspor, dan menyinkronkan catatan pribadi.
+Mindnotes adalah PWA offline-first untuk menulis, mencari, mengedit, menghapus, memulihkan, mengekspor, dan menyinkronkan catatan pribadi.
 
 ## Data dan fungsi yang dipertahankan
 - Catatan dan lampiran disimpan lokal melalui Dexie; perubahan masuk antrean outbox.

@@ -130,7 +130,7 @@ export function PinLockScreen() {
 
   const subtitleText = isSetup
     ? setupStep === 'create'
-      ? 'PIN digunakan untuk menjaga jurnal pribadimu tetap aman.'
+      ? 'PIN digunakan untuk menjaga jurnalmu tetap aman.'
       : 'Masukkan kembali 6 angka PIN yang sama.'
     : `${dapatkanSapaan()}, buka diarimu dengan PIN.`;
 
@@ -141,7 +141,7 @@ export function PinLockScreen() {
           <MaterialIcon name={isSetup ? 'lock_open' : 'lock'} />
         </div>
         <div className="space-y-1">
-          <p className="m3-label-medium text-primary tracking-wide uppercase">Diary Pribadi</p>
+          <p className="m3-label-medium text-primary tracking-wide uppercase">Mindnotes</p>
           <h1 className="text-[24px] leading-[30px] font-semibold tracking-tight text-on-surface">
             {titleText}
           </h1>

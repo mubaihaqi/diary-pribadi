@@ -12,7 +12,8 @@ import type { CatatanRecord } from '../db/database';
 import { extractPlainText, sanitizeCatatanHtml } from './catatanHelpers';
 
 export const BACKUP_FORMAT_VERSION = 1;
-export const BACKUP_APP_ID = 'diary-pribadi';
+export const BACKUP_APP_ID = 'mindnotes';
+const ACCEPTED_BACKUP_APP_IDS = new Set([BACKUP_APP_ID, 'diary-pribadi']);
 export const MAX_BACKUP_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
 const RawImportedNoteSchema = z.object({
@@ -96,7 +97,7 @@ export function createBackupFilename(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
-  return `diary-pribadi-cadangan-${y}-${m}-${d}.json`;
+  return `mindnotes-cadangan-${y}-${m}-${d}.json`;
 }
 
 /**
@@ -142,15 +143,15 @@ export function parseAndValidateBackupJson(
     return {
       ok: false,
       errorMessage:
-        'Struktur berkas cadangan tidak dikenali. Pastikan berkas berasal dari Ekspor Cadangan Diary Pribadi (.json).',
+        'Struktur berkas cadangan tidak dikenali. Pastikan berkas berasal dari Ekspor Cadangan Mindnotes (.json).',
     };
   }
 
   const envelope = envelopeCheck.data;
-  if (envelope.app !== undefined && envelope.app !== BACKUP_APP_ID) {
+  if (envelope.app !== undefined && !ACCEPTED_BACKUP_APP_IDS.has(envelope.app)) {
     return {
       ok: false,
-      errorMessage: `Berkas cadangan berasal dari aplikasi lain ("${envelope.app}"), bukan Diary Pribadi.`,
+      errorMessage: `Berkas cadangan berasal dari aplikasi lain ("${envelope.app}"), bukan Mindnotes.`,
     };
   }
 

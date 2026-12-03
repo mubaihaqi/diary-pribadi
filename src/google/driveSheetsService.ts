@@ -14,8 +14,10 @@ const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 const MULTIPART_THRESHOLD_BYTES = 1_500_000;
 const RESUMABLE_CHUNK_BYTES = 512 * 1024;
 
-export const ROOT_FOLDER_NAME = 'Diary Pribadi';
-export const SPREADSHEET_NAME = 'Diary_Pribadi_DB';
+export const ROOT_FOLDER_NAME = 'Mindnotes';
+export const LEGACY_ROOT_FOLDER_NAME = 'Diary Pribadi';
+export const SPREADSHEET_NAME = 'Mindnotes_DB';
+export const LEGACY_SPREADSHEET_NAME = 'Diary_Pribadi_DB';
 export const SUBFOLDER_NAMES = {
   foto: 'foto',
   audio: 'audio',
@@ -138,7 +140,7 @@ export async function fetchGoogleUserProfile(accessToken: string): Promise<Googl
 
   return {
     email: data.user?.emailAddress ?? '',
-    name: data.user?.displayName ?? 'Pengguna Diary Pribadi',
+    name: data.user?.displayName ?? 'Pengguna Mindnotes',
     photoUrl: data.user?.photoLink ?? '',
   };
 }
@@ -208,7 +210,8 @@ async function ensureDriveFolder(
   accessToken: string,
   name: string,
   parentId?: string,
-  cachedId?: string | null
+  cachedId?: string | null,
+  legacyName?: string
 ): Promise<string> {
   if (cachedId && (await verifyDriveItemExists(accessToken, cachedId))) {
     return cachedId;
@@ -219,6 +222,14 @@ async function ensureDriveFolder(
     parentId,
   });
   if (existing) return existing;
+  if (legacyName) {
+    const legacyExisting = await findDriveItem(accessToken, {
+      name: legacyName,
+      mimeType: 'application/vnd.google-apps.folder',
+      parentId,
+    });
+    if (legacyExisting) return legacyExisting;
+  }
   return createDriveFolder(accessToken, name, parentId);
 }
 
@@ -306,7 +317,8 @@ export async function ensureDriveAndSpreadsheetWorkspace(
     accessToken,
     ROOT_FOLDER_NAME,
     undefined,
-    cached?.rootFolderId
+    cached?.rootFolderId,
+    LEGACY_ROOT_FOLDER_NAME
   );
 
   const [fotoFolderId, audioFolderId, profilFolderId] = await Promise.all([
@@ -318,11 +330,16 @@ export async function ensureDriveAndSpreadsheetWorkspace(
   let spreadsheetId =
     cached?.spreadsheetId && (await verifyDriveItemExists(accessToken, cached.spreadsheetId))
       ? cached.spreadsheetId
-      : await findDriveItem(accessToken, {
+      : (await findDriveItem(accessToken, {
           name: SPREADSHEET_NAME,
           mimeType: 'application/vnd.google-apps.spreadsheet',
           parentId: rootFolderId,
-        });
+        })) ??
+        (await findDriveItem(accessToken, {
+          name: LEGACY_SPREADSHEET_NAME,
+          mimeType: 'application/vnd.google-apps.spreadsheet',
+          parentId: rootFolderId,
+        }));
 
   if (!spreadsheetId) {
     const createdSpreadsheet = await googleFetch<{ spreadsheetId: string }>(
@@ -342,7 +359,7 @@ export async function ensureDriveAndSpreadsheetWorkspace(
     );
     spreadsheetId = createdSpreadsheet.spreadsheetId;
 
-    // Pindahkan spreadsheet ke dalam folder utama Diary Pribadi
+    // Pindahkan spreadsheet ke dalam folder utama Mindnotes
     const fileParents = await googleFetch<{ parents?: string[] }>(
       `${DRIVE_API_BASE}/files/${encodeURIComponent(spreadsheetId)}?fields=parents`,
       accessToken

@@ -42,8 +42,8 @@ Gunakan daftar ini untuk menguji aplikasi **langsung di alamat Vercel** (HTTPS),
 
 ## Tahap 3 — Login Google dan sinkronisasi Sheets / PIN
 
-- [ ] Login dengan Google (`justnuqthoh@gmail.com`) berhasil (peringatan aplikasi belum diverifikasi pada mode Testing dapat dilewati lewat *Lanjutan / Advanced* → *Lanjutkan ke Diary Pribadi*).
-- [ ] Di Google Drive muncul folder khusus aplikasi beserta spreadsheet catatan (`Diary Pribadi` / `Diary_Pribadi_DB`) dengan *sheet* yang sesuai.
+- [ ] Login dengan Google (`justnuqthoh@gmail.com`) berhasil (peringatan aplikasi belum diverifikasi pada mode Testing dapat dilewati lewat *Lanjutan / Advanced* → *Lanjutkan ke Mindnotes*).
+- [ ] Di Google Drive muncul folder khusus aplikasi beserta spreadsheet catatan (`Mindnotes` / `Mindnotes_DB`, atau `Diary Pribadi` / `Diary_Pribadi_DB` untuk akun lama) dengan *sheet* yang sesuai.
 - [ ] Catatan yang dibuat di HP tersinkron dan muncul di *sheet* catatan pada Google Sheets.
 - [ ] Membuka aplikasi di tablet, login Google lalu memasukkan PIN 6 angka yang sama: catatan dari HP muncul dan PIN selaras.
 - [ ] Aktifkan mode pesawat → tulis/ubah catatan → matikan mode pesawat: status berubah menjadi *Tersinkron* dan perubahan masuk ke Google Sheets.

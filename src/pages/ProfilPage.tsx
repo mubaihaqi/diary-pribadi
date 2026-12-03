@@ -161,10 +161,10 @@ export function ProfilPage() {
       icon: 'info',
       badgeClass: 'bg-surface-container text-on-surface-variant',
       title: 'Tentang aplikasi',
-      subtitle: `Diary Pribadi · Versi 0.6.0 (${catatanList.length} catatan aktif, ${sampahList.length} di Sampah)`,
+      subtitle: `Mindnotes · Versi 0.6.0 (${catatanList.length} catatan aktif, ${sampahList.length} di Sampah)`,
       onClick: () =>
         showSnackbar(
-          'Diary Pribadi · Offline-first dengan sinkronisasi Google Drive & cadangan lokal JSON.',
+          'Mindnotes · Offline-first dengan sinkronisasi Google Drive & cadangan lokal JSON.',
         ),
     },
   ];
@@ -188,7 +188,7 @@ export function ProfilPage() {
           </div>
           <div className="space-y-0.5 min-w-0">
             <h2 className="text-[20px] leading-[26px] font-extrabold text-on-surface truncate">
-              {googleConnected && googleName ? googleName : 'Pengguna Diary Pribadi'}
+              {googleConnected && googleName ? googleName : 'Pengguna Mindnotes'}
             </h2>
             <p className="m3-body-medium text-on-surface-variant truncate">
               {googleConnected

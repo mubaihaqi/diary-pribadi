@@ -35,7 +35,7 @@ export function OnboardingScreen() {
         </div>
 
         <div className="space-y-2">
-          <p className="m3-label-medium text-primary uppercase tracking-wider">Diary Pribadi</p>
+          <p className="m3-label-medium text-primary uppercase tracking-wider">Mindnotes</p>
           <h1 className="text-[26px] leading-[32px] font-semibold tracking-tight text-on-surface">
             Ruang jurnalmu yang tenang
           </h1>
