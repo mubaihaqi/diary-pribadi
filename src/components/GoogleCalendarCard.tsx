@@ -5,7 +5,7 @@ import { useAppStore } from '../stores/useAppStore';
 import {
   CalendarError,
   fetchTodayTomorrowSchedule,
-  getCalendarToken,
+  getUsableCalendarToken,
   hasCalendarBeenEnabled,
   markCalendarEnabled,
   readScheduleCache,
@@ -13,7 +13,7 @@ import {
   type CalendarDaySchedule,
   type CalendarScheduleCache,
 } from '../google/calendarService';
-import { GoogleAuthError } from '../google/gisAuth';
+import { GoogleAuthError, hasActiveCalendarScope } from '../google/gisAuth';
 import { getTodayIsoDate } from '../utils/tanggal';
 import { MaterialIcon } from './MaterialIcon';
 import { SketchDoodle } from './SketchDoodle';
@@ -23,7 +23,7 @@ const DAY_STYLES = [
   { label: 'Besok', fill: 'var(--md-cat-lihat-card)' },
 ];
 
-/** Kartu jadwal Google Calendar (hari ini & besok) milik akun Google yang sedang masuk. */
+/** Kartu jadwal Google Calendar (hari ini, besok, & agenda bulan aktif) milik akun Google yang sedang masuk. */
 export function GoogleCalendarCard() {
   const googleConnected = useAppStore((s) => s.googleConnected);
   const googleEmail = useAppStore((s) => s.googleEmail);
@@ -35,6 +35,7 @@ export function GoogleCalendarCard() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isReady, setIsReady] = useState(false);
+  const [showMonthAgenda, setShowMonthAgenda] = useState(false);
 
   useEffect(() => {
     if (!googleConnected) return undefined;
@@ -42,15 +43,20 @@ export function GoogleCalendarCard() {
     void Promise.all([hasCalendarBeenEnabled(), readScheduleCache(googleEmail)]).then(
       async ([wasEnabled, cached]) => {
         if (!active) return;
-        setEnabled(wasEnabled);
+        const canAutoFetch = wasEnabled || hasActiveCalendarScope();
+        setEnabled(canAutoFetch);
         setSchedule(cached);
         setIsReady(true);
-        // Token masih berlaku (mis. setelah pindah tab) → segarkan diam-diam tanpa pop-up.
-        const token = getCalendarToken();
-        if (wasEnabled && token && navigator.onLine) {
+
+        const token = getUsableCalendarToken();
+        if (canAutoFetch && token && navigator.onLine) {
           try {
             const fresh = await fetchTodayTomorrowSchedule(token, googleEmail);
-            if (active) setSchedule(fresh);
+            if (!wasEnabled) await markCalendarEnabled();
+            if (active) {
+              setEnabled(true);
+              setSchedule(fresh);
+            }
           } catch {
             // Tetap tampilkan cache; pengguna dapat memuat ulang manual.
           }
@@ -68,7 +74,8 @@ export function GoogleCalendarCard() {
     setIsLoading(true);
     setErrorMessage('');
     try {
-      const token = getCalendarToken() ?? (await requestCalendarAccess(googleEmail || undefined));
+      const token =
+        getUsableCalendarToken() ?? (await requestCalendarAccess(googleEmail || undefined));
       const fresh = await fetchTodayTomorrowSchedule(token, googleEmail);
       await markCalendarEnabled();
       setEnabled(true);
@@ -85,11 +92,18 @@ export function GoogleCalendarCard() {
   };
 
   const todayIso = getTodayIsoDate();
+  const tomorrowIso = getTodayIsoDate(addDays(parseISO(todayIso), 1));
   const days: CalendarDaySchedule[] =
     schedule?.days ?? [
       { dayIso: todayIso, events: [] },
-      { dayIso: getTodayIsoDate(addDays(parseISO(todayIso), 1)), events: [] },
+      { dayIso: tomorrowIso, events: [] },
     ];
+
+  const otherMonthDays = (schedule?.monthDays ?? []).filter(
+    (d) => d.dayIso !== todayIso && d.dayIso !== tomorrowIso && d.events.length > 0
+  );
+  const upcomingMonthDays = otherMonthDays.filter((d) => d.dayIso > tomorrowIso);
+  const displayedMonthDays = showMonthAgenda ? otherMonthDays : upcomingMonthDays.slice(0, 4);
 
   return (
     <section
@@ -106,8 +120,8 @@ export function GoogleCalendarCard() {
             <h2 className="text-[17px] leading-6 font-extrabold text-on-surface">Jadwal Kalender</h2>
             <p data-testid="calendar-card-subtitle" className="m3-label-medium text-on-surface-variant truncate">
               {schedule
-                ? `Diperbarui ${format(parseISO(schedule.fetchedAt), 'HH:mm')}${isOnline ? '' : ' · offline'} · ketuk acara untuk mencatat`
-                : 'Hari ini & besok dari Google Calendar'}
+                ? `Diperbarui ${format(parseISO(schedule.fetchedAt), 'HH:mm')} · ${schedule.calendarsCount ?? 1} kalender${isOnline ? '' : ' · offline'}`
+                : 'Hari ini, besok & bulan ini dari Google Calendar'}
             </p>
           </div>
         </div>
@@ -131,8 +145,8 @@ export function GoogleCalendarCard() {
           <div className="flex-1 space-y-3 text-center tablet:text-left">
             <p className="m3-body-medium text-on-surface-variant">
               {enabled
-                ? 'Ketuk untuk memuat jadwal terbaru dari Google Calendar.'
-                : 'Lihat acara hari ini dan besok di samping catatanmu. Hanya dibaca, kalendermu tidak akan diubah.'}
+                ? 'Ketuk untuk memuat jadwal terbaru dari semua Google Calendar aktifmu.'
+                : 'Lihat acara hari ini, besok, dan bulan ini di samping catatanmu. Hanya dibaca, kalendermu tidak akan diubah.'}
             </p>
             <button
               type="button"
@@ -147,59 +161,127 @@ export function GoogleCalendarCard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 tablet:grid-cols-2 gap-3">
-          {days.map((day, index) => (
-            <div
-              key={day.dayIso}
-              data-testid={`calendar-day-block-${index === 0 ? 'today' : 'tomorrow'}`}
-              style={{ backgroundColor: DAY_STYLES[index]?.fill }}
-              className="rounded-3xl p-3.5 space-y-2.5"
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[15px] font-extrabold text-on-surface">{DAY_STYLES[index]?.label}</p>
-                <p className="m3-label-medium text-on-surface-variant">
-                  {format(parseISO(day.dayIso), 'EEE, d MMM', { locale: localeId })}
-                </p>
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 tablet:grid-cols-2 gap-3">
+            {days.map((day, index) => (
+              <div
+                key={day.dayIso}
+                data-testid={`calendar-day-block-${index === 0 ? 'today' : 'tomorrow'}`}
+                style={{ backgroundColor: DAY_STYLES[index]?.fill }}
+                className="rounded-3xl p-3.5 space-y-2.5"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[15px] font-extrabold text-on-surface">{DAY_STYLES[index]?.label}</p>
+                  <p className="m3-label-medium text-on-surface-variant">
+                    {format(parseISO(day.dayIso), 'EEE, d MMM', { locale: localeId })}
+                  </p>
+                </div>
+                {day.events.length === 0 ? (
+                  <p className="font-script text-[19px] leading-6 text-on-surface-variant">
+                    Kosong, waktunya menulis ✎
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {day.events.map((event) => (
+                      <li key={event.id}>
+                        <button
+                          type="button"
+                          onClick={() => openNewCatatan(day.dayIso, event.title)}
+                          aria-label={`Tulis catatan untuk acara ${event.title}`}
+                          title="Ketuk untuk menulis catatan tentang acara ini"
+                          data-testid="calendar-event-item"
+                          className="group w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] hover:-translate-y-px active:scale-[0.98] transition-transform"
+                        >
+                          <span className="m3-label-medium font-semibold text-on-surface whitespace-nowrap min-w-[46px] pt-px">
+                            {event.allDay ? 'Seharian' : event.continued ? 'Lanjut' : event.startTime}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block m3-body-medium text-on-surface truncate">{event.title}</span>
+                            {(event.endTime || event.location || event.calendarName) && (
+                              <span className="block text-[11px] leading-4 tracking-wide text-on-surface-variant truncate">
+                                {[
+                                  event.endTime ? `s.d. ${event.endTime}` : '',
+                                  event.calendarName ?? '',
+                                  event.location,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            )}
+                          </span>
+                          <span className="w-8 h-8 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-on-primary transition-colors">
+                            <MaterialIcon name="edit_note" className="text-[18px]" />
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              {day.events.length === 0 ? (
-                <p className="font-script text-[19px] leading-6 text-on-surface-variant">
-                  Kosong, waktunya menulis ✎
+            ))}
+          </div>
+
+          {otherMonthDays.length > 0 && (
+            <div
+              data-testid="calendar-month-agenda"
+              className="rounded-3xl bg-[var(--sketch-soft)] p-3.5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-extrabold text-on-surface capitalize">
+                  Agenda bulan {format(parseISO(todayIso), 'MMMM yyyy', { locale: localeId })}
+                </p>
+                {(otherMonthDays.length > displayedMonthDays.length || showMonthAgenda) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowMonthAgenda((prev) => !prev)}
+                    data-testid="calendar-month-toggle-button"
+                    className="text-[12px] font-bold text-primary px-2 py-1 rounded-full hover:bg-[var(--sketch-paper)] transition-colors"
+                  >
+                    {showMonthAgenda ? 'Ringkas' : `Lihat semua (${otherMonthDays.length} hari)`}
+                  </button>
+                )}
+              </div>
+
+              {displayedMonthDays.length === 0 ? (
+                <p className="text-[12px] text-on-surface-variant">
+                  Tidak ada agenda mendatang tersisa di bulan ini. Ketuk “Lihat semua” untuk melihat tanggal sebelumnya.
                 </p>
               ) : (
-                <ul className="space-y-2">
-                  {day.events.map((event) => (
-                    <li key={event.id}>
-                    <button
-                      type="button"
-                      onClick={() => openNewCatatan(day.dayIso, event.title)}
-                      aria-label={`Tulis catatan untuk acara ${event.title}`}
-                      title="Ketuk untuk menulis catatan tentang acara ini"
-                      data-testid="calendar-event-item"
-                      className="group w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] hover:-translate-y-px active:scale-[0.98] transition-transform"
-                    >
-                      <span className="m3-label-medium font-semibold text-on-surface whitespace-nowrap min-w-[46px] pt-px">
-                        {event.allDay ? 'Seharian' : event.continued ? 'Lanjut' : event.startTime}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block m3-body-medium text-on-surface truncate">{event.title}</span>
-                        {(event.endTime || event.location) && (
-                          <span className="block text-[11px] leading-4 tracking-wide text-on-surface-variant truncate">
-                            {[event.endTime ? `s.d. ${event.endTime}` : '', event.location]
-                              .filter(Boolean)
-                              .join(' · ')}
+                <ul className="space-y-1.5">
+                  {displayedMonthDays.map((day) =>
+                    day.events.map((event) => (
+                      <li key={`${day.dayIso}-${event.id}`}>
+                        <button
+                          type="button"
+                          onClick={() => openNewCatatan(day.dayIso, event.title)}
+                          data-testid="calendar-month-event-item"
+                          className="w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] active:scale-[0.98] transition-transform"
+                        >
+                          <span className="text-[11px] font-bold text-primary whitespace-nowrap min-w-[68px]">
+                            {format(parseISO(day.dayIso), 'EEE, d MMM', { locale: localeId })}
                           </span>
-                        )}
-                      </span>
-                      <span className="w-8 h-8 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-on-primary transition-colors">
-                        <MaterialIcon name="edit_note" className="text-[18px]" />
-                      </span>
-                    </button>
-                    </li>
-                  ))}
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[13px] font-bold text-on-surface truncate">
+                              {event.title}
+                            </span>
+                            <span className="block text-[11px] text-on-surface-variant truncate">
+                              {[
+                                event.allDay ? 'Seharian' : event.startTime ?? 'Lanjut',
+                                event.calendarName ?? '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </span>
+                          <MaterialIcon name="edit_note" className="text-[18px] text-primary shrink-0" />
+                        </button>
+                      </li>
+                    ))
+                  )}
                 </ul>
               )}
             </div>
-          ))}
+          )}
         </div>
       )}
 

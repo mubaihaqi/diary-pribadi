@@ -10,8 +10,10 @@ import {
   subMonths,
 } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CatatanRecord, MoodCatatan } from '../db/database';
+import { readScheduleCache, type CalendarEventItem } from '../google/calendarService';
+import { useAppStore } from '../stores/useAppStore';
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
 import { CatatanCard } from './CatatanCard';
 import { MaterialIcon } from './MaterialIcon';
@@ -62,6 +64,33 @@ export function KalenderBulanan({
 }: KalenderBulananProps) {
   const todayIso = getTodayIsoDate();
   const [bulanAktif, setBulanAktif] = useState(() => startOfMonth(new Date()));
+  const googleConnected = useAppStore((s) => s.googleConnected);
+  const googleEmail = useAppStore((s) => s.googleEmail);
+  const openNewCatatan = useAppStore((s) => s.openNewCatatan);
+  const [googleEventsByDate, setGoogleEventsByDate] = useState<Map<string, CalendarEventItem[]>>(
+    () => new Map()
+  );
+
+  useEffect(() => {
+    if (!googleConnected) {
+      setGoogleEventsByDate(new Map());
+      return undefined;
+    }
+    let active = true;
+    void readScheduleCache(googleEmail).then((cache) => {
+      if (!active || !cache) return;
+      const map = new Map<string, CalendarEventItem[]>();
+      for (const day of [...(cache.monthDays ?? []), ...(cache.days ?? [])]) {
+        if (day.events.length > 0 && !map.has(day.dayIso)) {
+          map.set(day.dayIso, day.events);
+        }
+      }
+      setGoogleEventsByDate(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, [googleConnected, googleEmail, notes]);
 
   const countsByDate = useMemo(() => {
     const map = new Map<string, number>();
@@ -141,6 +170,7 @@ export function KalenderBulanan({
             const isToday = iso === todayIso;
             const isSelected = iso === selectedDate;
             const hasNotes = (countsByDate.get(iso) ?? 0) > 0;
+            const hasCalendarEvents = (googleEventsByDate.get(iso)?.length ?? 0) > 0;
             const mood = moodByDate.get(iso);
 
             return (
@@ -151,7 +181,7 @@ export function KalenderBulanan({
                   onSelectDate(iso);
                   if (!inCurrentMonth) setBulanAktif(startOfMonth(day));
                 }}
-                aria-label={`${formatTanggalCatatanLengkap(iso)}${hasNotes ? ', ada catatan' : ''}${mood ? `, mood ${mood}` : ''}`}
+                aria-label={`${formatTanggalCatatanLengkap(iso)}${hasNotes ? ', ada catatan' : ''}${hasCalendarEvents ? ', ada acara kalender' : ''}${mood ? `, mood ${mood}` : ''}`}
                 aria-pressed={isSelected}
                 data-testid={`calendar-day-${iso}`}
                 className="flex flex-col items-center gap-0.5 py-0.5"
@@ -169,7 +199,7 @@ export function KalenderBulanan({
                 >
                   {format(day, 'd')}
                 </span>
-                <span className="h-[18px] flex items-center justify-center" aria-hidden="true">
+                <span className="h-[18px] flex items-center justify-center gap-0.5" aria-hidden="true">
                   {mood ? (
                     <span data-testid={`calendar-mood-${iso}`}>
                       <MoodSticker mood={mood} className="w-[18px] h-[18px]" />
@@ -177,6 +207,9 @@ export function KalenderBulanan({
                   ) : hasNotes ? (
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-coral)]" />
                   ) : null}
+                  {hasCalendarEvents && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  )}
                 </span>
               </button>
             );
@@ -199,6 +232,34 @@ export function KalenderBulanan({
             <span>Tambah</span>
           </button>
         </div>
+
+        {(googleEventsByDate.get(selectedDate)?.length ?? 0) > 0 && (
+          <div className="soft-card bg-[var(--accent-sky)] p-3.5 space-y-2">
+            <p className="text-[12px] font-bold text-on-surface flex items-center gap-1.5">
+              <MaterialIcon name="event" className="text-[16px] text-primary" />
+              <span>Acara Google Calendar</span>
+            </p>
+            <ul className="space-y-1.5">
+              {googleEventsByDate.get(selectedDate)!.map((ev) => (
+                <li key={ev.id}>
+                  <button
+                    type="button"
+                    onClick={() => openNewCatatan(selectedDate, ev.title)}
+                    className="w-full text-left flex items-center gap-2 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] active:scale-[0.98] transition-transform"
+                  >
+                    <span className="text-[11px] font-bold text-primary whitespace-nowrap min-w-[46px]">
+                      {ev.allDay ? 'Seharian' : ev.continued ? 'Lanjut' : ev.startTime}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-on-surface">
+                      {ev.title}
+                    </span>
+                    <MaterialIcon name="edit_note" className="text-[18px] text-primary shrink-0" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {notesForSelectedDate.length === 0 ? (
           <div className="soft-card bg-[var(--sketch-paper)] px-4 py-7 text-center">

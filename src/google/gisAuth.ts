@@ -1,5 +1,6 @@
 export const GOOGLE_DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const GOOGLE_CALENDAR_READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+export const GOOGLE_DEFAULT_SCOPES = `${GOOGLE_DRIVE_FILE_SCOPE} ${GOOGLE_CALENDAR_READONLY_SCOPE}`;
 
 interface TokenResponse {
   access_token?: string;
@@ -45,6 +46,7 @@ export class GoogleAuthError extends Error {
 
 let memoryAccessToken: string | null = null;
 let memoryTokenExpiresAt = 0;
+let memoryTokenScopes: string[] = [];
 
 export function getConfiguredGoogleClientId(): string {
   return (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
@@ -58,9 +60,14 @@ export function getActiveAccessToken(): string | null {
   return memoryAccessToken;
 }
 
+export function hasActiveCalendarScope(): boolean {
+  return Boolean(getActiveAccessToken()) && memoryTokenScopes.includes(GOOGLE_CALENDAR_READONLY_SCOPE);
+}
+
 export function clearActiveAccessToken(): void {
   memoryAccessToken = null;
   memoryTokenExpiresAt = 0;
+  memoryTokenScopes = [];
 }
 
 export function revokeAndClearAccessToken(): void {
@@ -130,13 +137,15 @@ export async function requestGoogleAccessToken(options?: {
   prompt?: '' | 'consent' | 'select_account';
   loginHint?: string;
   /**
-   * Scope tambahan (mis. Kalender). Bila diisi, token TIDAK menggantikan token
-   * Drive/Sheets di memori sehingga alur sinkronisasi tetap tidak tersentuh.
+   * Scope tambahan (mis. Kalender). Bila diisi khusus kalender saja, token TIDAK
+   * menimpa token Drive/Sheets di memori sehingga alur sinkronisasi tetap terpisah.
    */
   scope?: string;
   onToken?: (token: string, expiresInSec: number) => void;
 }): Promise<string> {
-  const isSecondaryScope = Boolean(options?.scope && options.scope !== GOOGLE_DRIVE_FILE_SCOPE);
+  const isCalendarOnlyScope = options?.scope === GOOGLE_CALENDAR_READONLY_SCOPE;
+  const requestedScope =
+    options?.scope ?? (options?.prompt === '' ? GOOGLE_DRIVE_FILE_SCOPE : GOOGLE_DEFAULT_SCOPES);
   const clientId = getConfiguredGoogleClientId();
   if (!clientId) {
     throw new GoogleAuthError(
@@ -160,7 +169,7 @@ export async function requestGoogleAccessToken(options?: {
 
     const client = oauth2.initTokenClient({
       client_id: clientId,
-      scope: options?.scope ?? GOOGLE_DRIVE_FILE_SCOPE,
+      scope: requestedScope,
       hint: options?.loginHint,
       include_granted_scopes: true,
       callback: (response) => {
@@ -188,13 +197,24 @@ export async function requestGoogleAccessToken(options?: {
         }
 
         const expiresInSec = Number(response.expires_in ?? 3600);
-        if (isSecondaryScope) {
+        const grantedScopes = (response.scope ?? requestedScope).split(/\s+/).filter(Boolean);
+        if (isCalendarOnlyScope) {
+          if (!grantedScopes.includes(GOOGLE_CALENDAR_READONLY_SCOPE)) {
+            reject(
+              new GoogleAuthError(
+                'access_denied',
+                'Izin Google Calendar tidak dicentang. Centang izin akses Kalender saat masuk lalu coba lagi.'
+              )
+            );
+            return;
+          }
           options?.onToken?.(response.access_token, expiresInSec);
           resolve(response.access_token);
           return;
         }
         memoryAccessToken = response.access_token;
         memoryTokenExpiresAt = Date.now() + expiresInSec * 1000;
+        memoryTokenScopes = grantedScopes;
         resolve(response.access_token);
       },
       error_callback: (err) => {
