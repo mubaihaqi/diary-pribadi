@@ -23,7 +23,6 @@ import { KATEGORI_AKTIF } from '../config/fitur';
 import { getWarnaOption } from '../config/warna';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { MOOD_OPTIONS, MoodSticker } from '../components/MoodSticker';
-import { SyncStatusPill } from '../components/SyncStatusPill';
 
 interface EditorPageProps {
   catatanId: string | null;
@@ -455,37 +454,6 @@ export function EditorPage({
         </div>
 
         <div className="flex items-center gap-1 tablet:gap-1.5 shrink-0 relative">
-          <SyncStatusPill compact />
-          {mode === 'edit' ? (
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => void handleManualSave()}
-              aria-label="Simpan catatan"
-              data-testid="editor-save-button"
-              className={`h-9 px-3 tablet:px-3.5 rounded-full inline-flex items-center gap-1.5 text-[12px] tablet:text-[13px] font-bold shrink-0 transition-all m3-state disabled:opacity-60 ${
-                isDirty || !hasSavedRecord
-                  ? 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
-                  : 'bg-[var(--sketch-paper)] text-ok shadow-[var(--elevation-card)]'
-              }`}
-            >
-              <MaterialIcon
-                name={isSaving ? 'sync' : isDirty || !hasSavedRecord ? 'save' : 'check_circle'}
-                className={`text-[17px] ${isSaving ? 'animate-spin' : ''}`}
-              />
-              <span>{isSaving ? 'Menyimpan…' : isDirty || !hasSavedRecord ? 'Simpan' : 'Tersimpan'}</span>
-            </button>
-          ) : (
-            <span
-              className="inline-flex items-center gap-1 h-9 px-2 tablet:px-2.5 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] text-[12px] font-bold text-on-surface-variant shrink-0"
-              role="status"
-              data-testid="editor-save-status"
-            >
-              <MaterialIcon name="check_circle" className="text-[16px] text-ok" />
-              <span className="hidden tablet:inline">Tersimpan</span>
-            </span>
-          )}
-
           <button
             type="button"
             onClick={() => setShowMenu((prev) => !prev)}
@@ -885,11 +853,11 @@ export function EditorPage({
             </div>
           </div>
 
-          {/* Dock: tombol bulat yang melebar saat dipilih */}
+          {/* Dock: tombol bulat yang melebar saat dipilih + tombol Simpan primary di ujung kanan */}
           <nav
             aria-label="Toolbar editor"
             data-testid="editor-dock"
-            className="glass pointer-events-auto max-w-full rounded-full p-1.5 flex items-center gap-1 shadow-[var(--elevation-dialog)]"
+            className="glass pointer-events-auto max-w-full overflow-x-auto no-scrollbar rounded-full p-1.5 flex items-center gap-0.5 tablet:gap-1 shadow-[var(--elevation-dialog)]"
           >
             <button
               type="button"
@@ -930,6 +898,38 @@ export function EditorPage({
               testId="editor-dock-lampiran"
               badge={lampiranIds.length}
             />
+            <span className="w-px h-6 bg-[var(--md-outline-variant)] mx-0.5 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => void handleManualSave()}
+              aria-label={
+                isSaving
+                  ? 'Sedang menyimpan catatan'
+                  : isDirty || !hasSavedRecord
+                    ? 'Simpan perubahan (belum tersimpan)'
+                    : 'Simpan catatan (sudah tersimpan)'
+              }
+              title={
+                isSaving
+                  ? 'Menyimpan…'
+                  : isDirty || !hasSavedRecord
+                    ? 'Simpan perubahan · Ctrl+S (belum tersimpan)'
+                    : 'Sudah tersimpan · Ctrl+S'
+              }
+              data-testid="editor-save-button"
+              data-save-state={isSaving ? 'saving' : isDirty || !hasSavedRecord ? 'unsaved' : 'saved'}
+              className={`w-11 h-11 tablet:w-12 tablet:h-12 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 m3-state disabled:opacity-60 ${
+                isDirty || !hasSavedRecord
+                  ? 'bg-[var(--accent-coral)] text-white shadow-[var(--elevation-card)]'
+                  : 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
+              }`}
+            >
+              <MaterialIcon
+                name={isSaving ? 'sync' : 'save'}
+                className={isSaving ? 'animate-spin' : undefined}
+              />
+            </button>
           </nav>
         </div>
       )}
