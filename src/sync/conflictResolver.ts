@@ -19,6 +19,14 @@ export function computeNextRetryTimestamp(percobaan: number, now: number = Date.
   return now + delayMs;
 }
 
+function arraysEqual(a: readonly string[] = [], b: readonly string[] = []): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export function hasMeaningfulDifference(a: CatatanRecord, b: CatatanRecord): boolean {
   return (
     a.judul !== b.judul ||
@@ -29,6 +37,7 @@ export function hasMeaningfulDifference(a: CatatanRecord, b: CatatanRecord): boo
     (a.mood ?? null) !== (b.mood ?? null) ||
     (a.warna ?? null) !== (b.warna ?? null) ||
     a.koleksiId !== b.koleksiId ||
+    !arraysEqual(a.lampiranIds ?? [], b.lampiranIds ?? []) ||
     a.isDeleted !== b.isDeleted ||
     a.statusCatatan !== b.statusCatatan
   );

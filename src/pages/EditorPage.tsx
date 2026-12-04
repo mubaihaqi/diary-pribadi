@@ -47,8 +47,10 @@ export function EditorPage({
   defaultKoleksiId,
 }: EditorPageProps) {
   const saveCatatanLocal = useAppStore((s) => s.saveCatatanLocal);
+  const updateCatatanLampiranLocal = useAppStore((s) => s.updateCatatanLampiranLocal);
   const trashCatatan = useAppStore((s) => s.trashCatatan);
   const closeSubScreen = useAppStore((s) => s.closeSubScreen);
+  const showSnackbar = useAppStore((s) => s.showSnackbar);
   const isOnline = useAppStore((s) => s.isOnline);
   const koleksiList = useAppStore((s) => s.koleksiList);
 
@@ -69,7 +71,9 @@ export function EditorPage({
   const [lampiranIds, setLampiranIds] = useState<string[]>([]);
   const [createdAt, setCreatedAt] = useState<string | undefined>(undefined);
 
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [activePanel, setActivePanel] = useState<'teks' | 'mood' | 'tag' | 'lampiran' | null>(null);
   const [koleksiDialog, setKoleksiDialog] = useState<{ open: boolean; koleksi: KoleksiItem | null }>({
@@ -80,7 +84,9 @@ export function EditorPage({
 
   const { viewportHeight, keyboardHeight, isKeyboardOpen } = useVisualViewport();
   const userTouchedTagRef = useRef(false);
-  const autosaveTimerRef = useRef<number | null>(null);
+  const hasUserEditedRef = useRef(false);
+  const loadedNoteIdRef = useRef<string | null>(catatanId ? null : '__new__');
+  const hasAppliedEditorHtmlRef = useRef<string | null>(null);
   const latestDraftRef = useRef({
     tanggal,
     kategori,
@@ -93,17 +99,14 @@ export function EditorPage({
     createdAt,
   });
 
-  latestDraftRef.current = {
-    tanggal,
-    kategori,
-    judul,
-    kontenHtml,
-    font,
-    mood,
-    koleksiId,
-    lampiranIds,
-    createdAt,
-  };
+  const updateDraft = useCallback(
+    (patch: Partial<typeof latestDraftRef.current>) => {
+      hasUserEditedRef.current = true;
+      latestDraftRef.current = { ...latestDraftRef.current, ...patch };
+      setIsDirty(true);
+    },
+    []
+  );
 
   const editor = useEditor({
     extensions: [
@@ -118,14 +121,20 @@ export function EditorPage({
     content: '',
     editable: initialMode === 'edit',
     onUpdate: ({ editor: activeEditor }) => {
+      // Abaikan pembaruan sebelum catatan awal selesai dimuat agar state tidak tertimpa.
+      if (catatanId && loadedNoteIdRef.current !== catatanId) return;
       const html = activeEditor.getHTML();
+      if (html === latestDraftRef.current.kontenHtml) return;
       setKontenHtml(html);
-      scheduleAutosave({ ...latestDraftRef.current, kontenHtml: html });
+      updateDraft({ kontenHtml: html });
     },
   });
 
   const performSave = useCallback(
-    async (draft: typeof latestDraftRef.current) => {
+    async (
+      draft: typeof latestDraftRef.current,
+      options?: { showToast?: boolean; silentEmpty?: boolean }
+    ): Promise<boolean> => {
       const plain = extractPlainText(draft.kontenHtml);
       const hasExplicitTag =
         Boolean(draft.koleksiId) && (userTouchedTagRef.current || !defaultKoleksiId);
@@ -136,11 +145,14 @@ export function EditorPage({
         hasExplicitTag ||
         Boolean(draft.mood);
       if (!hasContent && !hasSavedRecord) {
-        setSaveStatus('idle');
-        return;
+        if (!options?.silentEmpty && options?.showToast) {
+          showSnackbar('Tulis judul, isi catatan, atau pilih mood terlebih dahulu.');
+        }
+        setIsDirty(false);
+        return false;
       }
 
-      setSaveStatus('saving');
+      setIsSaving(true);
       try {
         const saved = await saveCatatanLocal({
           id: resolvedId,
@@ -154,53 +166,73 @@ export function EditorPage({
           lampiranIds: draft.lampiranIds,
           createdAt: draft.createdAt,
         });
+        latestDraftRef.current = {
+          ...latestDraftRef.current,
+          createdAt: saved.createdAt,
+          lampiranIds: saved.lampiranIds,
+        };
         setCreatedAt(saved.createdAt);
         setHasSavedRecord(true);
-        setSaveStatus('saved');
+        setIsDirty(false);
+        if (options?.showToast) {
+          showSnackbar('Catatan berhasil disimpan.');
+        }
+        return true;
       } catch {
-        setSaveStatus('idle');
+        if (options?.showToast) {
+          showSnackbar('Gagal menyimpan catatan. Silakan coba lagi.');
+        }
+        return false;
+      } finally {
+        setIsSaving(false);
       }
     },
-    [defaultKoleksiId, hasSavedRecord, resolvedId, saveCatatanLocal]
+    [defaultKoleksiId, hasSavedRecord, resolvedId, saveCatatanLocal, showSnackbar]
   );
 
-  const scheduleAutosave = useCallback(
-    (nextDraft: typeof latestDraftRef.current) => {
-      if (autosaveTimerRef.current !== null) {
-        window.clearTimeout(autosaveTimerRef.current);
-      }
-      setSaveStatus('saving');
-      autosaveTimerRef.current = window.setTimeout(() => {
-        autosaveTimerRef.current = null;
-        void performSave(nextDraft);
-      }, 450);
-    },
-    [performSave]
-  );
-
+  // Muat catatan sekali per catatanId; jangan bergantung pada `editor` agar editan tidak tereset.
   useEffect(() => {
     let active = true;
     if (!catatanId) {
+      loadedNoteIdRef.current = '__new__';
+      hasAppliedEditorHtmlRef.current = null;
+      hasUserEditedRef.current = false;
       setIsLoadingInitial(false);
       return undefined;
     }
 
+    loadedNoteIdRef.current = null;
+    hasAppliedEditorHtmlRef.current = null;
+    hasUserEditedRef.current = false;
+
     void getCatatanById(catatanId).then((record) => {
       if (!active) return;
       if (record) {
-        setTanggal(record.tanggal);
-        setKategori(record.kategori);
-        setJudul(record.judul);
-        setKontenHtml(record.kontenHtml);
-        setFont(record.font);
-        setMood(record.mood ?? null);
-        setKoleksiId(record.koleksiId);
-        setLampiranIds(record.lampiranIds ?? []);
-        setCreatedAt(record.createdAt);
-        setHasSavedRecord(true);
-        setSaveStatus('saved');
-        if (editor) {
-          editor.commands.setContent(record.kontenHtml || '');
+        loadedNoteIdRef.current = record.id;
+        if (!hasUserEditedRef.current) {
+          const loadedDraft = {
+            tanggal: record.tanggal,
+            kategori: record.kategori,
+            judul: record.judul,
+            kontenHtml: record.kontenHtml,
+            font: record.font,
+            mood: record.mood ?? null,
+            koleksiId: record.koleksiId,
+            lampiranIds: record.lampiranIds ?? [],
+            createdAt: record.createdAt,
+          };
+          latestDraftRef.current = loadedDraft;
+          setTanggal(loadedDraft.tanggal);
+          setKategori(loadedDraft.kategori);
+          setJudul(loadedDraft.judul);
+          setKontenHtml(loadedDraft.kontenHtml);
+          setFont(loadedDraft.font);
+          setMood(loadedDraft.mood);
+          setKoleksiId(loadedDraft.koleksiId);
+          setLampiranIds(loadedDraft.lampiranIds);
+          setCreatedAt(loadedDraft.createdAt);
+          setHasSavedRecord(true);
+          setIsDirty(false);
         }
       }
       setIsLoadingInitial(false);
@@ -209,20 +241,42 @@ export function EditorPage({
     return () => {
       active = false;
     };
-  }, [catatanId, editor]);
+  }, [catatanId]);
+
+  // Sinkronkan konten awal ke Tiptap sekali saja tanpa memicu event `onUpdate`.
+  useEffect(() => {
+    if (!editor || isLoadingInitial) return;
+    const key = catatanId ?? '__new__';
+    if (hasAppliedEditorHtmlRef.current === key) return;
+    hasAppliedEditorHtmlRef.current = key;
+    if (!hasUserEditedRef.current) {
+      editor.commands.setContent(latestDraftRef.current.kontenHtml || '', { emitUpdate: false });
+    }
+  }, [catatanId, editor, isLoadingInitial]);
 
   useEffect(() => {
     if (!editor) return;
     editor.setEditable(mode === 'edit');
   }, [editor, mode]);
 
+  const handleManualSave = useCallback(async () => {
+    const liveHtml = editor ? editor.getHTML() : latestDraftRef.current.kontenHtml;
+    const snapshot = { ...latestDraftRef.current, kontenHtml: liveHtml };
+    latestDraftRef.current = snapshot;
+    await performSave(snapshot, { showToast: true });
+  }, [editor, performSave]);
+
   useEffect(() => {
-    return () => {
-      if (autosaveTimerRef.current !== null) {
-        window.clearTimeout(autosaveTimerRef.current);
+    if (mode !== 'edit') return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void handleManualSave();
       }
     };
-  }, []);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, handleManualSave]);
 
   const handleDictatedTranscript = useCallback(
     (processedText: string) => {
@@ -263,26 +317,26 @@ export function EditorPage({
   });
 
   const flushAndSwitchMode = async (nextMode: 'lihat' | 'edit') => {
+    if (nextMode === mode) return;
     if (nextMode === 'lihat') {
       dictation.stop();
-      if (autosaveTimerRef.current !== null) {
-        window.clearTimeout(autosaveTimerRef.current);
-        autosaveTimerRef.current = null;
+      if (isDirty) {
+        const liveHtml = editor ? editor.getHTML() : latestDraftRef.current.kontenHtml;
+        latestDraftRef.current = { ...latestDraftRef.current, kontenHtml: liveHtml };
+        await performSave(latestDraftRef.current);
       }
-      await performSave(latestDraftRef.current);
     } else if (editor) {
-      editor.commands.setContent(latestDraftRef.current.kontenHtml || '');
+      editor.commands.setContent(latestDraftRef.current.kontenHtml || '', { emitUpdate: false });
     }
     setMode(nextMode);
   };
 
-  const handleBack = async () => {
+  const handleBack = () => {
     dictation.stop();
-    if (autosaveTimerRef.current !== null) {
-      window.clearTimeout(autosaveTimerRef.current);
-      autosaveTimerRef.current = null;
+    if (isDirty && mode === 'edit') {
+      setShowUnsavedDialog(true);
+      return;
     }
-    await performSave(latestDraftRef.current);
     closeSubScreen();
   };
 
@@ -290,8 +344,7 @@ export function EditorPage({
     key: K,
     value: (typeof latestDraftRef.current)[K]
   ) => {
-    const nextDraft = { ...latestDraftRef.current, [key]: value };
-    scheduleAutosave(nextDraft);
+    updateDraft({ [key]: value } as Partial<typeof latestDraftRef.current>);
   };
 
   const plainText = useMemo(() => extractPlainText(kontenHtml), [kontenHtml]);
@@ -347,9 +400,12 @@ export function EditorPage({
       onRecorderOpenChange={setIsAudioRecorderOpen}
       onLampiranIdsChange={async (nextIds) => {
         setLampiranIds(nextIds);
-        const nextDraft = { ...latestDraftRef.current, lampiranIds: nextIds };
-        latestDraftRef.current = nextDraft;
-        await performSave(nextDraft);
+        latestDraftRef.current = { ...latestDraftRef.current, lampiranIds: nextIds };
+        if (hasSavedRecord) {
+          await updateCatatanLampiranLocal(resolvedId, nextIds);
+        } else {
+          await performSave(latestDraftRef.current, { silentEmpty: true });
+        }
       }}
     />
   );
@@ -400,19 +456,35 @@ export function EditorPage({
 
         <div className="flex items-center gap-1 tablet:gap-1.5 shrink-0 relative">
           <SyncStatusPill compact />
-          <span
-            className="inline-flex items-center gap-1 h-9 px-2 tablet:px-2.5 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] text-[12px] font-bold text-on-surface-variant shrink-0"
-            role="status"
-            data-testid="editor-save-status"
-          >
-            <MaterialIcon
-              name={saveStatus === 'saving' ? 'sync' : isOnline ? 'check_circle' : 'save'}
-              className={`text-[16px] ${saveStatus === 'saving' ? 'text-warn' : 'text-ok'}`}
-            />
-            <span className="hidden tablet:inline">
-              {saveStatus === 'saving' ? 'Menyimpan…' : hasSavedRecord ? 'Tersimpan' : 'Draf baru'}
+          {mode === 'edit' ? (
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => void handleManualSave()}
+              aria-label="Simpan catatan"
+              data-testid="editor-save-button"
+              className={`h-9 px-3 tablet:px-3.5 rounded-full inline-flex items-center gap-1.5 text-[12px] tablet:text-[13px] font-bold shrink-0 transition-all m3-state disabled:opacity-60 ${
+                isDirty || !hasSavedRecord
+                  ? 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
+                  : 'bg-[var(--sketch-paper)] text-ok shadow-[var(--elevation-card)]'
+              }`}
+            >
+              <MaterialIcon
+                name={isSaving ? 'sync' : isDirty || !hasSavedRecord ? 'save' : 'check_circle'}
+                className={`text-[17px] ${isSaving ? 'animate-spin' : ''}`}
+              />
+              <span>{isSaving ? 'Menyimpan…' : isDirty || !hasSavedRecord ? 'Simpan' : 'Tersimpan'}</span>
+            </button>
+          ) : (
+            <span
+              className="inline-flex items-center gap-1 h-9 px-2 tablet:px-2.5 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] text-[12px] font-bold text-on-surface-variant shrink-0"
+              role="status"
+              data-testid="editor-save-status"
+            >
+              <MaterialIcon name="check_circle" className="text-[16px] text-ok" />
+              <span className="hidden tablet:inline">Tersimpan</span>
             </span>
-          </span>
+          )}
 
           <button
             type="button"
@@ -874,6 +946,57 @@ export function EditorPage({
           }
         }}
       />
+
+      {showUnsavedDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-scrim/30 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="editor-unsaved-title"
+          data-testid="editor-unsaved-dialog"
+        >
+          <div className="sketch-dialog w-full max-w-sm rounded-3xl bg-[var(--sketch-paper)] text-on-surface p-6 shadow-[var(--elevation-dialog)] space-y-4">
+            <h2 id="editor-unsaved-title" className="m3-title-large font-semibold">
+              Simpan perubahan?
+            </h2>
+            <p className="m3-body-medium text-on-surface-variant">
+              Kamu memiliki perubahan catatan yang belum disimpan. Simpan sebelum kembali ke beranda?
+            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowUnsavedDialog(false)}
+                className="m3-label-large text-on-surface-variant px-4 h-11 rounded-full m3-state"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUnsavedDialog(false);
+                  closeSubScreen();
+                }}
+                data-testid="editor-discard-changes-button"
+                className="m3-label-large bg-error-container text-on-error-container px-4 h-11 rounded-full m3-state"
+              >
+                Buang
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setShowUnsavedDialog(false);
+                  await handleManualSave();
+                  closeSubScreen();
+                }}
+                data-testid="editor-save-and-exit-button"
+                className="m3-label-large bg-primary text-on-primary px-5 h-11 rounded-full m3-state"
+              >
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

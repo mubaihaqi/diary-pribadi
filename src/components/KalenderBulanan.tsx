@@ -66,13 +66,13 @@ export function KalenderBulanan({
   const [bulanAktif, setBulanAktif] = useState(() => startOfMonth(new Date()));
   const googleConnected = useAppStore((s) => s.googleConnected);
   const googleEmail = useAppStore((s) => s.googleEmail);
-  const openNewCatatan = useAppStore((s) => s.openNewCatatan);
+  const showCalendarCard = useAppStore((s) => s.showCalendarCard);
   const [googleEventsByDate, setGoogleEventsByDate] = useState<Map<string, CalendarEventItem[]>>(
     () => new Map()
   );
 
   useEffect(() => {
-    if (!googleConnected) {
+    if (!googleConnected || !showCalendarCard) {
       setGoogleEventsByDate(new Map());
       return undefined;
     }
@@ -90,7 +90,7 @@ export function KalenderBulanan({
     return () => {
       active = false;
     };
-  }, [googleConnected, googleEmail, notes]);
+  }, [googleConnected, googleEmail, showCalendarCard, notes]);
 
   const countsByDate = useMemo(() => {
     const map = new Map<string, number>();
@@ -237,24 +237,26 @@ export function KalenderBulanan({
           <div className="soft-card bg-[var(--accent-sky)] p-3.5 space-y-2">
             <p className="text-[12px] font-bold text-on-surface flex items-center gap-1.5">
               <MaterialIcon name="event" className="text-[16px] text-primary" />
-              <span>Acara Google Calendar</span>
+              <span>Acara Google Calendar (baca saja)</span>
             </p>
             <ul className="space-y-1.5">
               {googleEventsByDate.get(selectedDate)!.map((ev) => (
                 <li key={ev.id}>
-                  <button
-                    type="button"
-                    onClick={() => openNewCatatan(selectedDate, ev.title)}
-                    className="w-full text-left flex items-center gap-2 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] active:scale-[0.98] transition-transform"
-                  >
+                  <div className="w-full text-left flex items-center gap-2 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)]">
                     <span className="text-[11px] font-bold text-primary whitespace-nowrap min-w-[46px]">
                       {ev.allDay ? 'Seharian' : ev.continued ? 'Lanjut' : ev.startTime}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-on-surface">
-                      {ev.title}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-on-surface">
+                        {ev.title}
+                      </span>
+                      {(ev.calendarName || ev.location) && (
+                        <span className="block truncate text-[11px] text-on-surface-variant">
+                          {[ev.calendarName ?? '', ev.location].filter(Boolean).join(' · ')}
+                        </span>
+                      )}
                     </span>
-                    <MaterialIcon name="edit_note" className="text-[18px] text-primary shrink-0" />
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>

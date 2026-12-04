@@ -20,6 +20,7 @@ import {
   purgeCatatan as purgeCatatanRecord,
   restoreCatatanFromTrash,
   saveCatatan,
+  updateCatatanLampiranOnly,
   type SaveCatatanInput,
 } from '../db/catatanRepo';
 import {
@@ -122,6 +123,7 @@ interface AppState {
   filterKoleksiId: string | null;
   modeTampilan: ModeTampilanBeranda;
   selectedCalendarDate: string;
+  showCalendarCard: boolean;
   themeMode: ThemePreference;
   isOnline: boolean;
   snackbar: SnackbarState | null;
@@ -155,6 +157,7 @@ interface AppState {
 
   loadNotes: () => Promise<void>;
   saveCatatanLocal: (input: SaveCatatanInput) => Promise<CatatanRecord>;
+  updateCatatanLampiranLocal: (id: string, lampiranIds: string[]) => Promise<CatatanRecord | null>;
   trashCatatan: (id: string) => Promise<void>;
   restoreCatatan: (id: string) => Promise<void>;
   purgeCatatan: (id: string) => Promise<void>;
@@ -178,6 +181,7 @@ interface AppState {
   hapusKoleksi: (id: string) => Promise<void>;
   setModeTampilan: (mode: ModeTampilanBeranda) => void;
   setSelectedCalendarDate: (isoDate: string) => void;
+  setShowCalendarCard: (visible: boolean) => Promise<void>;
   setThemeMode: (mode: ThemePreference) => Promise<void>;
   setOnlineStatus: (online: boolean) => void;
   showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
@@ -187,6 +191,16 @@ interface AppState {
 const BACKUP_BG_STORAGE_KEY = 'diary_last_bg_at';
 let autoSyncTimer: number | null = null;
 let retrySyncTimer: number | null = null;
+let syncInFlightPromise: Promise<void> | null = null;
+let queuedSyncAfterFlight = false;
+let queuedManualSync = false;
+
+function clearAutoSyncTimer(): void {
+  if (autoSyncTimer !== null) {
+    window.clearTimeout(autoSyncTimer);
+    autoSyncTimer = null;
+  }
+}
 
 function clearRetrySyncTimer(): void {
   if (retrySyncTimer !== null) {
@@ -246,6 +260,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   filterKoleksiId: null,
   modeTampilan: 'grid',
   selectedCalendarDate: getTodayIsoDate(),
+  showCalendarCard: true,
   themeMode: 'light',
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   snackbar: null,
@@ -272,6 +287,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         spreadsheetId,
         lastSyncAt,
         storedTheme,
+        storedCalendarVisible,
         outboxCount,
       ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
@@ -287,6 +303,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID),
         getMetaValue(META_KEYS.LAST_SYNC_AT),
         getMetaValue(META_KEYS.THEME_MODE),
+        getMetaValue(META_KEYS.CALENDAR_CARD_VISIBLE),
         db.outbox.count(),
       ]);
 
@@ -294,6 +311,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
           ? storedTheme
           : 'light';
+      const resolvedShowCalendarCard = storedCalendarVisible !== 'false';
 
       const resolvedPinEnabled =
         storedPinEnabled === 'true'
@@ -341,6 +359,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         spreadsheetId,
         lastSyncAt,
         themeMode: resolvedThemeMode,
+        showCalendarCard: resolvedShowCalendarCard,
         outboxCount,
         syncStatus: initialSyncStatus,
         syncMessage: isGoogleConnected
@@ -491,6 +510,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   syncNow: async (options) => {
+    clearAutoSyncTimer();
     clearRetrySyncTimer();
     if (!get().googleConnected) {
       const count = await db.outbox.count();
@@ -498,61 +518,84 @@ export const useAppStore = create<AppState>((set, get) => ({
       return;
     }
 
-    set({ syncStatus: 'menyinkron', syncMessage: 'Menyinkronkan dengan Google…' });
-    const result = await runFullSync({
-      ...options,
-      onMediaUploadProgress: (mediaId, percent) => {
-        set((state) => ({
-          mediaUploadProgress: {
-            ...state.mediaUploadProgress,
-            [mediaId]: percent,
-          },
-        }));
-      },
-    });
-    await get().loadNotes();
-
-    const lastSyncAt = await getMetaValue(META_KEYS.LAST_SYNC_AT);
-    const spreadsheetId =
-      result.spreadsheetId ?? (await getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID));
-
-    set((state) => ({
-      syncStatus: result.status,
-      syncMessage: result.message,
-      outboxCount: result.pendingOutboxCount,
-      lastSyncAt,
-      spreadsheetId,
-      pinHash: result.syncedPinHash ?? state.pinHash,
-      pinEnabled: result.syncedPinHash ? true : state.pinEnabled,
-      mediaUploadProgress: {},
-      mediaVersion: state.mediaVersion + 1,
-    }));
-
-    if (
-      (result.status === 'gagal' || result.status === 'menunggu') &&
-      result.pendingOutboxCount > 0 &&
-      get().isOnline &&
-      getActiveAccessToken()
-    ) {
-      const items = await db.outbox.toArray();
-      if (items.length > 0) {
-        const earliest = Math.min(...items.map((item) => item.berikutnyaPada));
-        const delayMs = Math.max(2_000, earliest - Date.now());
-        retrySyncTimer = window.setTimeout(() => {
-          retrySyncTimer = null;
-          if (get().isOnline && getActiveAccessToken()) {
-            void get().syncNow();
-          }
-        }, delayMs);
-      }
+    if (syncInFlightPromise) {
+      queuedSyncAfterFlight = true;
+      if (options?.manual) queuedManualSync = true;
+      await syncInFlightPromise;
+      return;
     }
 
-    if (result.conflictCount > 0) {
-      set({
-        snackbar: {
-          message: `Sinkron selesai. ${result.conflictCount} salinan konflik diamankan agar tidak ada teks hilang.`,
+    const executeSync = async () => {
+      set({ syncStatus: 'menyinkron', syncMessage: 'Menyinkronkan dengan Google…' });
+      const result = await runFullSync({
+        ...options,
+        onMediaUploadProgress: (mediaId, percent) => {
+          set((state) => ({
+            mediaUploadProgress: {
+              ...state.mediaUploadProgress,
+              [mediaId]: percent,
+            },
+          }));
         },
       });
+      await get().loadNotes();
+
+      const lastSyncAt = await getMetaValue(META_KEYS.LAST_SYNC_AT);
+      const spreadsheetId =
+        result.spreadsheetId ?? (await getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID));
+
+      set((state) => ({
+        syncStatus: result.status,
+        syncMessage: result.message,
+        outboxCount: result.pendingOutboxCount,
+        lastSyncAt,
+        spreadsheetId,
+        pinHash: result.syncedPinHash ?? state.pinHash,
+        pinEnabled: result.syncedPinHash ? true : state.pinEnabled,
+        mediaUploadProgress: {},
+        mediaVersion: state.mediaVersion + 1,
+      }));
+
+      if (
+        (result.status === 'gagal' || result.status === 'menunggu') &&
+        result.pendingOutboxCount > 0 &&
+        get().isOnline &&
+        getActiveAccessToken()
+      ) {
+        const items = await db.outbox.toArray();
+        if (items.length > 0) {
+          const earliest = Math.min(...items.map((item) => item.berikutnyaPada));
+          const delayMs = Math.max(2_000, earliest - Date.now());
+          retrySyncTimer = window.setTimeout(() => {
+            retrySyncTimer = null;
+            if (get().isOnline && getActiveAccessToken()) {
+              void get().syncNow();
+            }
+          }, delayMs);
+        }
+      }
+
+      if (result.conflictCount > 0) {
+        set({
+          snackbar: {
+            message: `Sinkron selesai. ${result.conflictCount} salinan konflik diamankan agar tidak ada teks hilang.`,
+          },
+        });
+      }
+    };
+
+    syncInFlightPromise = executeSync().finally(() => {
+      syncInFlightPromise = null;
+    });
+    await syncInFlightPromise;
+
+    if (queuedSyncAfterFlight) {
+      const followUpManual = queuedManualSync;
+      queuedSyncAfterFlight = false;
+      queuedManualSync = false;
+      if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+        await get().syncNow(followUpManual ? { manual: true } : undefined);
+      }
     }
   },
 
@@ -787,7 +830,24 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   checkAutoLockOnForeground: async () => {
     const { authStage, pinEnabled, pinHash, lastBackgroundAt, autoLockTimeout } = get();
-    if (!pinEnabled || !pinHash || authStage !== 'unlocked') return;
+    if (authStage !== 'unlocked') return;
+
+    const triggerPendingSyncIfNeeded = () => {
+      const latest = get();
+      if (
+        latest.googleConnected &&
+        latest.isOnline &&
+        getActiveAccessToken() &&
+        latest.outboxCount > 0
+      ) {
+        void latest.syncNow();
+      }
+    };
+
+    if (!pinEnabled || !pinHash) {
+      triggerPendingSyncIfNeeded();
+      return;
+    }
 
     let bgAt = lastBackgroundAt ?? readBackgroundFallback();
     if (bgAt === null) {
@@ -817,6 +877,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     writeBackgroundFallback(null);
     set({ lastBackgroundAt: null });
     await deleteMetaValue(META_KEYS.LAST_BACKGROUND_AT);
+    triggerPendingSyncIfNeeded();
   },
 
   recoverPinWithGoogle: async () => {
@@ -925,14 +986,51 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
 
     if (googleConnected && isOnline && getActiveAccessToken()) {
-      if (autoSyncTimer !== null) window.clearTimeout(autoSyncTimer);
+      clearAutoSyncTimer();
+      clearRetrySyncTimer();
       autoSyncTimer = window.setTimeout(() => {
         autoSyncTimer = null;
         void get().syncNow();
-      }, 1200);
+      }, 900);
     }
 
     return saved;
+  },
+
+  updateCatatanLampiranLocal: async (id, lampiranIds) => {
+    const updated = await updateCatatanLampiranOnly(id, lampiranIds);
+    if (!updated) return null;
+
+    const [active, deleted, outboxCount] = await Promise.all([
+      listActiveCatatan(),
+      listDeletedCatatan(),
+      db.outbox.count(),
+    ]);
+
+    const { googleConnected, isOnline } = get();
+    set({
+      catatanList: active,
+      sampahList: deleted,
+      outboxCount,
+      syncStatus: !googleConnected
+        ? 'lokal'
+        : !isOnline
+          ? 'menunggu'
+          : getActiveAccessToken()
+            ? 'menunggu'
+            : 'perlu-login',
+    });
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      clearAutoSyncTimer();
+      clearRetrySyncTimer();
+      autoSyncTimer = window.setTimeout(() => {
+        autoSyncTimer = null;
+        void get().syncNow();
+      }, 900);
+    }
+
+    return updated;
   },
 
   trashCatatan: async (id) => {
@@ -1143,7 +1241,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
 
     if (googleConnected && isOnline && getActiveAccessToken()) {
-      if (autoSyncTimer !== null) window.clearTimeout(autoSyncTimer);
+      clearAutoSyncTimer();
+      clearRetrySyncTimer();
       autoSyncTimer = window.setTimeout(() => {
         autoSyncTimer = null;
         void get().syncNow();
@@ -1270,6 +1369,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   setModeTampilan: (mode) => set({ modeTampilan: mode }),
   setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
+  setShowCalendarCard: async (visible) => {
+    await setMetaValue(META_KEYS.CALENDAR_CARD_VISIBLE, visible ? 'true' : 'false');
+    set({
+      showCalendarCard: visible,
+      snackbar: {
+        message: visible
+          ? 'Kartu Jadwal Kalender ditampilkan di Beranda.'
+          : 'Kartu Jadwal Kalender disembunyikan dari Beranda.',
+      },
+    });
+  },
 
   setThemeMode: async (mode) => {
     await setMetaValue(META_KEYS.THEME_MODE, mode);

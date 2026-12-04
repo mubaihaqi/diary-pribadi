@@ -25,10 +25,10 @@ const DAY_STYLES = [
 
 /** Kartu jadwal Google Calendar (hari ini, besok, & agenda bulan aktif) milik akun Google yang sedang masuk. */
 export function GoogleCalendarCard() {
+  const showCalendarCard = useAppStore((s) => s.showCalendarCard);
   const googleConnected = useAppStore((s) => s.googleConnected);
   const googleEmail = useAppStore((s) => s.googleEmail);
   const isOnline = useAppStore((s) => s.isOnline);
-  const openNewCatatan = useAppStore((s) => s.openNewCatatan);
 
   const [enabled, setEnabled] = useState(false);
   const [schedule, setSchedule] = useState<CalendarScheduleCache | null>(null);
@@ -38,7 +38,7 @@ export function GoogleCalendarCard() {
   const [showMonthAgenda, setShowMonthAgenda] = useState(false);
 
   useEffect(() => {
-    if (!googleConnected) return undefined;
+    if (!googleConnected || !showCalendarCard) return undefined;
     let active = true;
     void Promise.all([hasCalendarBeenEnabled(), readScheduleCache(googleEmail)]).then(
       async ([wasEnabled, cached]) => {
@@ -66,9 +66,9 @@ export function GoogleCalendarCard() {
     return () => {
       active = false;
     };
-  }, [googleConnected, googleEmail]);
+  }, [googleConnected, googleEmail, showCalendarCard]);
 
-  if (!googleConnected || !isReady) return null;
+  if (!showCalendarCard || !googleConnected || !isReady) return null;
 
   const handleLoad = async () => {
     setIsLoading(true);
@@ -184,19 +184,15 @@ export function GoogleCalendarCard() {
                   <ul className="space-y-2">
                     {day.events.map((event) => (
                       <li key={event.id}>
-                        <button
-                          type="button"
-                          onClick={() => openNewCatatan(day.dayIso, event.title)}
-                          aria-label={`Tulis catatan untuk acara ${event.title}`}
-                          title="Ketuk untuk menulis catatan tentang acara ini"
+                        <div
                           data-testid="calendar-event-item"
-                          className="group w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] hover:-translate-y-px active:scale-[0.98] transition-transform"
+                          className="w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2.5 shadow-[var(--elevation-card)]"
                         >
-                          <span className="m3-label-medium font-semibold text-on-surface whitespace-nowrap min-w-[46px] pt-px">
+                          <span className="m3-label-medium font-semibold text-primary whitespace-nowrap min-w-[46px] pt-px">
                             {event.allDay ? 'Seharian' : event.continued ? 'Lanjut' : event.startTime}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block m3-body-medium text-on-surface truncate">{event.title}</span>
+                            <span className="block m3-body-medium font-semibold text-on-surface truncate">{event.title}</span>
                             {(event.endTime || event.location || event.calendarName) && (
                               <span className="block text-[11px] leading-4 tracking-wide text-on-surface-variant truncate">
                                 {[
@@ -209,10 +205,7 @@ export function GoogleCalendarCard() {
                               </span>
                             )}
                           </span>
-                          <span className="w-8 h-8 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-on-primary transition-colors">
-                            <MaterialIcon name="edit_note" className="text-[18px]" />
-                          </span>
-                        </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -251,11 +244,9 @@ export function GoogleCalendarCard() {
                   {displayedMonthDays.map((day) =>
                     day.events.map((event) => (
                       <li key={`${day.dayIso}-${event.id}`}>
-                        <button
-                          type="button"
-                          onClick={() => openNewCatatan(day.dayIso, event.title)}
+                        <div
                           data-testid="calendar-month-event-item"
-                          className="w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)] active:scale-[0.98] transition-transform"
+                          className="w-full text-left flex items-center gap-2.5 rounded-2xl bg-[var(--sketch-paper)] px-3 py-2 shadow-[var(--elevation-card)]"
                         >
                           <span className="text-[11px] font-bold text-primary whitespace-nowrap min-w-[68px]">
                             {format(parseISO(day.dayIso), 'EEE, d MMM', { locale: localeId })}
@@ -268,13 +259,13 @@ export function GoogleCalendarCard() {
                               {[
                                 event.allDay ? 'Seharian' : event.startTime ?? 'Lanjut',
                                 event.calendarName ?? '',
+                                event.location,
                               ]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </span>
                           </span>
-                          <MaterialIcon name="edit_note" className="text-[18px] text-primary shrink-0" />
-                        </button>
+                        </div>
                       </li>
                     ))
                   )}

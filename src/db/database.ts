@@ -139,6 +139,7 @@ export const META_KEYS = {
   // Jadwal Google Calendar (hari ini & besok)
   CALENDAR_CACHE: 'calendar_cache',
   CALENDAR_ENABLED: 'calendar_enabled',
+  CALENDAR_CARD_VISIBLE: 'calendar_card_visible',
 
   // Daftar koleksi (JSON { updatedAt, items })
   KOLEKSI_LIST: 'koleksi_list',

@@ -132,6 +132,29 @@ export async function saveCatatan(input: SaveCatatanInput): Promise<CatatanRecor
   return validated;
 }
 
+/**
+ * Memperbarui hanya daftar `lampiranIds` catatan yang sudah tersimpan tanpa
+ * menyentuh/menimpa judul, tanggal, mood, atau isi catatan yang mungkin sedang disunting.
+ */
+export async function updateCatatanLampiranOnly(
+  id: string,
+  lampiranIds: string[]
+): Promise<CatatanRecord | null> {
+  return db.transaction('rw', db.catatan, db.outbox, async () => {
+    const existing = await db.catatan.get(id);
+    if (!existing) return null;
+
+    const updated: CatatanRecord = CatatanSchema.parse({
+      ...existing,
+      lampiranIds,
+      updatedAt: new Date().toISOString(),
+    });
+    await db.catatan.put(updated);
+    await enqueueCatatanOutbox(updated);
+    return updated;
+  });
+}
+
 export async function moveCatatanToTrash(id: string): Promise<CatatanRecord | null> {
   const existing = await db.catatan.get(id);
   if (!existing) return null;

@@ -327,9 +327,18 @@ export async function runFullSync(options?: {
       }
 
       const localMap = new Map(localNotes.map((n) => [n.id, n]));
-      const pendingCatatanOutboxIds = new Set(
-        outboxItems.filter((x) => x.entitas === 'catatan').map((x) => x.entitasId)
-      );
+      const snapshotOutboxIdsByNote = new Map<string, Set<string>>();
+      const pendingCatatanOutboxIds = new Set<string>();
+      for (const outboxItem of outboxItems) {
+        if (outboxItem.entitas !== 'catatan') continue;
+        pendingCatatanOutboxIds.add(outboxItem.entitasId);
+        let idSet = snapshotOutboxIdsByNote.get(outboxItem.entitasId);
+        if (!idSet) {
+          idSet = new Set();
+          snapshotOutboxIdsByNote.set(outboxItem.entitasId, idSet);
+        }
+        idSet.add(outboxItem.id);
+      }
 
       // Pastikan catatan lokal lama (dari Tahap 2 sebelum hubungkan Google) ikut masuk outbox
       for (const localNote of localNotes) {
@@ -348,6 +357,20 @@ export async function runFullSync(options?: {
         }
       }
 
+      const hasFreshLocalChange = async (noteId: string, snapshotUpdatedAt?: string): Promise<boolean> => {
+        const [freshLocal, freshOutbox] = await Promise.all([
+          db.catatan.get(noteId),
+          db.outbox.where('entitasId').equals(noteId).toArray(),
+        ]);
+        if (freshLocal?.updatedAt !== snapshotUpdatedAt) {
+          return true;
+        }
+        const knownIds = snapshotOutboxIdsByNote.get(noteId);
+        return freshOutbox.some(
+          (x) => x.entitas === 'catatan' && (!knownIds || !knownIds.has(x.id))
+        );
+      };
+
       for (const [noteId, remoteRow] of remoteNotes.entries()) {
         const local = localMap.get(noteId);
         const sanitizedRemote = sanitizeRemoteCatatan(remoteRow.record);
@@ -362,31 +385,45 @@ export async function runFullSync(options?: {
         });
 
         if (resolution.action === 'pull-remote') {
-          await db.catatan.put(resolution.winningRecord);
-          syncedVersions[noteId] = resolution.winningRecord.updatedAt;
-          pulledCount += 1;
-        } else if (resolution.action === 'conflict-remote-wins') {
-          await db.catatan.put(resolution.winningRecord);
-          syncedVersions[noteId] = resolution.winningRecord.updatedAt;
-          pulledCount += 1;
-
-          // Hapus outbox lama untuk noteId yang dimenangkan remote, lalu simpan salinan konflik
-          const staleOutbox = outboxItems
-            .filter((x) => x.entitas === 'catatan' && x.entitasId === noteId)
-            .map((x) => x.id);
-          if (staleOutbox.length > 0) {
-            await db.outbox.bulkDelete(staleOutbox);
+          let applied = false;
+          await db.transaction('rw', db.catatan, db.outbox, async () => {
+            // Lindungi suntingan lokal baru yang terjadi saat permintaan jaringan berlangsung.
+            if (await hasFreshLocalChange(noteId, local?.updatedAt)) return;
+            await db.catatan.put(resolution.winningRecord);
+            applied = true;
+          });
+          if (applied) {
+            syncedVersions[noteId] = resolution.winningRecord.updatedAt;
+            pulledCount += 1;
           }
+        } else if (resolution.action === 'conflict-remote-wins') {
+          let applied = false;
+          await db.transaction('rw', db.catatan, db.outbox, async () => {
+            if (await hasFreshLocalChange(noteId, local?.updatedAt)) return;
+            await db.catatan.put(resolution.winningRecord);
 
-          if (resolution.conflictCopy) {
-            await db.catatan.put(resolution.conflictCopy);
-            await enqueueOutboxRecord(
-              'catatan',
-              resolution.conflictCopy.id,
-              'upsert',
-              resolution.conflictCopy
-            );
-            conflictCount += 1;
+            const staleOutbox = outboxItems
+              .filter((x) => x.entitas === 'catatan' && x.entitasId === noteId)
+              .map((x) => x.id);
+            if (staleOutbox.length > 0) {
+              await db.outbox.bulkDelete(staleOutbox);
+            }
+
+            if (resolution.conflictCopy) {
+              await db.catatan.put(resolution.conflictCopy);
+              await enqueueOutboxRecord(
+                'catatan',
+                resolution.conflictCopy.id,
+                'upsert',
+                resolution.conflictCopy
+              );
+            }
+            applied = true;
+          });
+          if (applied) {
+            syncedVersions[noteId] = resolution.winningRecord.updatedAt;
+            pulledCount += 1;
+            if (resolution.conflictCopy) conflictCount += 1;
           }
         } else if (resolution.action === 'conflict-local-wins') {
           if (resolution.conflictCopy) {
@@ -400,12 +437,14 @@ export async function runFullSync(options?: {
             conflictCount += 1;
           }
         } else if (resolution.action === 'push-local' && !hasPending) {
-          await enqueueOutboxRecord(
-            'catatan',
-            resolution.winningRecord.id,
-            resolution.winningRecord.statusCatatan === 'aktif' ? 'upsert' : 'delete',
-            resolution.winningRecord
-          );
+          if (!(await hasFreshLocalChange(noteId, local?.updatedAt))) {
+            await enqueueOutboxRecord(
+              'catatan',
+              resolution.winningRecord.id,
+              resolution.winningRecord.statusCatatan === 'aktif' ? 'upsert' : 'delete',
+              resolution.winningRecord
+            );
+          }
         }
       }
 
@@ -538,8 +577,13 @@ export async function runFullSync(options?: {
             existingRow?.rowNumber
           );
 
-          await db.outbox.delete(item.id);
-          syncedVersions[noteToPush.id] = noteToPush.updatedAt;
+          await db.transaction('rw', db.catatan, db.outbox, async () => {
+            const latestLocal = await db.catatan.get(noteToPush.id);
+            if (!latestLocal || latestLocal.updatedAt === noteToPush.updatedAt) {
+              await db.outbox.delete(item.id);
+              syncedVersions[noteToPush.id] = noteToPush.updatedAt;
+            }
+          });
           pushedCount += 1;
         } else if (item.entitas === 'settings') {
           const payload = JSON.parse(item.payloadJson) as { key?: string; value?: string };

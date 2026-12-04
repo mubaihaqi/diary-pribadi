@@ -40,6 +40,8 @@ export function ProfilPage() {
   const changePin = useAppStore((s) => s.changePin);
   const disablePin = useAppStore((s) => s.disablePin);
   const setAutoLockTimeout = useAppStore((s) => s.setAutoLockTimeout);
+  const showCalendarCard = useAppStore((s) => s.showCalendarCard);
+  const setShowCalendarCard = useAppStore((s) => s.setShowCalendarCard);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
   const [isBusy, setIsBusy] = useState(false);
@@ -154,36 +156,6 @@ export function ProfilPage() {
 
   const totalLocalNotes = catatanList.length + sampahList.length;
 
-  const infoRows = [
-    {
-      icon: 'sync',
-      badgeClass: 'bg-primary-container text-primary',
-      title: 'Status sinkronisasi',
-      subtitle: syncMessage,
-      onClick: () => setSyncDialogOpen(true),
-    },
-    {
-      icon: 'delete_outline',
-      badgeClass: 'bg-tertiary-container text-tertiary',
-      title: 'Sampah',
-      subtitle:
-        sampahList.length === 0
-          ? 'Kosong · Tidak ada catatan terhapus'
-          : `${sampahList.length} catatan di Sampah (dapat dipulihkan atau dibuang permanen)`,
-      onClick: openSampah,
-    },
-    {
-      icon: 'info',
-      badgeClass: 'bg-surface-container text-on-surface-variant',
-      title: 'Tentang aplikasi',
-      subtitle: `Mindnotes · Versi 0.6.0 (${catatanList.length} catatan aktif, ${sampahList.length} di Sampah)`,
-      onClick: () =>
-        showSnackbar(
-          'Mindnotes · Offline-first dengan sinkronisasi Google Drive & cadangan lokal JSON.',
-        ),
-    },
-  ];
-
   return (
     <div className="w-full min-w-0 space-y-4 max-w-2xl mx-auto">
       {/* Kartu identitas pengguna */}
@@ -228,197 +200,188 @@ export function ProfilPage() {
 
       <MoodInsightsCard />
 
-      {/* Kartu Akun Google & Drive */}
-      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-11 h-11 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0">
-              <MaterialIcon name="account_circle" />
-            </span>
-            <div className="min-w-0">
-              <h3 className="text-[15px] font-extrabold text-on-surface">Akun Google & Penyimpanan Drive</h3>
-              <p className="m3-body-medium text-on-surface-variant truncate">
-                {googleConnected
-                  ? `Terhubung: ${googleEmail || 'Akun Google'} · Spreadsheet aktif`
-                  : 'Belum terhubung ke Google Drive / Sheets'}
-              </p>
+      {/* Akun Google & Cadangan Lokal */}
+      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-4">
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0">
+                <MaterialIcon name="cloud_done" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-extrabold text-on-surface">Akun Google &amp; Sinkronisasi</h3>
+                <p className="m3-body-medium text-on-surface-variant truncate">
+                  {googleConnected ? syncMessage : 'Simpan & sinkronkan otomatis ke Drive'}
+                </p>
+              </div>
             </div>
+            {spreadsheetId && (
+              <span className="text-[11px] font-bold text-primary bg-primary-container/60 px-2.5 py-1 rounded-full shrink-0">
+                Sheets aktif
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {!googleConnected ? (
+              <button
+                type="button"
+                disabled={isBusy || !isOnline}
+                onClick={() => void handleConnect()}
+                data-testid="profile-connect-google-button"
+                className="h-10 px-4 rounded-full bg-primary text-on-primary text-[13px] font-bold inline-flex items-center gap-2 m3-state disabled:opacity-45"
+              >
+                <MaterialIcon name="login" className="text-[18px]" />
+                <span>{isBusy ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSyncDialogOpen(true)}
+                  data-testid="profile-sync-button"
+                  className="h-10 px-4 rounded-full bg-primary text-on-primary text-[13px] font-bold inline-flex items-center gap-1.5 m3-state"
+                >
+                  <MaterialIcon name="sync" className="text-[18px]" />
+                  <span>
+                    {syncStatus === 'perlu-login' ? 'Perbarui sesi' : 'Sinkronisasi'}
+                  </span>
+                </button>
+
+                <WeeklyRecapButton />
+
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnect(true)}
+                  data-testid="profile-disconnect-google-button"
+                  className="h-10 px-3.5 rounded-full bg-error-container text-error text-[13px] font-bold inline-flex items-center gap-1.5"
+                >
+                  <MaterialIcon name="logout" className="text-[18px]" />
+                  <span>Keluar</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {spreadsheetId && (
-          <p className="text-[12px] font-semibold text-on-surface-variant bg-[var(--sketch-soft)] rounded-full px-4 py-2 truncate">
-            ID Spreadsheet: {spreadsheetId}
-          </p>
-        )}
+        <div className="border-t border-[var(--md-outline-variant)] pt-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <p className="text-[14px] font-bold text-on-surface">Cadangan Lokal (.json)</p>
+              <p className="text-[12px] text-on-surface-variant">
+                {totalLocalNotes} catatan lokal siap diekspor atau dipulihkan
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={backupBusy !== 'idle'}
+                onClick={() => void handleExportBackup()}
+                data-testid="profile-export-backup-button"
+                className="h-9 px-3.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[12px] font-bold inline-flex items-center gap-1.5 m3-state disabled:opacity-45"
+              >
+                <MaterialIcon name="download" className="text-[16px] text-primary" />
+                <span>{backupBusy === 'export' ? 'Menyiapkan…' : 'Ekspor'}</span>
+              </button>
 
-        <div className="flex flex-wrap gap-2 pt-0.5">
-          {!googleConnected ? (
-            <button
-              type="button"
-              disabled={isBusy || !isOnline}
-              onClick={() => void handleConnect()}
-              data-testid="profile-connect-google-button"
-              className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+              <button
+                type="button"
+                disabled={backupBusy !== 'idle'}
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="profile-import-backup-button"
+                className="h-9 px-3.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[12px] font-bold inline-flex items-center gap-1.5 m3-state disabled:opacity-45"
+              >
+                <MaterialIcon name="upload_file" className="text-[16px] text-secondary" />
+                <span>{backupBusy === 'import' ? 'Memvalidasi…' : 'Impor'}</span>
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                aria-label="Pilih berkas cadangan JSON"
+                onChange={(event) => void handleImportFileChange(event)}
+              />
+            </div>
+          </div>
+
+          {backupFeedback && (
+            <div
+              role="status"
+              className={`rounded-2xl px-3.5 py-2 flex items-start gap-2 text-[13px] ${
+                backupFeedback.ok
+                  ? 'bg-primary-container/80 text-on-primary-container'
+                  : 'bg-error-container text-on-error-container'
+              }`}
             >
-              <MaterialIcon name="login" className="text-[18px]" />
-              <span>{isBusy ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setSyncDialogOpen(true)}
-                data-testid="profile-sync-button"
-                className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state"
-              >
-                <MaterialIcon name="sync" className="text-[18px]" />
-                <span>
-                  {syncStatus === 'perlu-login' ? 'Perbarui sesi & sinkron' : 'Kelola sinkronisasi'}
-                </span>
-              </button>
-
-              <WeeklyRecapButton />
-
-              <button
-                type="button"
-                onClick={() => setConfirmDisconnect(true)}
-                data-testid="profile-disconnect-google-button"
-                className="h-11 px-4 rounded-full bg-error-container text-error text-[13px] font-bold inline-flex items-center gap-2"
-              >
-                <MaterialIcon name="logout" className="text-[18px]" />
-                <span>Keluar akun Google</span>
-              </button>
-            </>
+              <MaterialIcon
+                name={backupFeedback.ok ? 'check_circle' : 'error_outline'}
+                className="text-[18px] shrink-0 mt-0.5"
+              />
+              <span className="flex-1">{backupFeedback.message}</span>
+            </div>
           )}
         </div>
       </section>
 
-      {/* Kartu Ekspor & Impor Cadangan Lokal (.json) */}
-      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-3.5">
-        <div className="flex items-start gap-3 min-w-0">
-          <span className="w-11 h-11 rounded-full bg-[var(--accent-sky)] text-[var(--accent-teal-deep)] flex items-center justify-center shrink-0">
-            <MaterialIcon name="archive" />
-          </span>
-          <div className="min-w-0 space-y-1">
-            <h3 className="text-[15px] font-extrabold text-on-surface">Cadangan Data Lokal (.json)</h3>
-            <p className="m3-body-medium text-on-surface-variant">
-              Simpan salinan seluruh {totalLocalNotes} catatan lokal (aktif &amp; Sampah) ke berkas{' '}
-              <code>.json</code> atau pulihkan cadangan dengan aman ke database lokal dan antrean
-              sinkronisasi Google.
-            </p>
-          </div>
-        </div>
-
-        {backupFeedback && (
-          <div
-            role="status"
-            className={`rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 text-sm ${
-              backupFeedback.ok
-                ? 'bg-primary-container/80 text-on-primary-container'
-                : 'bg-error-container text-on-error-container'
-            }`}
-          >
-            <MaterialIcon
-              name={backupFeedback.ok ? 'check_circle' : 'error_outline'}
-              className="text-[19px] shrink-0 mt-0.5"
-            />
-            <span className="m3-body-medium flex-1">{backupFeedback.message}</span>
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2.5 pt-0.5">
-          <button
-            type="button"
-            disabled={backupBusy !== 'idle'}
-            onClick={() => void handleExportBackup()}
-            data-testid="profile-export-backup-button"
-            className="h-11 px-5 rounded-full bg-primary text-on-primary m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
-          >
-            <MaterialIcon name="download" className="text-[18px]" />
-            <span>{backupBusy === 'export' ? 'Menyiapkan…' : 'Ekspor Cadangan (.json)'}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={backupBusy !== 'idle'}
-            onClick={() => fileInputRef.current?.click()}
-            data-testid="profile-import-backup-button"
-            className="h-11 px-5 rounded-full bg-[var(--sketch-soft)] text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
-          >
-            <MaterialIcon name="upload_file" className="text-[18px] text-secondary" />
-            <span>{backupBusy === 'import' ? 'Memvalidasi…' : 'Impor Cadangan'}</span>
-          </button>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            aria-label="Pilih berkas cadangan JSON"
-            onChange={(event) => void handleImportFileChange(event)}
-          />
-        </div>
-      </section>
-
-      {/* Kartu Pengaturan Tema Tampilan */}
-      <section className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-3">
-        <div className="flex items-center gap-3">
-          <span className="w-10 h-10 rounded-full bg-[var(--accent-pink)] text-[var(--accent-coral)] flex items-center justify-center shrink-0">
-            <MaterialIcon name="palette" />
-          </span>
-          <div>
-            <h3 className="text-[15px] font-extrabold text-on-surface">Tema tampilan</h3>
-            <p className="m3-body-medium text-on-surface-variant">
-              Terang, gelap, atau mengikuti perangkat.
-            </p>
-          </div>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Pilih tema tampilan"
-          className="grid grid-cols-3 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
-        >
-          {THEME_OPTIONS.map((opt) => {
-            const active = themeMode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => void setThemeMode(opt.id)}
-                data-testid={`profile-theme-${opt.id}-button`}
-                className={`h-11 px-3 rounded-full m3-label-large inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
-                  active
-                    ? 'bg-primary text-on-primary shadow-sm'
-                    : 'text-on-surface-variant hover:text-on-surface'
-                }`}
-              >
-                <MaterialIcon name={opt.icon} className="text-[18px]" />
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Kartu Pengaturan Keamanan & Kunci PIN (Opsional + Durasi Auto-Lock) */}
+      {/* Kartu Pengaturan Ringkas */}
       <section
-        data-testid="profile-pin-security-card"
-        className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-4"
+        aria-label="Pengaturan aplikasi"
+        className="soft-card w-full bg-[var(--sketch-paper)] divide-y divide-[var(--md-outline-variant)] overflow-hidden"
       >
-        <div className="flex items-center justify-between gap-3">
+        {/* Tema tampilan */}
+        <div className="p-4 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-full bg-[var(--accent-pink)] text-[var(--accent-coral)] flex items-center justify-center shrink-0">
+              <MaterialIcon name="palette" className="text-[20px]" />
+            </span>
+            <div>
+              <h3 className="text-[15px] font-extrabold text-on-surface">Tema tampilan</h3>
+              <p className="text-[12px] text-on-surface-variant">Pilih terang, gelap, atau sistem</p>
+            </div>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Pilih tema tampilan"
+            className="grid grid-cols-3 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
+          >
+            {THEME_OPTIONS.map((opt) => {
+              const active = themeMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => void setThemeMode(opt.id)}
+                  data-testid={`profile-theme-${opt.id}-button`}
+                  className={`h-10 px-2.5 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
+                    active
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <MaterialIcon name={opt.icon} className="text-[17px]" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Visibilitas Kartu Kalender */}
+        <div className="p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
-              <MaterialIcon name={pinEnabled ? 'lock' : 'lock_open'} />
+            <span className="w-9 h-9 rounded-full bg-[var(--accent-sky)] text-[var(--accent-teal-deep)] flex items-center justify-center shrink-0">
+              <MaterialIcon name="calendar_month" className="text-[20px]" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-[15px] font-extrabold text-on-surface">Kunci PIN 6 angka</h3>
-              <p className="m3-body-medium text-on-surface-variant">
-                {pinEnabled
-                  ? `Aktif · ${getAutoLockOption(autoLockTimeout).label}${googleConnected ? ' · Tersinkron Google' : ''}`
-                  : 'Nonaktif (opsional) · Buka Mindnotes langsung tanpa PIN'}
+              <h3 className="text-[15px] font-extrabold text-on-surface">Jadwal Google Kalender</h3>
+              <p className="text-[12px] text-on-surface-variant">
+                {showCalendarCard
+                  ? 'Tampil di Beranda & halaman Cari (baca saja)'
+                  : 'Disembunyikan dari Beranda & halaman Cari'}
               </p>
             </div>
           </div>
@@ -426,28 +389,62 @@ export function ProfilPage() {
           <button
             type="button"
             role="switch"
-            aria-checked={pinEnabled}
-            aria-label={pinEnabled ? 'Nonaktifkan Kunci PIN' : 'Aktifkan Kunci PIN'}
-            data-testid="profile-pin-toggle"
-            onClick={() => openPinDialog(pinEnabled ? 'disable' : 'enable')}
-            className={`relative w-14 h-8 rounded-full p-1 transition-colors shrink-0 ${
-              pinEnabled ? 'bg-primary' : 'bg-surface-container-highest'
+            aria-checked={showCalendarCard}
+            aria-label={
+              showCalendarCard ? 'Sembunyikan kartu kalender' : 'Tampilkan kartu kalender'
+            }
+            data-testid="profile-calendar-toggle"
+            onClick={() => void setShowCalendarCard(!showCalendarCard)}
+            className={`relative w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${
+              showCalendarCard ? 'bg-primary' : 'bg-surface-container-highest'
             }`}
           >
             <span
-              className={`block w-6 h-6 rounded-full bg-white shadow-sm transition-transform ${
-                pinEnabled ? 'translate-x-6' : 'translate-x-0'
+              className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                showCalendarCard ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
           </button>
         </div>
 
-        {pinEnabled && (
-          <div className="space-y-3 pt-1">
-            <div className="space-y-1.5">
-              <p className="text-[12px] font-bold text-on-surface-variant">
-                Kunci otomatis saat keluar dari aplikasi
-              </p>
+        {/* Kunci PIN Opsional */}
+        <div data-testid="profile-pin-security-card" className="p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
+                <MaterialIcon name={pinEnabled ? 'lock' : 'lock_open'} className="text-[20px]" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[15px] font-extrabold text-on-surface">Kunci Aplikasi (PIN)</h3>
+                <p className="text-[12px] text-on-surface-variant">
+                  {pinEnabled
+                    ? `Aktif · ${getAutoLockOption(autoLockTimeout).label}`
+                    : 'Nonaktif · Buka Mindnotes langsung tanpa PIN'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pinEnabled}
+              aria-label={pinEnabled ? 'Nonaktifkan Kunci PIN' : 'Aktifkan Kunci PIN'}
+              data-testid="profile-pin-toggle"
+              onClick={() => openPinDialog(pinEnabled ? 'disable' : 'enable')}
+              className={`relative w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${
+                pinEnabled ? 'bg-primary' : 'bg-surface-container-highest'
+              }`}
+            >
+              <span
+                className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                  pinEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+
+          {pinEnabled && (
+            <div className="space-y-2.5 pt-1">
               <div
                 role="group"
                 aria-label="Pilih durasi penguncian otomatis"
@@ -463,7 +460,7 @@ export function ProfilPage() {
                       aria-pressed={active}
                       onClick={() => void setAutoLockTimeout(opt.id)}
                       data-testid={`profile-autolock-${opt.id}-button`}
-                      className={`h-10 px-3 rounded-full text-[13px] font-bold transition-colors m3-state ${
+                      className={`h-9 px-3 rounded-full text-[12px] font-bold transition-colors m3-state ${
                         active
                           ? 'bg-primary text-on-primary shadow-sm'
                           : 'text-on-surface-variant hover:text-on-surface'
@@ -474,57 +471,74 @@ export function ProfilPage() {
                   );
                 })}
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={() => openPinDialog('change')}
-                data-testid="profile-change-pin-button"
-                className="h-10 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[13px] font-bold inline-flex items-center gap-1.5 m3-state"
-              >
-                <MaterialIcon name="pin" className="text-[18px] text-primary" />
-                <span>Ganti PIN 6 angka</span>
-              </button>
-              <button
-                type="button"
-                onClick={lockApp}
-                data-testid="profile-security-lock-button"
-                className="h-10 px-4 rounded-full bg-[var(--accent-mint)] text-[var(--md-on-primary-container)] text-[13px] font-bold inline-flex items-center gap-1.5 m3-state"
-              >
-                <MaterialIcon name="lock" className="text-[18px]" />
-                <span>Kunci sekarang</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openPinDialog('change')}
+                  data-testid="profile-change-pin-button"
+                  className="h-9 px-3.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[12px] font-bold inline-flex items-center gap-1.5 m3-state"
+                >
+                  <MaterialIcon name="pin" className="text-[16px] text-primary" />
+                  <span>Ganti PIN</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={lockApp}
+                  data-testid="profile-security-lock-button"
+                  className="h-9 px-3.5 rounded-full bg-[var(--accent-mint)] text-[var(--md-on-primary-container)] text-[12px] font-bold inline-flex items-center gap-1.5 m3-state"
+                >
+                  <MaterialIcon name="lock" className="text-[16px]" />
+                  <span>Kunci sekarang</span>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </div>
 
-      {/* Daftar baris pengaturan lainnya */}
-      <section
-        aria-label="Pengaturan dan status tahap"
-        className="soft-card w-full bg-[var(--sketch-paper)] divide-y divide-[var(--md-outline-variant)] overflow-hidden"
-      >
-        {infoRows.map((row) => (
-          <button
-            key={row.title}
-            type="button"
-            onClick={row.onClick}
-            data-testid={`profile-setting-${row.title.toLowerCase().replace(/\s+/g, '-')}-button`}
-            className="w-full min-h-[64px] px-4 py-3 flex items-center gap-3.5 text-left hover:bg-[var(--sketch-soft)] transition-colors"
-          >
-            <span
-              className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${row.badgeClass}`}
-            >
-              <MaterialIcon name={row.icon} />
+        {/* Sampah */}
+        <button
+          type="button"
+          onClick={openSampah}
+          data-testid="profile-setting-sampah-button"
+          className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-[var(--sketch-soft)] transition-colors"
+        >
+          <span className="w-9 h-9 rounded-full bg-tertiary-container text-tertiary flex items-center justify-center shrink-0">
+            <MaterialIcon name="delete_outline" className="text-[20px]" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-extrabold text-on-surface">Sampah</span>
+            <span className="block text-[12px] text-on-surface-variant">
+              {sampahList.length === 0
+                ? 'Kosong · Tidak ada catatan terhapus'
+                : `${sampahList.length} catatan di Sampah`}
             </span>
-            <span className="flex-1 min-w-0">
-              <span className="block text-[15px] font-extrabold text-on-surface">{row.title}</span>
-              <span className="block m3-body-medium text-on-surface-variant">{row.subtitle}</span>
+          </span>
+          <MaterialIcon name="chevron_right" className="text-on-surface-variant shrink-0" />
+        </button>
+
+        {/* Tentang aplikasi */}
+        <button
+          type="button"
+          onClick={() =>
+            showSnackbar(
+              'Mindnotes · Offline-first dengan sinkronisasi Google Drive & cadangan lokal JSON.',
+            )
+          }
+          data-testid="profile-setting-tentang-aplikasi-button"
+          className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-[var(--sketch-soft)] transition-colors"
+        >
+          <span className="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+            <MaterialIcon name="info" className="text-[20px]" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-extrabold text-on-surface">Tentang Mindnotes</span>
+            <span className="block text-[12px] text-on-surface-variant">
+              Versi 0.6.0 · {catatanList.length} catatan aktif, {sampahList.length} di Sampah
             </span>
-            <MaterialIcon name="chevron_right" className="text-on-surface-variant shrink-0" />
-          </button>
-        ))}
+          </span>
+          <MaterialIcon name="chevron_right" className="text-on-surface-variant shrink-0" />
+        </button>
       </section>
 
       {/* Dialog konfirmasi keluar akun Google */}
