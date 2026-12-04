@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore } from '../stores/useAppStore';
 import { MaterialIcon } from './MaterialIcon';
-import { SyncStatusPill } from './SyncStatusPill';
 
 interface AppShellProps {
   children: ReactNode;
@@ -23,15 +22,108 @@ export function AppShell({ children }: AppShellProps) {
   const openNewCatatan = useAppStore((s) => s.openNewCatatan);
   const openSearch = useAppStore((s) => s.openSearch);
   const googlePhotoUrl = useAppStore((s) => s.googlePhotoUrl);
+  const syncStatus = useAppStore((s) => s.syncStatus);
+  const outboxCount = useAppStore((s) => s.outboxCount);
 
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isNavHidden, setIsNavHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
   const { isKeyboardOpen } = useVisualViewport();
 
+  const syncRing = ((): {
+    label: string;
+    ringStyle: CSSProperties;
+    spin: boolean;
+    pulse: boolean;
+  } => {
+    if (!isOnline) {
+      return {
+        label: outboxCount > 0 ? `Offline (${outboxCount} antrean)` : 'Offline',
+        ringStyle: { background: 'var(--md-warn)' },
+        spin: false,
+        pulse: false,
+      };
+    }
+
+    switch (syncStatus) {
+      case 'tersinkron':
+        return {
+          label: 'Tersinkron ke Google',
+          ringStyle: { background: 'var(--md-primary)' },
+          spin: false,
+          pulse: false,
+        };
+      case 'menyinkron':
+        return {
+          label: 'Menyinkronkan…',
+          ringStyle: {
+            background:
+              'conic-gradient(from 0deg, var(--md-primary), var(--accent-yellow), transparent 65%, var(--md-primary))',
+          },
+          spin: true,
+          pulse: false,
+        };
+      case 'menunggu':
+        return {
+          label: outboxCount > 0 ? `Menunggu sinkron (${outboxCount})` : 'Menunggu sinkron',
+          ringStyle: { background: 'var(--accent-yellow)' },
+          spin: false,
+          pulse: true,
+        };
+      case 'perlu-login':
+        return {
+          label: 'Sesi Google perlu diperbarui',
+          ringStyle: { background: 'var(--accent-coral)' },
+          spin: false,
+          pulse: true,
+        };
+      case 'gagal':
+        return {
+          label: 'Sinkronisasi gagal',
+          ringStyle: { background: 'var(--md-fail)' },
+          spin: false,
+          pulse: false,
+        };
+      default:
+        return {
+          label: 'Penyimpanan lokal',
+          ringStyle: { background: 'var(--md-outline)' },
+          spin: false,
+          pulse: false,
+        };
+    }
+  })();
+
   useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 4);
+    lastScrollYRef.current = typeof window !== 'undefined' ? Math.max(0, window.scrollY) : 0;
+
+    const onScroll = () => {
+      const currentY = Math.max(0, window.scrollY);
+      setIsScrolled(currentY > 4);
+
+      if (currentY <= 24) {
+        setIsNavHidden(false);
+        lastScrollYRef.current = currentY;
+        return;
+      }
+
+      const delta = currentY - lastScrollYRef.current;
+      if (delta >= 8) {
+        setIsNavHidden(true);
+        lastScrollYRef.current = currentY;
+      } else if (delta <= -6) {
+        setIsNavHidden(false);
+        lastScrollYRef.current = currentY;
+      }
+    };
+
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    setIsNavHidden(false);
+  }, [activeTab]);
 
   const handleNav = (id: NavId) => {
     if (id === 'cari') openSearch();
@@ -95,21 +187,31 @@ export function AppShell({ children }: AppShellProps) {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <SyncStatusPill />
               <button
                 type="button"
                 onClick={() => setActiveTab('profil')}
-                aria-label="Buka halaman Profil"
+                aria-label={`Buka halaman Profil · ${syncRing.label}`}
+                title={`Status sinkronisasi: ${syncRing.label}`}
                 data-testid="header-profile-button"
-                className={`w-10 h-10 rounded-full overflow-hidden flex items-center justify-center shrink-0 bg-[var(--accent-mint)] text-primary shadow-[var(--elevation-card)] ring-2 transition-shadow ${
-                  activeTab === 'profil' ? 'ring-primary' : 'ring-white/80'
-                }`}
+                data-sync-status={isOnline ? syncStatus : 'offline'}
+                className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
               >
-                {googlePhotoUrl ? (
-                  <img src={googlePhotoUrl} alt="Foto profil" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                ) : (
-                  <MaterialIcon name="person" filled className="text-[22px]" />
-                )}
+                <span
+                  style={syncRing.ringStyle}
+                  aria-hidden="true"
+                  className={`absolute inset-0 rounded-full transition-all duration-500 ${
+                    syncRing.spin ? 'animate-spin' : syncRing.pulse ? 'animate-pulse' : ''
+                  }`}
+                />
+                <span className="relative w-[38px] h-[38px] rounded-full p-[2px] bg-[var(--md-surface)] flex items-center justify-center overflow-hidden shadow-[var(--elevation-card)]">
+                  <span className="w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-[var(--accent-mint)] text-primary">
+                    {googlePhotoUrl ? (
+                      <img src={googlePhotoUrl} alt="Foto profil" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                    ) : (
+                      <MaterialIcon name="person" filled className="text-[20px]" />
+                    )}
+                  </span>
+                </span>
               </button>
             </div>
           </div>
@@ -129,13 +231,19 @@ export function AppShell({ children }: AppShellProps) {
         </main>
       </div>
 
-      {/* Dock melayang (HP): Beranda · Cari · Profil + tombol tambah bulat (disembunyikan saat keyboard aktif) */}
+      {/* Dock melayang (HP): navbar sembunyi saat scroll turun, muncul saat scroll naik; tombol (+) tetap tampil */}
       {!isKeyboardOpen && (
       <div className="tablet:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] inset-x-0 z-30 flex items-center justify-center gap-3 px-4 pointer-events-none">
         <nav
           aria-label="Navigasi utama"
+          aria-hidden={isNavHidden}
           data-testid="floating-bottom-navbar"
-          className="glass pointer-events-auto rounded-full p-1.5 flex items-center gap-1 shadow-[var(--elevation-dialog)]"
+          data-hidden={isNavHidden ? 'true' : 'false'}
+          className={`glass rounded-full p-1.5 flex items-center gap-1 shadow-[var(--elevation-dialog)] transition-[transform,opacity] duration-300 ease-emphasized ${
+            isNavHidden
+              ? 'translate-y-28 opacity-0 pointer-events-none'
+              : 'translate-y-0 opacity-100 pointer-events-auto'
+          }`}
         >
           {NAV_ITEMS.map((item) => {
             const active = item.id === activeTab;
@@ -143,6 +251,7 @@ export function AppShell({ children }: AppShellProps) {
               <button
                 key={item.id}
                 type="button"
+                tabIndex={isNavHidden ? -1 : undefined}
                 onClick={() => handleNav(item.id)}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
@@ -162,7 +271,7 @@ export function AppShell({ children }: AppShellProps) {
           onClick={() => openNewCatatan()}
           aria-label="Buat catatan baru"
           data-testid="floating-create-note-button"
-          className="pointer-events-auto w-[60px] h-[60px] rounded-full bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] active:scale-95 transition-transform"
+          className="pointer-events-auto w-[60px] h-[60px] rounded-full bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] active:scale-95 transition-transform shrink-0"
         >
           <MaterialIcon name="add" className="text-[30px]" />
         </button>

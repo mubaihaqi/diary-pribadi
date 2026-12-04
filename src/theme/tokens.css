@@ -238,3 +238,77 @@
   --elevation-fab: 0 10px 24px -6px rgb(154 171 99 / 0.42);
   --elevation-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.6);
 }
+
+/* Skala UI & Ukuran Teks (Kecil / Standar / Besar) */
+:root,
+:root[data-ui-scale='standar'] {
+  --ui-root-font-size: 16px;
+  --ui-greeting-size: 26px;
+  --ui-greeting-lh: 32px;
+  --ui-home-space: 1.25rem;
+  --ui-grid-gap: 0.75rem;
+  --ui-card-mb: 0.75rem;
+  --ui-card-padding: 1rem;
+  --ui-card-list-padding: 0.875rem;
+  --ui-card-radius: 26px;
+  --ui-note-title-size: 16px;
+  --ui-note-title-lh: 21px;
+  --ui-note-list-title-size: 15px;
+  --ui-note-list-title-lh: 20px;
+  --ui-note-body-size: 14px;
+  --ui-note-body-lh: 20px;
+  --ui-editor-title-size: 26px;
+  --ui-editor-title-lh: 32px;
+  --ui-editor-content-size: 17px;
+  --ui-editor-content-lh: 28px;
+  --ui-editor-script-size: 19px;
+  --ui-editor-script-lh: 30px;
+}
+
+:root[data-ui-scale='compact'] {
+  --ui-root-font-size: 14.5px;
+  --ui-greeting-size: 21px;
+  --ui-greeting-lh: 26px;
+  --ui-home-space: 0.75rem;
+  --ui-grid-gap: 0.5rem;
+  --ui-card-mb: 0.5rem;
+  --ui-card-padding: 0.75rem;
+  --ui-card-list-padding: 0.6875rem;
+  --ui-card-radius: 20px;
+  --ui-note-title-size: 14px;
+  --ui-note-title-lh: 19px;
+  --ui-note-list-title-size: 13.5px;
+  --ui-note-list-title-lh: 18px;
+  --ui-note-body-size: 12.5px;
+  --ui-note-body-lh: 17.5px;
+  --ui-editor-title-size: 22px;
+  --ui-editor-title-lh: 28px;
+  --ui-editor-content-size: 15px;
+  --ui-editor-content-lh: 24px;
+  --ui-editor-script-size: 17px;
+  --ui-editor-script-lh: 26px;
+}
+
+:root[data-ui-scale='besar'] {
+  --ui-root-font-size: 17.5px;
+  --ui-greeting-size: 29px;
+  --ui-greeting-lh: 36px;
+  --ui-home-space: 1.5rem;
+  --ui-grid-gap: 1rem;
+  --ui-card-mb: 1rem;
+  --ui-card-padding: 1.125rem;
+  --ui-card-list-padding: 1rem;
+  --ui-card-radius: 28px;
+  --ui-note-title-size: 18px;
+  --ui-note-title-lh: 24px;
+  --ui-note-list-title-size: 16.5px;
+  --ui-note-list-title-lh: 22px;
+  --ui-note-body-size: 15.5px;
+  --ui-note-body-lh: 23px;
+  --ui-editor-title-size: 29px;
+  --ui-editor-title-lh: 36px;
+  --ui-editor-content-size: 19px;
+  --ui-editor-content-lh: 31px;
+  --ui-editor-script-size: 21px;
+  --ui-editor-script-lh: 33px;
+}

@@ -62,7 +62,10 @@ async function enqueueCatatanOutbox(record: CatatanRecord): Promise<void> {
     id: generateId(),
     entitas: 'catatan',
     entitasId: record.id,
-    aksi: record.statusCatatan === 'aktif' ? 'upsert' : 'delete',
+    aksi:
+      record.statusCatatan === 'aktif' || record.statusCatatan === 'diarsipkan'
+        ? 'upsert'
+        : 'delete',
     payloadJson: JSON.stringify(record),
     percobaan: 0,
     berikutnyaPada: Date.now(),
@@ -73,7 +76,22 @@ async function enqueueCatatanOutbox(record: CatatanRecord): Promise<void> {
 export async function listActiveCatatan(): Promise<CatatanRecord[]> {
   const all = await db.catatan.toArray();
   return all
-    .filter((item) => !item.isDeleted && item.statusCatatan !== 'dibuang')
+    .filter(
+      (item) =>
+        !item.isDeleted &&
+        item.statusCatatan !== 'dibuang' &&
+        item.statusCatatan !== 'diarsipkan',
+    )
+    .sort((a, b) => {
+      if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal);
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+}
+
+export async function listArchivedCatatan(): Promise<CatatanRecord[]> {
+  const all = await db.catatan.toArray();
+  return all
+    .filter((item) => !item.isDeleted && item.statusCatatan === 'diarsipkan')
     .sort((a, b) => {
       if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal);
       return b.updatedAt.localeCompare(a.updatedAt);
@@ -119,7 +137,7 @@ export async function saveCatatan(input: SaveCatatanInput): Promise<CatatanRecor
     updatedAt: nowIso,
     isDeleted: false,
     deletedAt: null,
-    statusCatatan: 'aktif',
+    statusCatatan: existing?.statusCatatan === 'diarsipkan' ? 'diarsipkan' : 'aktif',
   };
 
   const validated = CatatanSchema.parse(candidate);
@@ -227,6 +245,97 @@ export async function purgeCatatan(id: string): Promise<CatatanRecord | null> {
   });
 
   return updated;
+}
+
+export async function archiveCatatanBatch(ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  return db.transaction('rw', db.catatan, db.outbox, async () => {
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    for (const id of ids) {
+      const existing = await db.catatan.get(id);
+      if (!existing || existing.statusCatatan === 'dibuang' || existing.isDeleted) continue;
+      const updated: CatatanRecord = CatatanSchema.parse({
+        ...existing,
+        isDeleted: false,
+        deletedAt: null,
+        updatedAt: nowIso,
+        statusCatatan: 'diarsipkan',
+      });
+      await db.catatan.put(updated);
+      await enqueueCatatanOutbox(updated);
+      count += 1;
+    }
+    return count;
+  });
+}
+
+export async function unarchiveCatatanRecord(id: string): Promise<CatatanRecord | null> {
+  const existing = await db.catatan.get(id);
+  if (!existing || existing.statusCatatan === 'dibuang') return null;
+
+  const nowIso = new Date().toISOString();
+  const updated: CatatanRecord = CatatanSchema.parse({
+    ...existing,
+    isDeleted: false,
+    deletedAt: null,
+    updatedAt: nowIso,
+    statusCatatan: 'aktif',
+  });
+
+  await db.transaction('rw', db.catatan, db.outbox, async () => {
+    await db.catatan.put(updated);
+    await enqueueCatatanOutbox(updated);
+  });
+
+  return updated;
+}
+
+export async function trashCatatanBatch(ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  return db.transaction('rw', db.catatan, db.outbox, async () => {
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    for (const id of ids) {
+      const existing = await db.catatan.get(id);
+      if (!existing || existing.statusCatatan === 'dibuang') continue;
+      const updated: CatatanRecord = CatatanSchema.parse({
+        ...existing,
+        isDeleted: true,
+        deletedAt: nowIso,
+        updatedAt: nowIso,
+        statusCatatan: 'dihapus',
+      });
+      await db.catatan.put(updated);
+      await enqueueCatatanOutbox(updated);
+      count += 1;
+    }
+    return count;
+  });
+}
+
+export async function moveCatatanKoleksiBatch(
+  ids: readonly string[],
+  koleksiId: string | null,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  return db.transaction('rw', db.catatan, db.outbox, async () => {
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    for (const id of ids) {
+      const existing = await db.catatan.get(id);
+      if (!existing || existing.statusCatatan === 'dibuang' || existing.isDeleted) continue;
+      const updated: CatatanRecord = CatatanSchema.parse({
+        ...existing,
+        koleksiId,
+        updatedAt: nowIso,
+      });
+      await db.catatan.put(updated);
+      await enqueueCatatanOutbox(updated);
+      count += 1;
+    }
+    return count;
+  });
 }
 
 /** Mengambil seluruh catatan lokal (aktif & di Sampah, tidak termasuk yang sudah dibuang permanen) untuk ekspor cadangan. */

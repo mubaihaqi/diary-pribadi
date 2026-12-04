@@ -143,4 +143,21 @@ describe('planBackupMerge', () => {
     expect(catatanRepo.KategoriSchema.parse('Tulis')).toBe('Tulis');
     expect(typeof catatanRepo.mergeImportedCatatanWithOutbox).toBe('function');
   });
+
+  it('memvalidasi dan mempertahankan status diarsipkan saat ekspor dan impor cadangan', () => {
+    const archivedNote = makeSampleNote({
+      id: 'archived-note-1',
+      statusCatatan: 'diarsipkan',
+      isDeleted: false,
+      deletedAt: null,
+    });
+    const payload = buildBackupPayload([archivedNote]);
+    const parsed = parseAndValidateBackupJson(JSON.stringify(payload));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.notes[0].statusCatatan).toBe('diarsipkan');
+      expect(parsed.notes[0].isDeleted).toBe(false);
+      expect(parsed.notes[0].deletedAt).toBeNull();
+    }
+  });
 });

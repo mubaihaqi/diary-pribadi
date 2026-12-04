@@ -5,6 +5,7 @@ import { MaterialIcon } from '../components/MaterialIcon';
 import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore, type ThemePreference } from '../stores/useAppStore';
 import { AUTO_LOCK_OPTIONS, getAutoLockOption } from '../utils/pinLockPolicy';
+import { UI_SCALE_OPTIONS, getUiScaleOption } from '../utils/uiScale';
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string; icon: string }> = [
   { id: 'light', label: 'Terang', icon: 'light_mode' },
@@ -14,8 +15,10 @@ const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string; icon: s
 
 export function ProfilPage() {
   const lockApp = useAppStore((s) => s.lockApp);
+  const openArsip = useAppStore((s) => s.openArsip);
   const openSampah = useAppStore((s) => s.openSampah);
   const catatanList = useAppStore((s) => s.catatanList);
+  const arsipList = useAppStore((s) => s.arsipList);
   const sampahList = useAppStore((s) => s.sampahList);
 
   const googleConnected = useAppStore((s) => s.googleConnected);
@@ -27,11 +30,13 @@ export function ProfilPage() {
   const syncMessage = useAppStore((s) => s.syncMessage);
   const isOnline = useAppStore((s) => s.isOnline);
   const themeMode = useAppStore((s) => s.themeMode);
+  const uiScale = useAppStore((s) => s.uiScale);
 
   const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
   const disconnectGoogleAccount = useAppStore((s) => s.disconnectGoogleAccount);
   const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
+  const setUiScale = useAppStore((s) => s.setUiScale);
   const exportLocalBackup = useAppStore((s) => s.exportLocalBackup);
   const importLocalBackup = useAppStore((s) => s.importLocalBackup);
   const pinEnabled = useAppStore((s) => s.pinEnabled);
@@ -42,6 +47,8 @@ export function ProfilPage() {
   const setAutoLockTimeout = useAppStore((s) => s.setAutoLockTimeout);
   const showCalendarCard = useAppStore((s) => s.showCalendarCard);
   const setShowCalendarCard = useAppStore((s) => s.setShowCalendarCard);
+  const showMotivationCard = useAppStore((s) => s.showMotivationCard);
+  const setShowMotivationCard = useAppStore((s) => s.setShowMotivationCard);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
   const [isBusy, setIsBusy] = useState(false);
@@ -154,7 +161,7 @@ export function ProfilPage() {
     }
   };
 
-  const totalLocalNotes = catatanList.length + sampahList.length;
+  const totalLocalNotes = catatanList.length + arsipList.length + sampahList.length;
 
   return (
     <div className="w-full min-w-0 space-y-4 max-w-2xl mx-auto">
@@ -370,6 +377,49 @@ export function ProfilPage() {
           </div>
         </div>
 
+        {/* Skala UI & Ukuran Teks */}
+        <div className="p-4 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0">
+              <MaterialIcon name="format_size" className="text-[20px]" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-extrabold text-on-surface">Skala UI &amp; Ukuran Teks</h3>
+              <p className="text-[12px] text-on-surface-variant">
+                {getUiScaleOption(uiScale).description}
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Pilih skala tampilan dan ukuran teks"
+            data-testid="profile-ui-scale-selector"
+            className="grid grid-cols-3 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
+          >
+            {UI_SCALE_OPTIONS.map((opt) => {
+              const active = uiScale === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => void setUiScale(opt.id)}
+                  data-testid={`profile-ui-scale-${opt.id}-button`}
+                  className={`h-10 px-2.5 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
+                    active
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <MaterialIcon name={opt.icon} className="text-[17px]" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Visibilitas Kartu Kalender */}
         <div className="p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -402,6 +452,43 @@ export function ProfilPage() {
             <span
               className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
                 showCalendarCard ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Visibilitas Widget Kata Motivasi Harian */}
+        <div className="p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-full bg-[var(--accent-yellow-soft)] text-on-surface flex items-center justify-center shrink-0">
+              <MaterialIcon name="auto_awesome" className="text-[20px]" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-extrabold text-on-surface">Kata Motivasi Harian</h3>
+              <p className="text-[12px] text-on-surface-variant">
+                {showMotivationCard
+                  ? 'Tampil sebagai kutipan berjalan di Beranda'
+                  : 'Disembunyikan agar Beranda lebih ringkas'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showMotivationCard}
+            aria-label={
+              showMotivationCard ? 'Sembunyikan kata motivasi' : 'Tampilkan kata motivasi'
+            }
+            data-testid="profile-motivation-toggle"
+            onClick={() => void setShowMotivationCard(!showMotivationCard)}
+            className={`relative w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${
+              showMotivationCard ? 'bg-primary' : 'bg-surface-container-highest'
+            }`}
+          >
+            <span
+              className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                showMotivationCard ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
           </button>
@@ -495,6 +582,27 @@ export function ProfilPage() {
             </div>
           )}
         </div>
+
+        {/* Arsip */}
+        <button
+          type="button"
+          onClick={openArsip}
+          data-testid="profile-setting-arsip-button"
+          className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-[var(--sketch-soft)] transition-colors"
+        >
+          <span className="w-9 h-9 rounded-full bg-primary-container text-primary flex items-center justify-center shrink-0">
+            <MaterialIcon name="archive" className="text-[20px]" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-extrabold text-on-surface">Arsip</span>
+            <span className="block text-[12px] text-on-surface-variant">
+              {arsipList.length === 0
+                ? 'Kosong · Belum ada catatan diarsipkan'
+                : `${arsipList.length} catatan diarsipkan`}
+            </span>
+          </span>
+          <MaterialIcon name="chevron_right" className="text-on-surface-variant shrink-0" />
+        </button>
 
         {/* Sampah */}
         <button

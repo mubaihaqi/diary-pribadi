@@ -12,14 +12,19 @@ import {
 import type { KoleksiItem, WarnaCatatan } from '../db/database';
 import { create } from 'zustand';
 import {
+  archiveCatatanBatch,
   listActiveCatatan,
   listAllCatatanForBackup,
+  listArchivedCatatan,
   listDeletedCatatan,
   mergeImportedCatatanWithOutbox,
+  moveCatatanKoleksiBatch,
   moveCatatanToTrash,
   purgeCatatan as purgeCatatanRecord,
   restoreCatatanFromTrash,
   saveCatatan,
+  trashCatatanBatch,
+  unarchiveCatatanRecord,
   updateCatatanLampiranOnly,
   type SaveCatatanInput,
 } from '../db/catatanRepo';
@@ -58,6 +63,14 @@ import {
 } from '../sync/syncEngine';
 import { hashPin, verifyPin } from '../utils/pinCrypto';
 import {
+  applyUiScaleToDocument,
+  getUiScaleOption,
+  parseUiScale,
+  readCachedUiScale,
+  writeCachedUiScale,
+  type UiScalePreference,
+} from '../utils/uiScale';
+import {
   getAutoLockOption,
   getCooldownRemainingSeconds,
   parseAutoLockTimeout,
@@ -69,9 +82,10 @@ import { getTodayIsoDate } from '../utils/tanggal';
 
 export type TabUtama = 'beranda' | 'profil';
 export type FilterKategori = 'Semua' | 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
-export type ModeTampilanBeranda = 'grid' | 'kalender';
+export type ModeTampilanBeranda = 'grid' | 'list' | 'kalender';
 export type AuthStage = 'loading' | 'onboarding' | 'setup-pin' | 'locked' | 'unlocked';
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type { UiScalePreference };
 
 export type ActiveScreen =
   | { name: 'main' }
@@ -86,6 +100,7 @@ export type ActiveScreen =
       defaultKoleksiId?: string | null;
     }
   | { name: 'search' }
+  | { name: 'arsip' }
   | { name: 'sampah' };
 
 export interface SnackbarState {
@@ -124,11 +139,14 @@ interface AppState {
   modeTampilan: ModeTampilanBeranda;
   selectedCalendarDate: string;
   showCalendarCard: boolean;
+  showMotivationCard: boolean;
   themeMode: ThemePreference;
+  uiScale: UiScalePreference;
   isOnline: boolean;
   snackbar: SnackbarState | null;
 
   catatanList: CatatanRecord[];
+  arsipList: CatatanRecord[];
   sampahList: CatatanRecord[];
   isLoadingNotes: boolean;
   mediaVersion: number;
@@ -161,6 +179,10 @@ interface AppState {
   trashCatatan: (id: string) => Promise<void>;
   restoreCatatan: (id: string) => Promise<void>;
   purgeCatatan: (id: string) => Promise<void>;
+  archiveCatatanMany: (ids: string[]) => Promise<void>;
+  unarchiveCatatan: (id: string) => Promise<void>;
+  trashCatatanMany: (ids: string[]) => Promise<void>;
+  moveCatatanKoleksiMany: (ids: string[], koleksiId: string | null) => Promise<void>;
   exportLocalBackup: () => Promise<{ ok: boolean; totalCount: number; message: string }>;
   importLocalBackup: (file: File) => Promise<{ ok: boolean; message: string }>;
   notifyMediaChanged: () => Promise<void>;
@@ -170,6 +192,7 @@ interface AppState {
   openNewCatatan: (defaultDate?: string, defaultTitle?: string, defaultKoleksiId?: string | null) => void;
   openExistingCatatan: (id: string) => void;
   openSearch: () => void;
+  openArsip: () => void;
   openSampah: () => void;
   closeSubScreen: () => void;
 
@@ -182,7 +205,9 @@ interface AppState {
   setModeTampilan: (mode: ModeTampilanBeranda) => void;
   setSelectedCalendarDate: (isoDate: string) => void;
   setShowCalendarCard: (visible: boolean) => Promise<void>;
+  setShowMotivationCard: (visible: boolean) => Promise<void>;
   setThemeMode: (mode: ThemePreference) => Promise<void>;
+  setUiScale: (scale: UiScalePreference) => Promise<void>;
   setOnlineStatus: (online: boolean) => void;
   showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
   dismissSnackbar: () => void;
@@ -232,6 +257,27 @@ function writeBackgroundFallback(ts: number | null): void {
   }
 }
 
+async function loadNoteBuckets() {
+  const [active, archived, deleted, outboxCount] = await Promise.all([
+    listActiveCatatan(),
+    listArchivedCatatan(),
+    listDeletedCatatan(),
+    db.outbox.count(),
+  ]);
+  return {
+    catatanList: active,
+    arsipList: archived,
+    sampahList: deleted,
+    outboxCount,
+  };
+}
+
+function resolvePendingSyncStatus(googleConnected: boolean, isOnline: boolean): SyncHealthStatus {
+  if (!googleConnected) return 'lokal';
+  if (!isOnline) return 'menunggu';
+  return getActiveAccessToken() ? 'menunggu' : 'perlu-login';
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   authStage: 'loading',
   pinHash: null,
@@ -261,11 +307,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   modeTampilan: 'grid',
   selectedCalendarDate: getTodayIsoDate(),
   showCalendarCard: true,
+  showMotivationCard: true,
   themeMode: 'light',
+  uiScale: readCachedUiScale(),
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   snackbar: null,
 
   catatanList: [],
+  arsipList: [],
   sampahList: [],
   isLoadingNotes: false,
   mediaVersion: 0,
@@ -287,7 +336,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         spreadsheetId,
         lastSyncAt,
         storedTheme,
+        storedUiScale,
         storedCalendarVisible,
+        storedMotivationVisible,
         outboxCount,
       ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
@@ -303,7 +354,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID),
         getMetaValue(META_KEYS.LAST_SYNC_AT),
         getMetaValue(META_KEYS.THEME_MODE),
+        getMetaValue(META_KEYS.UI_SCALE),
         getMetaValue(META_KEYS.CALENDAR_CARD_VISIBLE),
+        getMetaValue(META_KEYS.MOTIVATION_CARD_VISIBLE),
         db.outbox.count(),
       ]);
 
@@ -311,7 +364,13 @@ export const useAppStore = create<AppState>((set, get) => ({
         storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
           ? storedTheme
           : 'light';
+      const resolvedUiScale: UiScalePreference = storedUiScale
+        ? parseUiScale(storedUiScale)
+        : readCachedUiScale();
+      writeCachedUiScale(resolvedUiScale);
+      applyUiScaleToDocument(resolvedUiScale);
       const resolvedShowCalendarCard = storedCalendarVisible !== 'false';
+      const resolvedShowMotivationCard = storedMotivationVisible !== 'false';
 
       const resolvedPinEnabled =
         storedPinEnabled === 'true'
@@ -359,7 +418,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         spreadsheetId,
         lastSyncAt,
         themeMode: resolvedThemeMode,
+        uiScale: resolvedUiScale,
         showCalendarCard: resolvedShowCalendarCard,
+        showMotivationCard: resolvedShowMotivationCard,
         outboxCount,
         syncStatus: initialSyncStatus,
         syncMessage: isGoogleConnected
@@ -947,15 +1008,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ isLoadingNotes: true });
     void get().loadKoleksi();
     try {
-      const [active, deleted, outboxCount] = await Promise.all([
-        listActiveCatatan(),
-        listDeletedCatatan(),
-        db.outbox.count(),
-      ]);
+      const buckets = await loadNoteBuckets();
       set({
-        catatanList: active,
-        sampahList: deleted,
-        outboxCount,
+        ...buckets,
         isLoadingNotes: false,
       });
     } catch {
@@ -965,24 +1020,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   saveCatatanLocal: async (input) => {
     const saved = await saveCatatan(input);
-    const [active, deleted, outboxCount] = await Promise.all([
-      listActiveCatatan(),
-      listDeletedCatatan(),
-      db.outbox.count(),
-    ]);
+    const buckets = await loadNoteBuckets();
 
     const { googleConnected, isOnline } = get();
     set({
-      catatanList: active,
-      sampahList: deleted,
-      outboxCount,
-      syncStatus: !googleConnected
-        ? 'lokal'
-        : !isOnline
-          ? 'menunggu'
-          : getActiveAccessToken()
-            ? 'menunggu'
-            : 'perlu-login',
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
     });
 
     if (googleConnected && isOnline && getActiveAccessToken()) {
@@ -1001,24 +1044,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     const updated = await updateCatatanLampiranOnly(id, lampiranIds);
     if (!updated) return null;
 
-    const [active, deleted, outboxCount] = await Promise.all([
-      listActiveCatatan(),
-      listDeletedCatatan(),
-      db.outbox.count(),
-    ]);
+    const buckets = await loadNoteBuckets();
 
     const { googleConnected, isOnline } = get();
     set({
-      catatanList: active,
-      sampahList: deleted,
-      outboxCount,
-      syncStatus: !googleConnected
-        ? 'lokal'
-        : !isOnline
-          ? 'menunggu'
-          : getActiveAccessToken()
-            ? 'menunggu'
-            : 'perlu-login',
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
     });
 
     if (googleConnected && isOnline && getActiveAccessToken()) {
@@ -1035,22 +1066,13 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   trashCatatan: async (id) => {
     await moveCatatanToTrash(id);
-    const [active, deleted, outboxCount] = await Promise.all([
-      listActiveCatatan(),
-      listDeletedCatatan(),
-      db.outbox.count(),
-    ]);
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline } = get();
 
     set({
-      catatanList: active,
-      sampahList: deleted,
-      outboxCount,
+      ...buckets,
       activeScreen: { name: 'main' },
-      syncStatus: !get().googleConnected
-        ? 'lokal'
-        : getActiveAccessToken()
-          ? 'menunggu'
-          : 'perlu-login',
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
       snackbar: {
         message: 'Catatan dipindahkan ke Sampah.',
         actionLabel: 'Urungkan',
@@ -1060,32 +1082,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
     });
 
-    if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+    if (googleConnected && isOnline && getActiveAccessToken()) {
       void get().syncNow();
     }
   },
 
   restoreCatatan: async (id) => {
     await restoreCatatanFromTrash(id);
-    const [active, deleted, outboxCount] = await Promise.all([
-      listActiveCatatan(),
-      listDeletedCatatan(),
-      db.outbox.count(),
-    ]);
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline } = get();
 
     set({
-      catatanList: active,
-      sampahList: deleted,
-      outboxCount,
-      syncStatus: !get().googleConnected
-        ? 'lokal'
-        : getActiveAccessToken()
-          ? 'menunggu'
-          : 'perlu-login',
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
       snackbar: { message: 'Catatan berhasil dipulihkan.' },
     });
 
-    if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+    if (googleConnected && isOnline && getActiveAccessToken()) {
       void get().syncNow();
     }
   },
@@ -1101,22 +1114,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       return;
     }
 
-    const [active, deleted, outboxCount] = await Promise.all([
-      listActiveCatatan(),
-      listDeletedCatatan(),
-      db.outbox.count(),
-    ]);
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline } = get();
 
     const jumlahLampiran = lampiranTerhapus.length;
     set({
-      catatanList: active,
-      sampahList: deleted,
-      outboxCount,
-      syncStatus: !get().googleConnected
-        ? 'lokal'
-        : getActiveAccessToken()
-          ? 'menunggu'
-          : 'perlu-login',
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
       snackbar: {
         message:
           jumlahLampiran > 0
@@ -1126,7 +1130,88 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
 
     // 3. Sinkronkan perubahan status sampah ke Google Sheets/Drive.
-    if (get().googleConnected && get().isOnline && getActiveAccessToken()) {
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
+  },
+
+  archiveCatatanMany: async (ids) => {
+    const count = await archiveCatatanBatch(ids);
+    if (count === 0) return;
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline } = get();
+
+    set({
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
+      snackbar: {
+        message: `${count} catatan diarsipkan.`,
+        actionLabel: 'Lihat Arsip',
+        onAction: () => get().openArsip(),
+      },
+    });
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
+  },
+
+  unarchiveCatatan: async (id) => {
+    const restored = await unarchiveCatatanRecord(id);
+    if (!restored) return;
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline } = get();
+
+    set({
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
+      snackbar: { message: 'Catatan dikembalikan ke Beranda.' },
+    });
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
+  },
+
+  trashCatatanMany: async (ids) => {
+    const count = await trashCatatanBatch(ids);
+    if (count === 0) return;
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline } = get();
+
+    set({
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
+      snackbar: {
+        message: `${count} catatan dipindahkan ke Sampah.`,
+        actionLabel: 'Lihat Sampah',
+        onAction: () => get().openSampah(),
+      },
+    });
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
+      void get().syncNow();
+    }
+  },
+
+  moveCatatanKoleksiMany: async (ids, koleksiId) => {
+    const count = await moveCatatanKoleksiBatch(ids, koleksiId);
+    if (count === 0) return;
+    const buckets = await loadNoteBuckets();
+    const { googleConnected, isOnline, koleksiList } = get();
+    const targetName = koleksiId
+      ? koleksiList.find((k) => k.id === koleksiId)?.nama ?? 'tag terpilih'
+      : 'Tanpa tag';
+
+    set({
+      ...buckets,
+      syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
+      snackbar: {
+        message: `${count} catatan dipindahkan ke "${targetName}".`,
+      },
+    });
+
+    if (googleConnected && isOnline && getActiveAccessToken()) {
       void get().syncNow();
     }
   },
@@ -1173,11 +1258,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         await persistKoleksiState(mergedKoleksi);
         set({ koleksiList: mergedKoleksi.items });
       }
-      const [active, deleted, outboxCount] = await Promise.all([
-        listActiveCatatan(),
-        listDeletedCatatan(),
-        db.outbox.count(),
-      ]);
+      const buckets = await loadNoteBuckets();
 
       const { googleConnected, isOnline } = get();
       const changedCount = result.addedCount + result.updatedCount;
@@ -1196,12 +1277,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       const message = `Impor cadangan selesai (${summary})${syncHint}`;
 
       set({
-        catatanList: active,
-        sampahList: deleted,
-        outboxCount,
+        ...buckets,
         syncStatus: !googleConnected
           ? 'lokal'
-          : outboxCount > 0
+          : buckets.outboxCount > 0
             ? !isOnline
               ? 'menunggu'
               : getActiveAccessToken()
@@ -1311,6 +1390,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }),
 
   openSearch: () => set({ activeScreen: { name: 'search' } }),
+  openArsip: () => set({ activeScreen: { name: 'arsip' } }),
   openSampah: () => set({ activeScreen: { name: 'sampah' } }),
   closeSubScreen: () => set({ activeScreen: { name: 'main' } }),
 
@@ -1380,6 +1460,21 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
     });
   },
+  setShowMotivationCard: async (visible) => {
+    await setMetaValue(META_KEYS.MOTIVATION_CARD_VISIBLE, visible ? 'true' : 'false');
+    set({
+      showMotivationCard: visible,
+      snackbar: visible
+        ? { message: 'Widget Kata Motivasi ditampilkan di Beranda.' }
+        : {
+            message: 'Kata Motivasi disembunyikan. Aktifkan lagi kapan saja di Pengaturan.',
+            actionLabel: 'Urungkan',
+            onAction: () => {
+              void get().setShowMotivationCard(true);
+            },
+          },
+    });
+  },
 
   setThemeMode: async (mode) => {
     await setMetaValue(META_KEYS.THEME_MODE, mode);
@@ -1388,6 +1483,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({
       themeMode: mode,
       snackbar: { message: `Tema tampilan diubah ke ${label}.` },
+    });
+  },
+
+  setUiScale: async (scale) => {
+    writeCachedUiScale(scale);
+    applyUiScaleToDocument(scale);
+    await setMetaValue(META_KEYS.UI_SCALE, scale);
+    const option = getUiScaleOption(scale);
+    set({
+      uiScale: scale,
+      snackbar: { message: `Skala UI & teks diubah ke ${option.label}.` },
     });
   },
 

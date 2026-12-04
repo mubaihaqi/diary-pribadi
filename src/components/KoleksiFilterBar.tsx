@@ -28,30 +28,42 @@ export function KoleksiFilterBar({
   testIdPrefix = 'koleksi-filter',
 }: KoleksiFilterBarProps) {
   const chipBase =
-    'h-10 rounded-full inline-flex items-center gap-2 text-[13px] font-bold whitespace-nowrap shrink-0 transition-[background-color,color,box-shadow] duration-200';
-  const idle = 'bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-card)] hover:shadow-[var(--elevation-dialog)]';
-  const selectedCls = 'bg-primary text-on-primary shadow-[var(--elevation-fab)]';
+    'h-10 px-4 rounded-full inline-flex items-center gap-2 m3-label-large font-bold whitespace-nowrap shrink-0 backdrop-blur-md transition-[background-color,border-color,color,box-shadow] duration-200';
+  const idleCls = 'text-on-surface-variant hover:text-on-surface shadow-[var(--elevation-card)]';
+  const activeCls = 'text-on-surface shadow-[var(--elevation-card)]';
+  const idleStyle = {
+    backgroundColor: 'var(--glass-bg)',
+    border: '1px solid var(--md-outline)',
+  };
 
   return (
     <div
       role="group"
       aria-label="Filter koleksi"
       data-testid={`${testIdPrefix}-bar`}
-      className="-mx-4 px-4 tablet:mx-0 tablet:px-0 flex items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <button
         type="button"
         onClick={() => onChange(null)}
         aria-pressed={value === null}
         data-testid={`${testIdPrefix}-semua`}
-        className={`${chipBase} px-4 ${value === null ? selectedCls : idle}`}
+        style={
+          value === null
+            ? {
+                backgroundColor: 'var(--glass-card-bg)',
+                border: '2px solid var(--md-primary)',
+              }
+            : idleStyle
+        }
+        className={`${chipBase} ${value === null ? activeCls : idleCls}`}
       >
         Semua
       </button>
 
       {koleksiList.map((k) => {
         const selected = value === k.id;
-        const dot = getWarnaOption(k.warna)?.dot ?? '#49b0ac';
+        const borderColor = getWarnaOption(k.warna)?.dot ?? 'var(--md-primary)';
         const count = counts?.get(k.id) ?? 0;
         return (
           <span key={k.id} className="inline-flex shrink-0">
@@ -65,16 +77,25 @@ export function KoleksiFilterBar({
               }}
               aria-pressed={selected}
               data-testid={`${testIdPrefix}-${k.id}`}
-              className={`${chipBase} pl-2.5 pr-4 ${selected ? selectedCls : idle}`}
+              style={
+                selected
+                  ? {
+                      backgroundColor: 'var(--glass-card-bg)',
+                      border: `2px solid ${borderColor}`,
+                    }
+                  : idleStyle
+              }
+              className={`${chipBase} ${selected ? activeCls : idleCls}`}
             >
-              <span
-                className={`w-5 h-5 rounded-full shrink-0 ${selected ? 'ring-2 ring-white/80' : ''}`}
-                style={{ backgroundColor: dot }}
-                aria-hidden="true"
-              />
               <span>{k.nama}</span>
               {counts && (
-                <span className={`text-[11px] tabular-nums ${selected ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>{count}</span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    selected ? 'text-on-surface/80' : 'text-on-surface-variant'
+                  }`}
+                >
+                  {count}
+                </span>
               )}
             </button>
             {selected && onEdit && (
@@ -84,7 +105,11 @@ export function KoleksiFilterBar({
                 aria-label={`Ubah koleksi ${k.nama}`}
                 title="Ubah koleksi"
                 data-testid={`${testIdPrefix}-edit-${k.id}`}
-                className="ml-1 w-10 h-10 rounded-full bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-card)] flex items-center justify-center animate-panel-pop"
+                style={{
+                  backgroundColor: 'var(--glass-card-bg)',
+                  border: '1px solid var(--md-outline)',
+                }}
+                className="ml-1.5 w-10 h-10 rounded-full backdrop-blur-md text-on-surface shadow-[var(--elevation-card)] flex items-center justify-center animate-panel-pop hover:text-primary transition-colors"
               >
                 <MaterialIcon name="edit" className="text-[17px]" />
               </button>
@@ -99,10 +124,20 @@ export function KoleksiFilterBar({
           onClick={() => onChange(value === FILTER_TANPA_KOLEKSI ? null : FILTER_TANPA_KOLEKSI)}
           aria-pressed={value === FILTER_TANPA_KOLEKSI}
           data-testid={`${testIdPrefix}-tanpa`}
-          className={`${chipBase} px-4 ${value === FILTER_TANPA_KOLEKSI ? selectedCls : idle}`}
+          style={
+            value === FILTER_TANPA_KOLEKSI
+              ? {
+                  backgroundColor: 'var(--glass-card-bg)',
+                  border: '2px solid var(--md-primary)',
+                }
+              : idleStyle
+          }
+          className={`${chipBase} ${value === FILTER_TANPA_KOLEKSI ? activeCls : idleCls}`}
         >
-          Tanpa koleksi
-          <span className="text-[11px] tabular-nums opacity-70">{counts.get(FILTER_TANPA_KOLEKSI)}</span>
+          <span>Tanpa koleksi</span>
+          <span className="text-[11px] tabular-nums opacity-75">
+            {counts.get(FILTER_TANPA_KOLEKSI)}
+          </span>
         </button>
       )}
 

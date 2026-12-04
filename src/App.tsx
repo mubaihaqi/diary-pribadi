@@ -6,6 +6,7 @@ import { OnboardingScreen } from './components/OnboardingScreen';
 import { PinLockScreen } from './components/PinLockScreen';
 import { SearchView } from './components/SearchView';
 import { SyncStatusDialog } from './components/SyncStatusDialog';
+import { ArsipPage } from './pages/ArsipPage';
 import { BerandaPage } from './pages/BerandaPage';
 import { EditorPage } from './pages/EditorPage';
 import { ProfilPage } from './pages/ProfilPage';
@@ -17,6 +18,7 @@ export function App() {
   const activeTab = useAppStore((s) => s.activeTab);
   const activeScreen = useAppStore((s) => s.activeScreen);
   const themeMode = useAppStore((s) => s.themeMode);
+  const uiScale = useAppStore((s) => s.uiScale);
   const snackbar = useAppStore((s) => s.snackbar);
   const syncDialogOpen = useAppStore((s) => s.syncDialogOpen);
   const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
@@ -45,7 +47,7 @@ export function App() {
       if (themeMeta) {
         themeMeta.setAttribute(
           'content',
-          effectiveTheme === 'dark' ? '#141519' : '#F7FBFA',
+          effectiveTheme === 'dark' ? '#312C2C' : '#F7FBFA',
         );
       }
     };
@@ -60,6 +62,10 @@ export function App() {
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
   }, [themeMode]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-ui-scale', uiScale);
+  }, [uiScale]);
 
   useEffect(() => {
     if (!snackbar) return undefined;
@@ -138,6 +144,8 @@ export function App() {
         />
       ) : activeScreen.name === 'search' ? (
         <SearchView />
+      ) : activeScreen.name === 'arsip' ? (
+        <ArsipPage />
       ) : activeScreen.name === 'sampah' ? (
         <SampahPage />
       ) : (

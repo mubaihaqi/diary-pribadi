@@ -14,12 +14,13 @@ export interface KoleksiItem {
 }
 
 /**
- * Status siklus hidup catatan (soft delete).
- * - `aktif`   : catatan normal, tampil di Beranda.
- * - `dihapus` : ada di Sampah, masih bisa dipulihkan.
- * - `dibuang` : dihapus permanen, isi dikosongkan dan tidak dapat dipulihkan lagi.
+ * Status siklus hidup catatan.
+ * - `aktif`      : catatan normal, tampil di Beranda.
+ * - `diarsipkan` : disimpan di Arsip (tersembunyi dari Beranda, tidak dianggap Sampah).
+ * - `dihapus`    : ada di Sampah, masih bisa dipulihkan.
+ * - `dibuang`    : dihapus permanen, isi dikosongkan dan tidak dapat dipulihkan lagi.
  */
-export type StatusCatatan = 'aktif' | 'dihapus' | 'dibuang';
+export type StatusCatatan = 'aktif' | 'diarsipkan' | 'dihapus' | 'dibuang';
 
 export interface CatatanRecord {
   id: string;
@@ -133,13 +134,15 @@ export const META_KEYS = {
   SYNCED_NOTE_VERSIONS: 'synced_note_versions',
   LAST_SYNC_AT: 'last_sync_at',
 
-  // Tahap 6 — Preferensi tema
+  // Tahap 6 — Preferensi tema & skala UI
   THEME_MODE: 'theme_mode',
+  UI_SCALE: 'ui_scale',
 
-  // Jadwal Google Calendar (hari ini & besok)
+  // Jadwal Google Calendar & Widget Beranda
   CALENDAR_CACHE: 'calendar_cache',
   CALENDAR_ENABLED: 'calendar_enabled',
   CALENDAR_CARD_VISIBLE: 'calendar_card_visible',
+  MOTIVATION_CARD_VISIBLE: 'motivation_card_visible',
 
   // Daftar koleksi (JSON { updatedAt, items })
   KOLEKSI_LIST: 'koleksi_list',

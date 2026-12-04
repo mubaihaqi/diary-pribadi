@@ -436,7 +436,9 @@ function parseMood(raw: string | undefined): MoodCatatan | null {
 }
 
 function parseStatusCatatan(raw: string | undefined): StatusCatatan {
-  if (raw === 'aktif' || raw === 'dihapus' || raw === 'dibuang') return raw;
+  if (raw === 'aktif' || raw === 'diarsipkan' || raw === 'dihapus' || raw === 'dibuang') {
+    return raw;
+  }
   return 'aktif';
 }
 

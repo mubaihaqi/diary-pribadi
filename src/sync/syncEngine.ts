@@ -350,7 +350,9 @@ export async function runFullSync(options?: {
           await enqueueOutboxRecord(
             'catatan',
             localNote.id,
-            localNote.statusCatatan === 'aktif' ? 'upsert' : 'delete',
+            localNote.statusCatatan === 'aktif' || localNote.statusCatatan === 'diarsipkan'
+              ? 'upsert'
+              : 'delete',
             localNote
           );
           pendingCatatanOutboxIds.add(localNote.id);
@@ -441,7 +443,10 @@ export async function runFullSync(options?: {
             await enqueueOutboxRecord(
               'catatan',
               resolution.winningRecord.id,
-              resolution.winningRecord.statusCatatan === 'aktif' ? 'upsert' : 'delete',
+              resolution.winningRecord.statusCatatan === 'aktif' ||
+                resolution.winningRecord.statusCatatan === 'diarsipkan'
+                ? 'upsert'
+                : 'delete',
               resolution.winningRecord
             );
           }

@@ -211,4 +211,29 @@ describe('Status catatan di Sampah (soft delete & buang permanen)', () => {
     expect(result.winningRecord.lampiranIds).toEqual(['med-1', 'med-2']);
     expect(result.conflictCopy).toBeNull();
   });
+
+  it('mendeteksi perubahan statusCatatan menjadi diarsipkan saat sinkronisasi', () => {
+    const local = makeNote({
+      statusCatatan: 'diarsipkan',
+      isDeleted: false,
+      updatedAt: '2026-12-06T07:10:00.000Z',
+    });
+    const remote = makeNote({
+      statusCatatan: 'aktif',
+      isDeleted: false,
+      updatedAt: '2026-12-06T07:00:00.000Z',
+    });
+
+    const result = resolveNoteConflict({
+      local,
+      remote,
+      hasPendingLocalOutbox: true,
+      lastSyncedUpdatedAt: '2026-12-06T07:00:00.000Z',
+      conflictCopyId: 'copy-8',
+    });
+
+    expect(result.action).toBe('push-local');
+    expect(result.winningRecord.statusCatatan).toBe('diarsipkan');
+    expect(result.conflictCopy).toBeNull();
+  });
 });

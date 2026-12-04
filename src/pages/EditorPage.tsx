@@ -598,10 +598,10 @@ export function EditorPage({
                 placeholder="Judul catatan…"
                 aria-label="Judul catatan"
                 data-testid="editor-title-input"
-                className="w-full bg-transparent text-[26px] leading-8 font-extrabold tracking-tight text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
+                className="w-full bg-transparent text-[length:var(--ui-editor-title-size)] leading-[var(--ui-editor-title-lh)] font-extrabold tracking-tight text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
               />
           ) : (
-            <h2 data-testid="editor-title-display" className="text-[26px] leading-8 font-extrabold tracking-tight text-on-surface">
+            <h2 data-testid="editor-title-display" className="text-[length:var(--ui-editor-title-size)] leading-[var(--ui-editor-title-lh)] font-extrabold tracking-tight text-on-surface">
               {judul.trim() || 'Tanpa judul'}
             </h2>
           )}
