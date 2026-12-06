@@ -157,6 +157,7 @@ export function CatatanCard({
           }}
           className="soft-card backdrop-blur-md w-full text-left flex items-center gap-3 transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
         >
+          {/* Ikon centang mode pilih banyak dinonaktifkan sementara (indikator dipilih cukup lewat warna border)
           {selectionMode && (
             <span
               data-testid={`catatan-select-checkbox-${catatan.id}`}
@@ -170,6 +171,7 @@ export function CatatanCard({
               {selected && <MaterialIcon name="check" className="text-[16px]" />}
             </span>
           )}
+          */}
 
           {thumbUrl && (
             <div className="w-14 h-14 rounded-2xl bg-surface-container overflow-hidden shrink-0">
@@ -249,6 +251,7 @@ export function CatatanCard({
         }}
         className="soft-card backdrop-blur-md relative w-full text-left overflow-hidden block transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
       >
+        {/* Ikon centang mode pilih banyak dinonaktifkan sementara (indikator dipilih cukup lewat warna border)
         {selectionMode && (
           <span
             data-testid={`catatan-select-checkbox-${catatan.id}`}
@@ -262,6 +265,7 @@ export function CatatanCard({
             {selected && <MaterialIcon name="check" className="text-[15px]" />}
           </span>
         )}
+        */}
         {thumbUrl && (
           <div className={`mx-2 mt-2 rounded-[20px] bg-surface-container overflow-hidden ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}>
             <img src={thumbUrl} alt="" className="w-full h-full object-cover" />

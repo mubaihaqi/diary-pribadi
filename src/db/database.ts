@@ -4,6 +4,8 @@ export type KategoriCatatan = 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type FontCatatan = 'Sans' | 'Serif' | 'Script';
 export type MoodCatatan = 'Senang' | 'Tenang' | 'Semangat' | 'Lelah' | 'Sedih' | 'Marah';
 export type WarnaCatatan = 'putih' | 'mint' | 'kuning' | 'pink' | 'biru' | 'teal' | 'coral' | 'lavender';
+export type TemaLatarCatatan = 'putih' | 'warm' | 'abu';
+export type TeksturKertasCatatan = 'polos' | 'titik' | 'garis' | 'kotak';
 
 /** Koleksi buatan pengguna (pengganti tag kategori). Satu catatan = maksimal satu koleksi. */
 export interface KoleksiItem {
@@ -46,6 +48,10 @@ export interface CatatanRecord {
    * `null` = sengaja tanpa koleksi.
    */
   koleksiId?: string | null;
+  /** Tema latar kertas editor (`putih` | `warm` | `abu`). */
+  temaLatar?: TemaLatarCatatan | null;
+  /** Tekstur kertas editor (`polos` | `titik` | `garis` | `kotak`). */
+  teksturKertas?: TeksturKertasCatatan | null;
 }
 
 export interface MediaRecord {

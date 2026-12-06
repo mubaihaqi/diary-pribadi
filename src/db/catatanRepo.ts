@@ -4,6 +4,8 @@ import {
   type FontCatatan,
   type KategoriCatatan,
   type MoodCatatan,
+  type TeksturKertasCatatan,
+  type TemaLatarCatatan,
   type WarnaCatatan,
 } from './database';
 import {
@@ -32,6 +34,8 @@ export interface SaveCatatanInput {
   mood?: MoodCatatan | null;
   warna?: WarnaCatatan | null;
   koleksiId?: string | null;
+  temaLatar?: TemaLatarCatatan | null;
+  teksturKertas?: TeksturKertasCatatan | null;
   lampiranIds?: string[];
   createdAt?: string;
 }
@@ -132,6 +136,9 @@ export async function saveCatatan(input: SaveCatatanInput): Promise<CatatanRecor
     mood: input.mood !== undefined ? input.mood : existing?.mood ?? null,
     warna: input.warna !== undefined ? input.warna : existing?.warna ?? null,
     koleksiId: input.koleksiId !== undefined ? input.koleksiId : existing?.koleksiId,
+    temaLatar: input.temaLatar !== undefined ? input.temaLatar : existing?.temaLatar ?? null,
+    teksturKertas:
+      input.teksturKertas !== undefined ? input.teksturKertas : existing?.teksturKertas ?? null,
     lampiranIds: input.lampiranIds ?? existing?.lampiranIds ?? [],
     createdAt: existing?.createdAt ?? input.createdAt ?? nowIso,
     updatedAt: nowIso,

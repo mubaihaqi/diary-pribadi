@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppShell } from './components/AppShell';
 import { LoadingScreen } from './components/LoadingScreen';
 import { OnboardingScreen } from './components/OnboardingScreen';
@@ -24,6 +24,8 @@ export function App() {
   const recordBackgroundTime = useAppStore((s) => s.recordBackgroundTime);
   const checkAutoLockOnForeground = useAppStore((s) => s.checkAutoLockOnForeground);
   const setOnlineStatus = useAppStore((s) => s.setOnlineStatus);
+  const skipNextPopRef = useRef(false);
+  const wasInSubViewRef = useRef(false);
 
   useEffect(() => {
     void initializeApp();
@@ -101,6 +103,68 @@ export function App() {
       window.removeEventListener('pageshow', onPageShow);
     };
   }, [recordBackgroundTime, checkAutoLockOnForeground]);
+
+  // Penjaga riwayat peramban agar gesture/tombol Back HP kembali di dalam PWA, bukan langsung keluar aplikasi
+  useEffect(() => {
+    if (authStage !== 'unlocked') return;
+
+    const inSubView = activeScreen.name !== 'main' || activeTab !== 'beranda';
+    const currentState = window.history.state as { mindnotesGuard?: boolean } | null;
+
+    if (inSubView) {
+      if (!currentState?.mindnotesGuard) {
+        window.history.pushState({ mindnotesGuard: true }, '');
+      }
+      wasInSubViewRef.current = true;
+    } else if (wasInSubViewRef.current) {
+      wasInSubViewRef.current = false;
+      if (currentState?.mindnotesGuard) {
+        skipNextPopRef.current = true;
+        window.history.back();
+      }
+    }
+  }, [authStage, activeScreen.name, activeTab]);
+
+  useEffect(() => {
+    if (authStage !== 'unlocked') return undefined;
+
+    const onPopState = () => {
+      if (skipNextPopRef.current) {
+        skipNextPopRef.current = false;
+        return;
+      }
+
+      const state = useAppStore.getState();
+      if (state.syncDialogOpen) {
+        state.setSyncDialogOpen(false);
+        if (state.activeScreen.name !== 'main' || state.activeTab !== 'beranda') {
+          window.history.pushState({ mindnotesGuard: true }, '');
+        }
+        return;
+      }
+
+      if (state.activeScreen.name === 'editor') {
+        const evt = new CustomEvent('mindnotes:editor-back', { cancelable: true });
+        window.dispatchEvent(evt);
+        if (evt.defaultPrevented) {
+          window.history.pushState({ mindnotesGuard: true }, '');
+        }
+        return;
+      }
+
+      if (state.activeScreen.name !== 'main') {
+        state.closeSubScreen();
+        return;
+      }
+
+      if (state.activeTab !== 'beranda') {
+        state.setActiveTab('beranda');
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [authStage]);
 
   if (authStage === 'loading') {
     return <LoadingScreen />;

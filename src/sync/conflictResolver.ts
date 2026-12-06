@@ -37,6 +37,8 @@ export function hasMeaningfulDifference(a: CatatanRecord, b: CatatanRecord): boo
     (a.mood ?? null) !== (b.mood ?? null) ||
     (a.warna ?? null) !== (b.warna ?? null) ||
     a.koleksiId !== b.koleksiId ||
+    (a.temaLatar ?? null) !== (b.temaLatar ?? null) ||
+    (a.teksturKertas ?? null) !== (b.teksturKertas ?? null) ||
     !arraysEqual(a.lampiranIds ?? [], b.lampiranIds ?? []) ||
     a.isDeleted !== b.isDeleted ||
     a.statusCatatan !== b.statusCatatan

@@ -4,6 +4,8 @@ export const KategoriSchema = z.enum(['Lihat', 'Dengar', 'Tulis', 'Makan']);
 export const FontCatatanSchema = z.enum(['Sans', 'Serif', 'Script']);
 export const MoodCatatanSchema = z.enum(['Senang', 'Tenang', 'Semangat', 'Lelah', 'Sedih', 'Marah']);
 export const WarnaCatatanSchema = z.enum(['putih', 'mint', 'kuning', 'pink', 'biru', 'teal', 'coral', 'lavender']);
+export const TemaLatarSchema = z.enum(['putih', 'warm', 'abu']);
+export const TeksturKertasSchema = z.enum(['polos', 'titik', 'garis', 'kotak']);
 export const StatusCatatanSchema = z.enum(['aktif', 'diarsipkan', 'dihapus', 'dibuang']);
 
 export const CatatanSchema = z.object({
@@ -23,4 +25,6 @@ export const CatatanSchema = z.object({
   mood: MoodCatatanSchema.nullable().default(null),
   warna: WarnaCatatanSchema.nullable().default(null),
   koleksiId: z.string().max(80).nullable().optional(),
+  temaLatar: TemaLatarSchema.nullable().optional(),
+  teksturKertas: TeksturKertasSchema.nullable().optional(),
 });

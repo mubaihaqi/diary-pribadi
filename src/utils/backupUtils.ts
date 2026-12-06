@@ -5,6 +5,8 @@ import {
   KategoriSchema,
   MoodCatatanSchema,
   StatusCatatanSchema,
+  TeksturKertasSchema,
+  TemaLatarSchema,
   WarnaCatatanSchema,
 } from '../db/catatanSchemas';
 import { parseKoleksiState, type KoleksiState } from '../db/koleksiRepo';
@@ -33,6 +35,8 @@ const RawImportedNoteSchema = z.object({
   mood: MoodCatatanSchema.nullable().optional(),
   warna: WarnaCatatanSchema.nullable().optional(),
   koleksiId: z.string().max(80).nullable().optional(),
+  temaLatar: TemaLatarSchema.nullable().optional(),
+  teksturKertas: TeksturKertasSchema.nullable().optional(),
 });
 
 const BackupEnvelopeSchema = z.object({
@@ -208,6 +212,8 @@ export function parseAndValidateBackupJson(
       mood: rawNote.mood ?? null,
       warna: rawNote.warna ?? null,
       koleksiId: rawNote.koleksiId,
+      temaLatar: rawNote.temaLatar ?? null,
+      teksturKertas: rawNote.teksturKertas ?? null,
     });
 
     if (!normalized.success) {

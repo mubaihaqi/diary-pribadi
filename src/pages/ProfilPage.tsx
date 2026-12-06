@@ -35,7 +35,8 @@ export function ProfilPage() {
   const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
   const disconnectGoogleAccount = useAppStore((s) => s.disconnectGoogleAccount);
   const syncNow = useAppStore((s) => s.syncNow);
-  const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
+  // Dinonaktifkan sementara bersama tombol Detail kartu Google Drive & Sheets
+  // const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const setUiScale = useAppStore((s) => s.setUiScale);
   const exportLocalBackup = useAppStore((s) => s.exportLocalBackup);
@@ -241,7 +242,7 @@ export function ProfilPage() {
               </p>
             )}
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
               {!googleConnected ? (
                 <button
                   type="button"
@@ -259,35 +260,40 @@ export function ProfilPage() {
                     type="button"
                     disabled={syncStatus === 'menyinkron' || !isOnline}
                     onClick={() => void syncNow({ manual: true })}
+                    title="Sinkronkan catatan sekarang"
                     data-testid="profile-manual-sync-button"
-                    className="h-9 px-3.5 rounded-full bg-primary text-on-primary text-[12px] font-bold inline-flex items-center gap-1.5 m3-state disabled:opacity-45"
+                    className="h-8 px-2.5 rounded-full bg-primary text-on-primary text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state disabled:opacity-45"
                   >
                     <MaterialIcon
                       name="sync"
-                      className={`text-[16px] ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
+                      className={`text-[14px] ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
                     />
-                    <span>{syncStatus === 'menyinkron' ? 'Menyinkron…' : 'Sinkronkan sekarang'}</span>
+                    <span>{syncStatus === 'menyinkron' ? 'Menyinkron…' : 'Sinkronkan'}</span>
                   </button>
 
+                  {/* Tombol Detail dinonaktifkan sementara agar baris aksi lebih ringkas
                   <button
                     type="button"
                     onClick={() => setSyncDialogOpen(true)}
+                    title={syncStatus === 'perlu-login' ? 'Perbarui sesi Google' : 'Detail sinkronisasi'}
                     data-testid="profile-sync-button"
-                    className="h-9 px-3.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[12px] font-bold inline-flex items-center gap-1.5 m3-state"
+                    className="h-8 px-2.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state"
                   >
-                    <MaterialIcon name="tune" className="text-[16px] text-primary" />
-                    <span>{syncStatus === 'perlu-login' ? 'Perbarui sesi' : 'Detail'}</span>
+                    <MaterialIcon name="tune" className="text-[14px] text-primary" />
+                    <span>{syncStatus === 'perlu-login' ? 'Sesi' : 'Detail'}</span>
                   </button>
+                  */}
 
                   <WeeklyRecapButton />
 
                   <button
                     type="button"
                     onClick={() => setConfirmDisconnect(true)}
+                    title="Putuskan akun Google"
                     data-testid="profile-disconnect-google-button"
-                    className="h-9 px-3.5 rounded-full bg-error-container text-error text-[12px] font-bold inline-flex items-center gap-1.5"
+                    className="h-8 px-2.5 rounded-full bg-error-container text-error text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
                   >
-                    <MaterialIcon name="logout" className="text-[16px]" />
+                    <MaterialIcon name="logout" className="text-[14px]" />
                     <span>Keluar</span>
                   </button>
                 </>

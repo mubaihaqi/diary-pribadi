@@ -627,7 +627,7 @@ export function BerandaPage() {
                   className="h-11 px-3 rounded-2xl bg-primary text-on-primary text-[13px] font-bold inline-flex items-center justify-center gap-1.5 shadow-[var(--elevation-fab)] m3-state disabled:opacity-50"
                 >
                   <MaterialIcon name="label" className="text-[18px]" />
-                  <span>Pindah Tag</span>
+                  <span>Tag</span>
                 </button>
               </div>
             )}

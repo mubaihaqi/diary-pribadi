@@ -3,7 +3,14 @@ import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCatatanId, getCatatanById } from '../db/catatanRepo';
-import type { FontCatatan, KategoriCatatan, KoleksiItem, MoodCatatan } from '../db/database';
+import type {
+  FontCatatan,
+  KategoriCatatan,
+  KoleksiItem,
+  MoodCatatan,
+  TeksturKertasCatatan,
+  TemaLatarCatatan,
+} from '../db/database';
 import { resolveKoleksiId } from '../db/koleksiRepo';
 import { IndentExtension } from '../editor/IndentExtension';
 import { TaskItemExtension, TaskListExtension } from '../editor/TaskChecklistExtensions';
@@ -26,6 +33,13 @@ import { AttachmentSection } from '../components/AttachmentSection';
 import { ALL_KATEGORI, KategoriChip } from '../components/KategoriChip';
 import { KoleksiDialog } from '../components/KoleksiDialog';
 import { KATEGORI_AKTIF } from '../config/fitur';
+import {
+  getPaperThemeClasses,
+  resolveTeksturKertas,
+  resolveTemaLatar,
+  TEKSTUR_KERTAS_OPTIONS,
+  TEMA_LATAR_OPTIONS,
+} from '../config/temaKertas';
 import { getWarnaOption } from '../config/warna';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { MOOD_OPTIONS, MoodSticker } from '../components/MoodSticker';
@@ -101,6 +115,8 @@ export function EditorPage({
   const [koleksiId, setKoleksiId] = useState<string | null | undefined>(
     catatanId ? undefined : (defaultKoleksiId ?? null)
   );
+  const [temaLatar, setTemaLatar] = useState<TemaLatarCatatan | null>(null);
+  const [teksturKertas, setTeksturKertas] = useState<TeksturKertasCatatan | null>(null);
   const [lampiranIds, setLampiranIds] = useState<string[]>([]);
   const [createdAt, setCreatedAt] = useState<string | undefined>(undefined);
 
@@ -108,7 +124,7 @@ export function EditorPage({
   const [isSaving, setIsSaving] = useState(false);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
-  const [activePanel, setActivePanel] = useState<'teks' | 'mood' | 'tag' | 'lampiran' | null>(null);
+  const [activePanel, setActivePanel] = useState<'teks' | 'tema' | 'mood' | 'tag' | 'lampiran' | null>(null);
   const [colorPickerMode, setColorPickerMode] = useState<'closed' | 'text' | 'highlight'>('closed');
   const [koleksiDialog, setKoleksiDialog] = useState<{ open: boolean; koleksi: KoleksiItem | null }>({
     open: false,
@@ -129,6 +145,8 @@ export function EditorPage({
     font,
     mood,
     koleksiId,
+    temaLatar,
+    teksturKertas,
     lampiranIds,
     createdAt,
   });
@@ -186,7 +204,9 @@ export function EditorPage({
         draft.kontenHtml.includes('data-type="taskList"') ||
         draft.lampiranIds.length > 0 ||
         hasExplicitTag ||
-        Boolean(draft.mood);
+        Boolean(draft.mood) ||
+        Boolean(draft.temaLatar && draft.temaLatar !== 'putih') ||
+        Boolean(draft.teksturKertas && draft.teksturKertas !== 'polos');
       if (!hasContent && !hasSavedRecord) {
         setIsDirty(false);
         return false;
@@ -203,6 +223,8 @@ export function EditorPage({
           font: draft.font,
           mood: draft.mood,
           koleksiId: draft.koleksiId,
+          temaLatar: draft.temaLatar,
+          teksturKertas: draft.teksturKertas,
           lampiranIds: draft.lampiranIds,
           createdAt: draft.createdAt,
         });
@@ -252,6 +274,8 @@ export function EditorPage({
             font: record.font,
             mood: record.mood ?? null,
             koleksiId: record.koleksiId,
+            temaLatar: record.temaLatar ?? null,
+            teksturKertas: record.teksturKertas ?? null,
             lampiranIds: record.lampiranIds ?? [],
             createdAt: record.createdAt,
           };
@@ -263,6 +287,8 @@ export function EditorPage({
           setFont(loadedDraft.font);
           setMood(loadedDraft.mood);
           setKoleksiId(loadedDraft.koleksiId);
+          setTemaLatar(loadedDraft.temaLatar);
+          setTeksturKertas(loadedDraft.teksturKertas);
           setLampiranIds(loadedDraft.lampiranIds);
           setCreatedAt(loadedDraft.createdAt);
           setHasSavedRecord(true);
@@ -365,14 +391,56 @@ export function EditorPage({
     setMode(nextMode);
   };
 
-  const handleBack = () => {
+  const handleHardwareBackRef = useRef<(evt: Event) => void>(() => {});
+  handleHardwareBackRef.current = (evt: Event) => {
+    if (isAudioRecorderOpen) {
+      evt.preventDefault();
+      return;
+    }
+    if (colorPickerMode !== 'closed') {
+      setColorPickerMode('closed');
+      evt.preventDefault();
+      return;
+    }
+    if (koleksiDialog.open) {
+      setKoleksiDialog({ open: false, koleksi: null });
+      evt.preventDefault();
+      return;
+    }
+    if (showUnsavedDialog) {
+      setShowUnsavedDialog(false);
+      evt.preventDefault();
+      return;
+    }
+    if (showMenu) {
+      setShowMenu(false);
+      evt.preventDefault();
+      return;
+    }
+    if (activePanel !== null) {
+      setActivePanel(null);
+      evt.preventDefault();
+      return;
+    }
+    if (focusMode) {
+      setFocusMode(false);
+      evt.preventDefault();
+      return;
+    }
     dictation.stop();
     if (isDirty && mode === 'edit') {
       setShowUnsavedDialog(true);
+      evt.preventDefault();
       return;
     }
     closeSubScreen();
   };
+
+  useEffect(() => {
+    const onBackRequest = (evt: Event) => handleHardwareBackRef.current(evt);
+    window.addEventListener('mindnotes:editor-back', onBackRequest);
+    return () => window.removeEventListener('mindnotes:editor-back', onBackRequest);
+  }, []);
 
   const handleArchiveNote = async () => {
     dictation.stop();
@@ -425,7 +493,7 @@ export function EditorPage({
     );
   }
 
-  const togglePanel = (panel: 'teks' | 'mood' | 'tag' | 'lampiran') => {
+  const togglePanel = (panel: 'teks' | 'tema' | 'mood' | 'tag' | 'lampiran') => {
     setActivePanel((prev) => {
       const next = prev === panel ? null : panel;
       if (
@@ -470,20 +538,59 @@ export function EditorPage({
           ? 'Dikte nonaktif saat merekam lampiran'
           : 'Dikte suara bahasa Indonesia';
 
+  const paperThemeClasses = getPaperThemeClasses(temaLatar, teksturKertas);
+
   return (
-    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-[var(--md-surface-container-lowest)] text-on-surface flex flex-col">
-      {/* Header editor: Kiri Kembali · Tengah Undo/Redo · Kanan Menu Titik Tiga */}
-      <header className="sticky top-0 z-30 h-14 tablet:h-16 w-full px-3 tablet:px-6 bg-[var(--md-surface-container-lowest)]/85 [-webkit-backdrop-filter:blur(16px)_saturate(1.4)] backdrop-blur-md grid grid-cols-3 items-center gap-2">
+    <div
+      className={`min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col transition-colors duration-200 ${paperThemeClasses}`}
+    >
+      {/* Header editor: Kiri Simpan (✓) · Tengah Undo/Redo · Kanan Menu Titik Tiga */}
+      <header className="sticky top-0 z-30 h-14 tablet:h-16 w-full px-3 tablet:px-6 bg-transparent [-webkit-backdrop-filter:blur(12px)_saturate(1.2)] backdrop-blur-md grid grid-cols-3 items-center gap-2">
         <div className="flex items-center justify-start">
-          <button
-            type="button"
-            onClick={() => void handleBack()}
-            aria-label="Kembali ke beranda"
-            data-testid="editor-back-button"
-            className="w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] active:scale-95 transition"
-          >
-            <MaterialIcon name="arrow_back" />
-          </button>
+          {mode === 'edit' ? (
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => void handleManualSave()}
+              aria-label={
+                isSaving
+                  ? 'Sedang menyimpan catatan'
+                  : isDirty || !hasSavedRecord
+                    ? 'Simpan perubahan (belum tersimpan)'
+                    : 'Simpan catatan (sudah tersimpan)'
+              }
+              title={
+                isSaving
+                  ? 'Menyimpan…'
+                  : isDirty || !hasSavedRecord
+                    ? 'Simpan perubahan · Ctrl+S (belum tersimpan)'
+                    : 'Sudah tersimpan · Ctrl+S'
+              }
+              data-testid="editor-save-button"
+              data-save-state={isSaving ? 'saving' : isDirty || !hasSavedRecord ? 'unsaved' : 'saved'}
+              className={`w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 flex items-center justify-center hover:bg-[var(--sketch-soft)] active:scale-95 transition-colors disabled:opacity-50 ${
+                isDirty ? 'text-[var(--accent-coral)]' : 'text-on-surface'
+              }`}
+            >
+              <MaterialIcon
+                name={isSaving ? 'sync' : 'check'}
+                className={isSaving ? 'animate-spin' : undefined}
+              />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                dictation.stop();
+                closeSubScreen();
+              }}
+              aria-label="Kembali ke beranda"
+              data-testid="editor-back-button"
+              className="w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] active:scale-95 transition-colors"
+            >
+              <MaterialIcon name="arrow_back" />
+            </button>
+          )}
         </div>
 
         <div className="flex items-center justify-center">
@@ -659,10 +766,15 @@ export function EditorPage({
       >
         <div className="w-full space-y-4">
           {!focusMode && (
-          <div className="flex items-center justify-between gap-3 flex-nowrap overflow-x-auto no-scrollbar">
+          <div className="flex items-center justify-between gap-2 overflow-hidden">
             {mode === 'edit' ? (
-              <label className="inline-flex items-center gap-1.5 h-8 shrink-0 text-[13px] font-semibold tracking-[0.01em] text-on-surface-variant hover:text-on-surface border-b border-transparent focus-within:border-primary transition-colors cursor-pointer">
-                <MaterialIcon name="calendar_today" className="text-[15px] text-primary opacity-85 shrink-0" />
+              <label className="inline-flex items-center gap-2 h-8 min-w-0 text-[13px] font-semibold tracking-[0.01em] text-on-surface-variant hover:text-on-surface border-b border-transparent focus-within:border-primary transition-colors cursor-pointer">
+                <span
+                  aria-hidden="true"
+                  className="w-6 h-6 rounded-lg bg-primary text-white inline-flex items-center justify-center shrink-0"
+                >
+                  <CalendarMiniIcon />
+                </span>
                 <input
                   type="date"
                   value={tanggal}
@@ -680,13 +792,18 @@ export function EditorPage({
                   }}
                   aria-label="Tanggal catatan"
                   data-testid="editor-date-input"
-                  className="editor-date-clean appearance-none bg-transparent text-[13px] font-semibold tracking-[0.01em] tabular-nums text-on-surface-variant focus:text-on-surface focus:outline-none cursor-pointer"
+                  className="editor-date-clean appearance-none min-w-0 bg-transparent text-[13px] font-semibold tracking-[0.01em] tabular-nums text-on-surface-variant focus:text-on-surface focus:outline-none cursor-pointer"
                 />
               </label>
             ) : (
-              <span className="inline-flex items-center gap-1.5 h-8 shrink-0 text-[13px] font-semibold tracking-[0.01em] text-on-surface-variant capitalize">
-                <MaterialIcon name="calendar_today" className="text-[15px] text-primary opacity-85 shrink-0" />
-                {formatTanggalCatatanLengkap(tanggal)}
+              <span className="inline-flex items-center gap-2 h-8 min-w-0 truncate text-[13px] font-semibold tracking-[0.01em] text-on-surface-variant capitalize">
+                <span
+                  aria-hidden="true"
+                  className="w-6 h-6 rounded-lg bg-primary text-white inline-flex items-center justify-center shrink-0"
+                >
+                  <CalendarMiniIcon />
+                </span>
+                <span className="truncate">{formatTanggalCatatanLengkap(tanggal)}</span>
               </span>
             )}
 
@@ -1035,6 +1152,13 @@ export function EditorPage({
               testId="editor-dock-checklist"
             />
             <DockButton
+              icon="palette"
+              label="Tema"
+              active={activePanel === 'tema'}
+              onClick={() => togglePanel('tema')}
+              testId="editor-dock-tema"
+            />
+            <DockButton
               icon="add_reaction"
               label="Mood"
               active={activePanel === 'mood'}
@@ -1058,38 +1182,6 @@ export function EditorPage({
               testId="editor-dock-lampiran"
               badge={lampiranIds.length}
             />
-            <span className="w-px h-6 bg-[var(--md-outline-variant)] mx-0.5 shrink-0" aria-hidden="true" />
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => void handleManualSave()}
-              aria-label={
-                isSaving
-                  ? 'Sedang menyimpan catatan'
-                  : isDirty || !hasSavedRecord
-                    ? 'Simpan perubahan (belum tersimpan)'
-                    : 'Simpan catatan (sudah tersimpan)'
-              }
-              title={
-                isSaving
-                  ? 'Menyimpan…'
-                  : isDirty || !hasSavedRecord
-                    ? 'Simpan perubahan · Ctrl+S (belum tersimpan)'
-                    : 'Sudah tersimpan · Ctrl+S'
-              }
-              data-testid="editor-save-button"
-              data-save-state={isSaving ? 'saving' : isDirty || !hasSavedRecord ? 'unsaved' : 'saved'}
-              className={`w-11 h-11 tablet:w-12 tablet:h-12 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 m3-state disabled:opacity-60 ${
-                isDirty || !hasSavedRecord
-                  ? 'bg-[var(--accent-coral)] text-white shadow-[var(--elevation-card)]'
-                  : 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
-              }`}
-            >
-              <MaterialIcon
-                name={isSaving ? 'sync' : 'save'}
-                className={isSaving ? 'animate-spin' : undefined}
-              />
-            </button>
           </nav>
         </div>
       )}
@@ -1109,23 +1201,6 @@ export function EditorPage({
           >
             <MaterialIcon name="fullscreen_exit" className="text-[18px] text-primary" />
             <span>Fokus</span>
-          </button>
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={() => void handleManualSave()}
-            aria-label="Simpan catatan"
-            data-testid="editor-save-button"
-            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 disabled:opacity-60 ${
-              isDirty || !hasSavedRecord
-                ? 'bg-[var(--accent-coral)] text-white shadow-[var(--elevation-card)]'
-                : 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
-            }`}
-          >
-            <MaterialIcon
-              name={isSaving ? 'sync' : 'save'}
-              className={`text-[19px] ${isSaving ? 'animate-spin' : ''}`}
-            />
           </button>
         </div>
       )}
@@ -1461,6 +1536,119 @@ export function EditorPage({
         );
       })()}
 
+      {mode === 'edit' && editor && activePanel === 'tema' && (() => {
+        const activeBgId = resolveTemaLatar(temaLatar);
+        const activeTexId = resolveTeksturKertas(teksturKertas);
+        const activeBgClass =
+          TEMA_LATAR_OPTIONS.find((opt) => opt.id === activeBgId)?.bgClass ?? 'paper-bg-putih';
+
+        return (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-scrim/25 transition-opacity"
+              onClick={() => setActivePanel(null)}
+              aria-hidden="true"
+            />
+            <section
+              role="dialog"
+              aria-modal="false"
+              aria-label="Pengaturan tema latar catatan"
+              data-testid="editor-panel-tema"
+              style={isKeyboardOpen ? { bottom: keyboardHeight } : undefined}
+              className="fixed inset-x-0 bottom-0 z-40 rounded-t-[28px] bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-dialog)] border-t border-[var(--md-outline-variant)] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[75dvh] overflow-y-auto overscroll-contain animate-panel-pop"
+            >
+              <div className="w-full max-w-[640px] mx-auto space-y-4">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+                  <span aria-hidden="true" />
+                  <h2 className="text-[15px] font-extrabold text-on-surface text-center">Tema</h2>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setActivePanel(null)}
+                      aria-label="Tutup panel tema"
+                      data-testid="editor-theme-sheet-close"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] transition-colors"
+                    >
+                      <MaterialIcon name="check" className="text-[20px]" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bagian Warna Background: 3 Pilihan */}
+                <div className="space-y-2">
+                  <p className="text-[12px] font-bold text-on-surface-variant px-0.5">
+                    Warna Latar
+                  </p>
+                  <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Pilih warna latar kertas">
+                    {TEMA_LATAR_OPTIONS.map((opt) => {
+                      const active = activeBgId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`editor-theme-bg-${opt.id}`}
+                          onClick={() => {
+                            setTemaLatar(opt.id);
+                            handleFieldChange('temaLatar', opt.id);
+                          }}
+                          className={`rounded-2xl p-2.5 flex items-center gap-2.5 transition-all ${
+                            active
+                              ? 'border-2 border-primary bg-primary-container/25 text-on-surface font-bold shadow-sm'
+                              : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface hover:border-[var(--md-outline-variant)] font-semibold'
+                          }`}
+                        >
+                          <span
+                            className={`w-7 h-7 rounded-full shrink-0 border border-[var(--md-outline)] shadow-sm ${opt.bgClass}`}
+                            aria-hidden="true"
+                          />
+                          <span className="text-[13px] truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Bagian Tekstur Kertas: 4 Pilihan */}
+                <div className="space-y-2">
+                  <p className="text-[12px] font-bold text-on-surface-variant px-0.5">
+                    Tekstur Kertas
+                  </p>
+                  <div className="grid grid-cols-4 gap-2" role="group" aria-label="Pilih tekstur kertas">
+                    {TEKSTUR_KERTAS_OPTIONS.map((opt) => {
+                      const active = activeTexId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`editor-theme-tex-${opt.id}`}
+                          onClick={() => {
+                            setTeksturKertas(opt.id);
+                            handleFieldChange('teksturKertas', opt.id);
+                          }}
+                          className={`rounded-[14px] p-1.5 flex flex-col items-center gap-1.5 transition-all ${
+                            active
+                              ? 'border-2 border-primary bg-primary-container/25 text-on-surface font-bold shadow-sm'
+                              : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface hover:border-[var(--md-outline-variant)] font-semibold'
+                          }`}
+                        >
+                          <span
+                            className={`w-full h-12 rounded-[8px] border border-[var(--md-outline-variant)] ${activeBgClass} ${opt.textureClass}`}
+                            aria-hidden="true"
+                          />
+                          <span className="text-[11px] leading-tight">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </>
+        );
+      })()}
+
       <KoleksiDialog
         open={koleksiDialog.open}
         koleksi={koleksiDialog.koleksi}
@@ -1634,5 +1822,24 @@ function ToolbarButton({
     >
       <MaterialIcon name={icon} className={compact ? 'text-[19px]' : undefined} />
     </button>
+  );
+}
+
+function CalendarMiniIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="w-3.5 h-3.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="4.5" width="17" height="16" rx="3" />
+      <path d="M3.5 9.5h17" />
+      <path d="M8 2.5v3.5M16 2.5v3.5" />
+    </svg>
   );
 }

@@ -5,6 +5,8 @@ import type {
   MediaRecord,
   MoodCatatan,
   StatusCatatan,
+  TeksturKertasCatatan,
+  TemaLatarCatatan,
   WarnaCatatan,
 } from '../db/database';
 
@@ -47,6 +49,8 @@ export const NOTES_HEADERS = [
   'mood',
   'warna',
   'koleksi_id',
+  'tema_latar',
+  'tekstur_kertas',
 ] as const;
 
 const NOTES_LAST_COLUMN = String.fromCharCode(64 + NOTES_HEADERS.length);
@@ -417,10 +421,26 @@ function parseLampiranIds(raw: string | undefined): string[] {
 const MOOD_VALUES: readonly MoodCatatan[] = ['Senang', 'Tenang', 'Semangat', 'Lelah', 'Sedih', 'Marah'];
 
 const WARNA_VALUES: readonly WarnaCatatan[] = ['putih', 'mint', 'kuning', 'pink', 'biru', 'teal', 'coral', 'lavender'];
+const TEMA_LATAR_VALUES: readonly TemaLatarCatatan[] = ['putih', 'warm', 'abu'];
+const TEKSTUR_VALUES: readonly TeksturKertasCatatan[] = ['polos', 'titik', 'garis', 'kotak'];
 
 function parseWarna(raw: string | undefined): WarnaCatatan | null {
   const value = (raw ?? '').trim();
   return (WARNA_VALUES as readonly string[]).includes(value) ? (value as WarnaCatatan) : null;
+}
+
+function parseTemaLatar(raw: string | undefined): TemaLatarCatatan | null {
+  const value = (raw ?? '').trim();
+  return (TEMA_LATAR_VALUES as readonly string[]).includes(value)
+    ? (value as TemaLatarCatatan)
+    : null;
+}
+
+function parseTeksturKertas(raw: string | undefined): TeksturKertasCatatan | null {
+  const value = (raw ?? '').trim();
+  return (TEKSTUR_VALUES as readonly string[]).includes(value)
+    ? (value as TeksturKertasCatatan)
+    : null;
 }
 
 /** Kosong → catatan lama (ikut kategori); `none` → sengaja tanpa koleksi. */
@@ -460,6 +480,8 @@ export function serializeCatatanRow(note: CatatanRecord): string[] {
     note.mood ?? '',
     note.warna ?? '',
     note.koleksiId === undefined ? '' : note.koleksiId ?? 'none',
+    note.temaLatar ?? '',
+    note.teksturKertas ?? '',
   ];
 }
 
@@ -501,6 +523,8 @@ export async function readAllNoteRows(
       mood: parseMood(row[13]),
       warna: parseWarna(row[14]),
       koleksiId: parseKoleksiId(row[15]),
+      temaLatar: parseTemaLatar(row[16]),
+      teksturKertas: parseTeksturKertas(row[17]),
     };
 
     map.set(id, {

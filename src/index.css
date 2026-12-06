@@ -127,6 +127,63 @@ input[type='date'].editor-date-clean::-webkit-calendar-picker-indicator {
   -webkit-appearance: none;
 }
 
+/* Tema latar & tekstur kertas catatan (Light & Warm Dark Mode) */
+:root {
+  --paper-pattern-dot: rgb(30 30 30 / 0.16);
+  --paper-pattern-line: rgb(30 30 30 / 0.08);
+}
+
+:root[data-theme='dark'] {
+  --paper-pattern-dot: rgb(255 247 215 / 0.18);
+  --paper-pattern-line: rgb(255 247 215 / 0.1);
+}
+
+.paper-bg-putih {
+  background-color: #ffffff;
+}
+:root[data-theme='dark'] .paper-bg-putih {
+  background-color: #312c2c;
+}
+
+.paper-bg-warm {
+  background-color: #fbf4e4;
+}
+:root[data-theme='dark'] .paper-bg-warm {
+  background-color: #3e332c;
+}
+
+.paper-bg-abu {
+  background-color: #eff1f4;
+}
+:root[data-theme='dark'] .paper-bg-abu {
+  background-color: #37393e;
+}
+
+.paper-tex-polos {
+  background-image: none;
+}
+
+.paper-tex-titik {
+  background-image: radial-gradient(circle, var(--paper-pattern-dot) 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
+
+.paper-tex-garis {
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(100% - 1px),
+    var(--paper-pattern-line) 100%
+  );
+  background-size: 100% 28px;
+}
+
+.paper-tex-kotak {
+  background-image:
+    linear-gradient(to right, var(--paper-pattern-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-pattern-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
 /* Komponen lama yang memakai kelas M3 ikut gaya bersih */
 .rounded-3xl.bg-surface-container-lowest,
 .rounded-2xl.bg-surface-container-lowest {
