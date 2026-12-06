@@ -41,7 +41,6 @@ export function BerandaPage() {
   const selectedCalendarDate = useAppStore((s) => s.selectedCalendarDate);
   const setSelectedCalendarDate = useAppStore((s) => s.setSelectedCalendarDate);
   const showMotivationCard = useAppStore((s) => s.showMotivationCard);
-  const setShowMotivationCard = useAppStore((s) => s.setShowMotivationCard);
   const openNewCatatan = useAppStore((s) => s.openNewCatatan);
   const openExistingCatatan = useAppStore((s) => s.openExistingCatatan);
   const openArsip = useAppStore((s) => s.openArsip);
@@ -70,7 +69,7 @@ export function BerandaPage() {
   const refreshGoogleSessionAndSync = useAppStore((s) => s.refreshGoogleSessionAndSync);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
-  const [kutipan, setKutipan] = useState(() => pilihKutipanAcak());
+  const [kutipan] = useState(() => pilihKutipanAcak());
   const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
 
   // Saat kategori dinonaktifkan, Beranda selalu menampilkan semua catatan.
@@ -197,7 +196,7 @@ export function BerandaPage() {
         <section
           aria-label="Kata motivasi hari ini"
           data-testid="motivation-widget"
-          className="w-full h-11 rounded-full bg-[var(--accent-mint)] flex items-center gap-1 pl-3.5 pr-1 overflow-hidden"
+          className="w-full h-11 rounded-full bg-[var(--accent-mint)] flex items-center gap-2 px-3.5 overflow-hidden"
         >
           <MaterialIcon name="auto_awesome" filled className="text-[18px] text-primary shrink-0" />
           <div className="marquee-mask flex-1 min-w-0 overflow-hidden" data-testid="motivation-marquee">
@@ -213,26 +212,6 @@ export function BerandaPage() {
               ))}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setKutipan((prev) => pilihKutipanAcak(prev.id))}
-            aria-label="Acak kutipan motivasi lain"
-            title="Ganti kutipan"
-            data-testid="refresh-motivation-button"
-            className="w-9 h-9 rounded-full bg-[var(--sketch-paper)] text-primary flex items-center justify-center shrink-0 shadow-[var(--elevation-card)] active:scale-95 transition-transform"
-          >
-            <MaterialIcon name="refresh" className="text-[18px]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void setShowMotivationCard(false)}
-            aria-label="Sembunyikan kata motivasi"
-            title="Sembunyikan kata motivasi"
-            data-testid="hide-motivation-button"
-            className="w-8 h-8 rounded-full text-on-surface-variant hover:bg-[var(--sketch-paper)]/60 flex items-center justify-center shrink-0 transition-colors"
-          >
-            <MaterialIcon name="close" className="text-[16px]" />
-          </button>
         </section>
       )}
 

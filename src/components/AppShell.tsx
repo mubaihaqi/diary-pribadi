@@ -271,9 +271,9 @@ export function AppShell({ children }: AppShellProps) {
           onClick={() => openNewCatatan()}
           aria-label="Buat catatan baru"
           data-testid="floating-create-note-button"
-          className="pointer-events-auto w-[60px] h-[60px] rounded-full bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] active:scale-95 transition-transform shrink-0"
+          className="pointer-events-auto w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-[var(--elevation-fab)] active:scale-95 transition-transform shrink-0"
         >
-          <MaterialIcon name="add" className="text-[30px]" />
+          <MaterialIcon name="add" className="text-[24px]" />
         </button>
       </div>
       )}

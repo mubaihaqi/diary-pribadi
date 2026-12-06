@@ -1,4 +1,9 @@
-import { clearCalendarData } from '../google/calendarService';
+import {
+  clearCalendarData,
+  fetchTodayTomorrowSchedule,
+  getUsableCalendarToken,
+  hasCalendarBeenEnabled,
+} from '../google/calendarService';
 import {
   DEFAULT_KOLEKSI,
   MAX_KOLEKSI,
@@ -64,7 +69,6 @@ import {
 import { hashPin, verifyPin } from '../utils/pinCrypto';
 import {
   applyUiScaleToDocument,
-  getUiScaleOption,
   parseUiScale,
   readCachedUiScale,
   writeCachedUiScale,
@@ -604,6 +608,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       const lastSyncAt = await getMetaValue(META_KEYS.LAST_SYNC_AT);
       const spreadsheetId =
         result.spreadsheetId ?? (await getMetaValue(META_KEYS.SHEETS_SPREADSHEET_ID));
+
+      try {
+        const calendarToken = getUsableCalendarToken();
+        if (calendarToken && get().isOnline && (await hasCalendarBeenEnabled())) {
+          await fetchTodayTomorrowSchedule(calendarToken, get().googleEmail);
+        }
+      } catch {
+        // Pembaruan cache kalender berjalan senyap di latar belakang.
+      }
 
       set((state) => ({
         syncStatus: result.status,
@@ -1451,50 +1464,23 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
   setShowCalendarCard: async (visible) => {
     await setMetaValue(META_KEYS.CALENDAR_CARD_VISIBLE, visible ? 'true' : 'false');
-    set({
-      showCalendarCard: visible,
-      snackbar: {
-        message: visible
-          ? 'Kartu Jadwal Kalender ditampilkan di Beranda.'
-          : 'Kartu Jadwal Kalender disembunyikan dari Beranda.',
-      },
-    });
+    set({ showCalendarCard: visible });
   },
   setShowMotivationCard: async (visible) => {
     await setMetaValue(META_KEYS.MOTIVATION_CARD_VISIBLE, visible ? 'true' : 'false');
-    set({
-      showMotivationCard: visible,
-      snackbar: visible
-        ? { message: 'Widget Kata Motivasi ditampilkan di Beranda.' }
-        : {
-            message: 'Kata Motivasi disembunyikan. Aktifkan lagi kapan saja di Pengaturan.',
-            actionLabel: 'Urungkan',
-            onAction: () => {
-              void get().setShowMotivationCard(true);
-            },
-          },
-    });
+    set({ showMotivationCard: visible });
   },
 
   setThemeMode: async (mode) => {
     await setMetaValue(META_KEYS.THEME_MODE, mode);
-    const label =
-      mode === 'light' ? 'Terang ceria' : mode === 'dark' ? 'Gelap pastel' : 'Ikut sistem';
-    set({
-      themeMode: mode,
-      snackbar: { message: `Tema tampilan diubah ke ${label}.` },
-    });
+    set({ themeMode: mode });
   },
 
   setUiScale: async (scale) => {
     writeCachedUiScale(scale);
     applyUiScaleToDocument(scale);
     await setMetaValue(META_KEYS.UI_SCALE, scale);
-    const option = getUiScaleOption(scale);
-    set({
-      uiScale: scale,
-      snackbar: { message: `Skala UI & teks diubah ke ${option.label}.` },
-    });
+    set({ uiScale: scale });
   },
 
   setOnlineStatus: (online) => {
@@ -1511,7 +1497,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  showSnackbar: (message, actionLabel, onAction) =>
-    set({ snackbar: { message, actionLabel, onAction } }),
+  showSnackbar: () => set({ snackbar: null }),
   dismissSnackbar: () => set({ snackbar: null }),
 }));

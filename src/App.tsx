@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { AppShell } from './components/AppShell';
-import { useVisualViewport } from './hooks/useVisualViewport';
 import { LoadingScreen } from './components/LoadingScreen';
 import { OnboardingScreen } from './components/OnboardingScreen';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -19,15 +18,12 @@ export function App() {
   const activeScreen = useAppStore((s) => s.activeScreen);
   const themeMode = useAppStore((s) => s.themeMode);
   const uiScale = useAppStore((s) => s.uiScale);
-  const snackbar = useAppStore((s) => s.snackbar);
   const syncDialogOpen = useAppStore((s) => s.syncDialogOpen);
   const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
-  const dismissSnackbar = useAppStore((s) => s.dismissSnackbar);
   const initializeApp = useAppStore((s) => s.initializeApp);
   const recordBackgroundTime = useAppStore((s) => s.recordBackgroundTime);
   const checkAutoLockOnForeground = useAppStore((s) => s.checkAutoLockOnForeground);
   const setOnlineStatus = useAppStore((s) => s.setOnlineStatus);
-  const { keyboardHeight, isKeyboardOpen } = useVisualViewport();
 
   useEffect(() => {
     void initializeApp();
@@ -66,14 +62,6 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-ui-scale', uiScale);
   }, [uiScale]);
-
-  useEffect(() => {
-    if (!snackbar) return undefined;
-    const timer = window.setTimeout(() => {
-      dismissSnackbar();
-    }, 4500);
-    return () => window.clearTimeout(timer);
-  }, [snackbar, dismissSnackbar]);
 
   useEffect(() => {
     const onOnline = () => setOnlineStatus(true);
@@ -126,8 +114,6 @@ export function App() {
     return <PinLockScreen />;
   }
 
-  const isMainScreen = activeScreen.name === 'main';
-
   return (
     <>
       {activeScreen.name === 'editor' ? (
@@ -153,44 +139,6 @@ export function App() {
       )}
 
       <SyncStatusDialog open={syncDialogOpen} onClose={() => setSyncDialogOpen(false)} />
-
-      {snackbar && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="app-snackbar"
-          style={isKeyboardOpen ? { bottom: keyboardHeight + 12 } : undefined}
-          className={`fixed left-4 right-4 tablet:left-auto tablet:right-6 tablet:max-w-md z-50 rounded-full bg-inverse-surface text-inverse-on-surface pl-5 pr-2 py-2 shadow-[var(--elevation-dialog)] flex items-center justify-between gap-3 ${
-            isMainScreen ? 'bottom-24 tablet:bottom-6' : 'bottom-6'
-          }`}
-        >
-          <span className="m3-body-medium">{snackbar.message}</span>
-          <div className="flex items-center gap-1 shrink-0">
-            {snackbar.actionLabel && snackbar.onAction && (
-              <button
-                type="button"
-                onClick={() => {
-                  const fn = snackbar.onAction;
-                  dismissSnackbar();
-                  fn?.();
-                }}
-                data-testid="snackbar-action-button"
-                className="m3-label-large text-inverse-primary px-2.5 py-1 min-h-[40px] rounded-full"
-              >
-                {snackbar.actionLabel}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={dismissSnackbar}
-              data-testid="snackbar-close-button"
-              className="m3-label-large text-inverse-on-surface/80 px-2 py-1 min-h-[40px] rounded-full"
-            >
-              Tutup
-            </button>
-          </div>
-        </div>
-      )}
     </>
   );
 }

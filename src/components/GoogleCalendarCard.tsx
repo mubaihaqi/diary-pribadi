@@ -29,6 +29,7 @@ export function GoogleCalendarCard() {
   const googleConnected = useAppStore((s) => s.googleConnected);
   const googleEmail = useAppStore((s) => s.googleEmail);
   const isOnline = useAppStore((s) => s.isOnline);
+  const lastSyncAt = useAppStore((s) => s.lastSyncAt);
 
   const [enabled, setEnabled] = useState(false);
   const [schedule, setSchedule] = useState<CalendarScheduleCache | null>(null);
@@ -66,7 +67,7 @@ export function GoogleCalendarCard() {
     return () => {
       active = false;
     };
-  }, [googleConnected, googleEmail, showCalendarCard]);
+  }, [googleConnected, googleEmail, showCalendarCard, lastSyncAt]);
 
   if (!showCalendarCard || !googleConnected || !isReady) return null;
 
@@ -125,18 +126,32 @@ export function GoogleCalendarCard() {
             </p>
           </div>
         </div>
-        {(enabled || schedule) && (
-          <button
-            type="button"
-            onClick={() => void handleLoad()}
-            disabled={isLoading || !isOnline}
-            aria-label="Muat ulang jadwal Kalender"
-            data-testid="calendar-card-refresh-button"
-            className="sketch-button w-10 h-10 !rounded-full bg-[var(--accent-yellow)] text-[#1e1e1e] flex items-center justify-center shrink-0 disabled:opacity-45"
-          >
-            <MaterialIcon name="refresh" className={`text-[20px] ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-        )}
+        {schedule &&
+          otherMonthDays.length > 0 &&
+          (otherMonthDays.length > displayedMonthDays.length || showMonthAgenda) && (
+            <button
+              type="button"
+              onClick={() => setShowMonthAgenda((prev) => !prev)}
+              aria-label={
+                showMonthAgenda
+                  ? 'Ringkas agenda bulan ini'
+                  : `Lihat semua agenda (${otherMonthDays.length} hari)`
+              }
+              aria-expanded={showMonthAgenda}
+              title={
+                showMonthAgenda
+                  ? 'Ringkas agenda bulan ini'
+                  : `Lihat semua (${otherMonthDays.length} hari)`
+              }
+              data-testid="calendar-month-toggle-button"
+              className="w-9 h-9 rounded-full bg-[var(--sketch-soft)] text-on-surface-variant hover:text-primary hover:bg-primary-container/60 flex items-center justify-center shrink-0 transition-colors"
+            >
+              <MaterialIcon
+                name={showMonthAgenda ? 'visibility_off' : 'visibility'}
+                className="text-[20px]"
+              />
+            </button>
+          )}
       </div>
 
       {!schedule ? (
@@ -219,25 +234,13 @@ export function GoogleCalendarCard() {
               data-testid="calendar-month-agenda"
               className="rounded-3xl bg-[var(--sketch-soft)] p-3.5 space-y-2.5"
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-extrabold text-on-surface capitalize">
-                  Agenda bulan {format(parseISO(todayIso), 'MMMM yyyy', { locale: localeId })}
-                </p>
-                {(otherMonthDays.length > displayedMonthDays.length || showMonthAgenda) && (
-                  <button
-                    type="button"
-                    onClick={() => setShowMonthAgenda((prev) => !prev)}
-                    data-testid="calendar-month-toggle-button"
-                    className="text-[12px] font-bold text-primary px-2 py-1 rounded-full hover:bg-[var(--sketch-paper)] transition-colors"
-                  >
-                    {showMonthAgenda ? 'Ringkas' : `Lihat semua (${otherMonthDays.length} hari)`}
-                  </button>
-                )}
-              </div>
+              <p className="text-[13px] font-extrabold text-on-surface capitalize">
+                Agenda bulan {format(parseISO(todayIso), 'MMMM yyyy', { locale: localeId })}
+              </p>
 
               {displayedMonthDays.length === 0 ? (
                 <p className="text-[12px] text-on-surface-variant">
-                  Tidak ada agenda mendatang tersisa di bulan ini. Ketuk “Lihat semua” untuk melihat tanggal sebelumnya.
+                  Tidak ada agenda mendatang tersisa di bulan ini.
                 </p>
               ) : (
                 <ul className="space-y-1.5">
