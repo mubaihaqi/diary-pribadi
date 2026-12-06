@@ -123,121 +123,134 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Palet referensi Dark Mode: Espresso, Chestnut, Ivory, Almond, dan 4 pasang warna botani/buah + Air */
-  --palette-espresso: #312c2c;
-  --palette-chestnut: #514a4a;
-  --palette-ivory: #fffff5;
-  --palette-almond: #fff7d7;
-  --palette-pistachio: #9aab63;
-  --palette-air-pistachio: #ccd5af;
-  --palette-lemon: #f5d867;
+  /* Palet Dark Mode Teal: dasar hijau-teal gelap, aksen teal terang, 4 aksen hangat sebagai pendukung */
+  --palette-bg: #0f1514;
+  --palette-card: #172120;
+  --palette-card-high: #1f2c2b;
+  --palette-teal: #6fd3c8;
+  --palette-air-teal: #b5ece6;
+  --palette-text: #e6eeec;
+  --palette-text-2: #a9b8b5;
+  --palette-lemon: #f2d45c;
   --palette-air-lemon: #f9ebad;
-  --palette-tangerine: #e49b56;
-  --palette-air-tangerine: #f1cca5;
+  --palette-tangerine: #f2a65a;
+  --palette-air-tangerine: #f6cfa3;
   --palette-raspberry: #e4809a;
   --palette-air-raspberry: #f3c6d2;
+  --palette-lavender: #b9b0e8;
+  --palette-sky: #8ccbef;
 
-  --accent-teal: #9aab63; /* Pistachio */
-  --accent-teal-deep: #ccd5af; /* Air Pistachio */
-  --accent-mint: #424636;
-  --accent-pink: #4d373d;
-  --accent-coral: #e4809a; /* Raspberry */
-  --accent-yellow: #f5d867; /* Lemon */
-  --accent-yellow-soft: #4b4331;
-  --accent-sky: #493e34;
+  --accent-teal: #6fd3c8;
+  --accent-teal-deep: #b5ece6;
+  --accent-mint: #1c3b36;
+  --accent-pink: #4a2a35;
+  --accent-coral: #e4809a;
+  --accent-yellow: #f2d45c;
+  --accent-yellow-soft: #2e2a15;
+  --accent-sky: #162a36;
 
-  --md-primary: #9aab63; /* Pistachio */
-  --md-on-primary: #312c2c; /* Espresso */
-  --md-primary-container: #424636;
-  --md-on-primary-container: #ccd5af; /* Air Pistachio */
+  --md-primary: #6fd3c8;
+  --md-on-primary: #06201d;
+  --md-primary-container: #1c4a46;
+  --md-on-primary-container: #b5ece6;
 
-  --md-secondary: #e49b56; /* Tangerine */
-  --md-on-secondary: #312c2c; /* Espresso */
-  --md-secondary-container: #4b3e33;
-  --md-on-secondary-container: #f1cca5; /* Air Tangerine */
+  --md-secondary: #f2a65a;
+  --md-on-secondary: #2e1a05;
+  --md-secondary-container: #3d2c18;
+  --md-on-secondary-container: #f6cfa3;
 
-  --md-tertiary: #e4809a; /* Raspberry */
-  --md-on-tertiary: #312c2c; /* Espresso */
-  --md-tertiary-container: #4d373d;
-  --md-on-tertiary-container: #f3c6d2; /* Air Raspberry */
+  --md-tertiary: #e4809a;
+  --md-on-tertiary: #2a0d16;
+  --md-tertiary-container: #4a2a35;
+  --md-on-tertiary-container: #f3c6d2;
 
-  --md-error: #e4809a; /* Raspberry */
-  --md-on-error: #312c2c; /* Espresso */
-  --md-error-container: #4d353b;
-  --md-on-error-container: #f3c6d2; /* Air Raspberry */
+  --md-error: #e4809a;
+  --md-on-error: #2a0d16;
+  --md-error-container: #4a2a35;
+  --md-on-error-container: #f3c6d2;
 
-  --md-surface: #312c2c; /* Espresso */
-  --md-surface-container-lowest: #312c2c; /* Espresso */
-  --md-surface-container-low: #3c3636;
-  --md-surface-container: #453f3f;
-  --md-surface-container-high: #514a4a; /* Chestnut */
-  --md-surface-container-highest: #514a4a; /* Chestnut */
+  --md-surface: #0f1514;
+  --md-surface-container-lowest: #0b1110;
+  --md-surface-container-low: #131c1b;
+  --md-surface-container: #172120;
+  --md-surface-container-high: #1f2c2b;
+  --md-surface-container-highest: #263836;
 
-  --md-on-surface: #fffff5; /* Ivory */
-  --md-on-surface-variant: #fff7d7; /* Almond */
-  --md-outline: #6c6363;
-  --md-outline-variant: rgb(255 247 215 / 0.14);
-  --md-scrim: #1d1919;
+  --md-on-surface: #e6eeec;
+  --md-on-surface-variant: #a9b8b5;
+  --md-outline: #5b706d;
+  --md-outline-variant: rgb(169 184 181 / 0.18);
+  --md-scrim: #050909;
 
-  --md-inverse-surface: #fffff5; /* Ivory */
-  --md-inverse-on-surface: #312c2c; /* Espresso */
-  --md-inverse-primary: #9aab63; /* Pistachio */
+  --md-inverse-surface: #e6eeec;
+  --md-inverse-on-surface: #0f1514;
+  --md-inverse-primary: #1d5c54;
 
-  --md-ok: #ccd5af; /* Air Pistachio */
-  --md-warn: #f5d867; /* Lemon */
-  --md-fail: #e4809a; /* Raspberry */
+  --md-ok: #8ee3b8;
+  --md-warn: #f2d45c;
+  --md-fail: #e4809a;
 
-  --md-cat-lihat: #f1cca5; /* Air Tangerine */
-  --md-cat-dengar: #ccd5af; /* Air Pistachio */
-  --md-cat-tulis: #f3c6d2; /* Air Raspberry */
-  --md-cat-makan: #f9ebad; /* Air Lemon */
+  --md-cat-lihat: #f6cfa3;
+  --md-cat-dengar: #b5ece6;
+  --md-cat-tulis: #f3c6d2;
+  --md-cat-makan: #f9ebad;
 
-  --md-cat-lihat-bg: #4b3e33;
-  --md-cat-dengar-bg: #424636;
-  --md-cat-tulis-bg: #4d373d;
-  --md-cat-makan-bg: #4b4331;
+  --md-cat-lihat-bg: #2b2218;
+  --md-cat-dengar-bg: #15302d;
+  --md-cat-tulis-bg: #33202a;
+  --md-cat-makan-bg: #2e2a15;
 
-  --md-cat-lihat-card: #4b3e33;
-  --md-cat-dengar-card: #424636;
-  --md-cat-tulis-card: #4d373d;
-  --md-cat-makan-card: #4b4331;
+  --md-cat-lihat-card: #2b2218;
+  --md-cat-dengar-card: #15302d;
+  --md-cat-tulis-card: #33202a;
+  --md-cat-makan-card: #2e2a15;
 
-  --md-cat-lihat-border: rgb(228 155 86 / 0.35); /* Tangerine */
-  --md-cat-dengar-border: rgb(154 171 99 / 0.35); /* Pistachio */
-  --md-cat-tulis-border: rgb(228 128 154 / 0.35); /* Raspberry */
-  --md-cat-makan-border: rgb(245 216 103 / 0.35); /* Lemon */
+  --md-cat-lihat-border: rgb(242 166 90 / 0.35);
+  --md-cat-dengar-border: rgb(111 211 200 / 0.35);
+  --md-cat-tulis-border: rgb(228 128 154 / 0.35);
+  --md-cat-makan-border: rgb(242 212 92 / 0.35);
 
-  --md-hero-gradient: #514a4a; /* Chestnut */
-  --md-hero-text: #fffff5; /* Ivory */
+  --md-hero-gradient: #1f2c2b;
+  --md-hero-text: #e6eeec;
   --md-hero-border: transparent;
   --md-ambient-glow: none;
 
   --sketch-ink: transparent;
-  --sketch-shadow: rgb(20 16 16 / 0.45);
-  --sketch-paper: #514a4a; /* Chestnut */
-  --sketch-soft: #3d3737;
-  --sketch-nav: rgb(49 44 44 / 0.84); /* Espresso translucent */
-  --sketch-accent-shadow: rgb(154 171 99 / 0.35);
+  --sketch-shadow: rgb(0 0 0 / 0.45);
+  --sketch-paper: #172120;
+  --sketch-soft: #131c1b;
+  --sketch-nav: rgb(31 44 43 / 0.96);
+  --sketch-accent-shadow: rgb(111 211 200 / 0.3);
 
-  --note-putih: #514a4a; /* Chestnut */
-  --note-mint: #424636;
-  --note-kuning: #4b4331;
-  --note-pink: #4d373d;
-  --note-biru: #443d39;
-  --note-teal: #3f4534;
-  --note-coral: #4b3e33;
-  --note-lavender: #463c42;
+  --note-putih: #172120;
+  --note-mint: #172f27;
+  --note-kuning: #2e2a15;
+  --note-pink: #33202a;
+  --note-biru: #162a36;
+  --note-teal: #14302f;
+  --note-coral: #2b2218;
+  --note-lavender: #251f3a;
 
-  --doodle-ink: #fffff5; /* Ivory */
-  --doodle-shadow: rgb(20 16 16 / 0.38);
-  --glass-bg: rgb(81 74 74 / 0.80); /* Chestnut glass */
-  --glass-card-bg: rgb(81 74 74 / 0.86); /* Chestnut card glass */
-  --glass-border: rgb(255 247 215 / 0.12);
+  --doodle-ink: #e6eeec;
+  --doodle-line: #0f1514;
+  --doodle-shadow: rgb(0 0 0 / 0.45);
+  --doodle-paper: #dbe7e4;
+  --doodle-paper-warm: #f1e3a6;
+  --doodle-mint: #bfe3dd;
+  --doodle-pink: #e58e8e;
+  --doodle-yellow: #f5d867;
+  --doodle-teal: #6fd3c8;
+  --doodle-lens: #5cc4b9;
 
-  --elevation-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.48);
-  --elevation-fab: 0 10px 24px -6px rgb(154 171 99 / 0.42);
-  --elevation-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.6);
+  --glass-bg: rgb(23 33 32 / 0.84);
+  --glass-card-bg: rgb(23 33 32 / 0.92);
+  --glass-border: rgb(169 184 181 / 0.12);
+
+  --elevation-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+  --elevation-fab: 0 10px 24px -6px rgb(111 211 200 / 0.35);
+  --elevation-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.65);
 }
+
 
 /* Skala UI & Ukuran Teks (Kecil / Standar / Besar) */
 :root,

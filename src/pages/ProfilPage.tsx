@@ -242,8 +242,8 @@ export function ProfilPage() {
               </p>
             )}
 
-            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
-              {!googleConnected ? (
+            {!googleConnected ? (
+              <div>
                 <button
                   type="button"
                   disabled={isBusy || !isOnline}
@@ -254,51 +254,51 @@ export function ProfilPage() {
                   <MaterialIcon name="login" className="text-[17px]" />
                   <span>{isBusy ? 'Menghubungkan…' : 'Masuk dengan Google'}</span>
                 </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={syncStatus === 'menyinkron' || !isOnline}
-                    onClick={() => void syncNow({ manual: true })}
-                    title="Sinkronkan catatan sekarang"
-                    data-testid="profile-manual-sync-button"
-                    className="h-8 px-2.5 rounded-full bg-primary text-on-primary text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state disabled:opacity-45"
-                  >
-                    <MaterialIcon
-                      name="sync"
-                      className={`text-[14px] ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
-                    />
-                    <span>{syncStatus === 'menyinkron' ? 'Menyinkron…' : 'Sinkronkan'}</span>
-                  </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 w-full">
+                <button
+                  type="button"
+                  disabled={syncStatus === 'menyinkron' || !isOnline}
+                  onClick={() => void syncNow({ manual: true })}
+                  title="Sinkronkan catatan sekarang"
+                  data-testid="profile-manual-sync-button"
+                  className="w-full h-9 px-2 rounded-full bg-primary text-on-primary text-[12px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap m3-state disabled:opacity-45"
+                >
+                  <MaterialIcon
+                    name="sync"
+                    className={`text-[15px] shrink-0 ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
+                  />
+                  <span className="truncate">{syncStatus === 'menyinkron' ? 'Menyinkron…' : 'Sinkronkan'}</span>
+                </button>
 
-                  {/* Tombol Detail dinonaktifkan sementara agar baris aksi lebih ringkas
-                  <button
-                    type="button"
-                    onClick={() => setSyncDialogOpen(true)}
-                    title={syncStatus === 'perlu-login' ? 'Perbarui sesi Google' : 'Detail sinkronisasi'}
-                    data-testid="profile-sync-button"
-                    className="h-8 px-2.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state"
-                  >
-                    <MaterialIcon name="tune" className="text-[14px] text-primary" />
-                    <span>{syncStatus === 'perlu-login' ? 'Sesi' : 'Detail'}</span>
-                  </button>
-                  */}
+                {/* Tombol Detail dinonaktifkan sementara agar baris aksi lebih ringkas
+                <button
+                  type="button"
+                  onClick={() => setSyncDialogOpen(true)}
+                  title={syncStatus === 'perlu-login' ? 'Perbarui sesi Google' : 'Detail sinkronisasi'}
+                  data-testid="profile-sync-button"
+                  className="h-8 px-2.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state"
+                >
+                  <MaterialIcon name="tune" className="text-[14px] text-primary" />
+                  <span>{syncStatus === 'perlu-login' ? 'Sesi' : 'Detail'}</span>
+                </button>
+                */}
 
-                  <WeeklyRecapButton />
+                <WeeklyRecapButton />
 
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDisconnect(true)}
-                    title="Putuskan akun Google"
-                    data-testid="profile-disconnect-google-button"
-                    className="h-8 px-2.5 rounded-full bg-error-container text-error text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
-                  >
-                    <MaterialIcon name="logout" className="text-[14px]" />
-                    <span>Keluar</span>
-                  </button>
-                </>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnect(true)}
+                  title="Putuskan akun Google"
+                  data-testid="profile-disconnect-google-button"
+                  className="w-full h-9 px-2 rounded-full bg-error-container text-error text-[12px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap m3-state"
+                >
+                  <MaterialIcon name="logout" className="text-[15px] shrink-0" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="p-4 space-y-2.5">

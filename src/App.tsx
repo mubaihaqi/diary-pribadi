@@ -11,6 +11,12 @@ import { EditorPage } from './pages/EditorPage';
 import { ProfilPage } from './pages/ProfilPage';
 import { SampahPage } from './pages/SampahPage';
 import { useAppStore } from './stores/useAppStore';
+import {
+  clearSubViewHashIfNeeded,
+  ensureRootHistoryEntry,
+  ensureSubViewHistoryEntry,
+  type MindnotesHistoryState,
+} from './utils/historyNavigation';
 
 export function App() {
   const authStage = useAppStore((s) => s.authStage);
@@ -108,12 +114,22 @@ export function App() {
   useEffect(() => {
     if (authStage !== 'unlocked') return;
 
+    ensureRootHistoryEntry();
+
     const inSubView = activeScreen.name !== 'main' || activeTab !== 'beranda';
-    const currentState = window.history.state as { mindnotesGuard?: boolean } | null;
+    const currentState = window.history.state as MindnotesHistoryState | null;
 
     if (inSubView) {
       if (!currentState?.mindnotesGuard) {
-        window.history.pushState({ mindnotesGuard: true }, '');
+        const targetScreen =
+          activeScreen.name === 'editor'
+            ? activeScreen.initialMode === 'lihat'
+              ? 'lihat'
+              : 'editor'
+            : activeScreen.name !== 'main'
+              ? activeScreen.name
+              : activeTab;
+        ensureSubViewHistoryEntry(targetScreen);
       }
       wasInSubViewRef.current = true;
     } else if (wasInSubViewRef.current) {
@@ -121,16 +137,39 @@ export function App() {
       if (currentState?.mindnotesGuard) {
         skipNextPopRef.current = true;
         window.history.back();
+      } else {
+        clearSubViewHashIfNeeded();
       }
     }
-  }, [authStage, activeScreen.name, activeTab]);
+  }, [authStage, activeScreen, activeTab]);
 
   useEffect(() => {
     if (authStage !== 'unlocked') return undefined;
 
+    let needsUserGestureRearm = false;
+
+    const rearmGuardOnGesture = () => {
+      if (!needsUserGestureRearm) return;
+      const state = useAppStore.getState();
+      const inSubView = state.activeScreen.name !== 'main' || state.activeTab !== 'beranda';
+      if (!inSubView) {
+        needsUserGestureRearm = false;
+        return;
+      }
+      const screenKey =
+        state.activeScreen.name === 'editor'
+          ? 'lihat'
+          : state.activeScreen.name !== 'main'
+            ? state.activeScreen.name
+            : state.activeTab;
+      ensureSubViewHistoryEntry(screenKey);
+      needsUserGestureRearm = false;
+    };
+
     const onPopState = () => {
       if (skipNextPopRef.current) {
         skipNextPopRef.current = false;
+        clearSubViewHashIfNeeded();
         return;
       }
 
@@ -138,7 +177,10 @@ export function App() {
       if (state.syncDialogOpen) {
         state.setSyncDialogOpen(false);
         if (state.activeScreen.name !== 'main' || state.activeTab !== 'beranda') {
-          window.history.pushState({ mindnotesGuard: true }, '');
+          ensureSubViewHistoryEntry(
+            state.activeScreen.name === 'editor' ? 'editor' : state.activeScreen.name
+          );
+          needsUserGestureRearm = true;
         }
         return;
       }
@@ -147,23 +189,34 @@ export function App() {
         const evt = new CustomEvent('mindnotes:editor-back', { cancelable: true });
         window.dispatchEvent(evt);
         if (evt.defaultPrevented) {
-          window.history.pushState({ mindnotesGuard: true }, '');
+          ensureSubViewHistoryEntry('editor');
+          needsUserGestureRearm = true;
+        } else {
+          clearSubViewHashIfNeeded();
         }
         return;
       }
 
       if (state.activeScreen.name !== 'main') {
         state.closeSubScreen();
+        clearSubViewHashIfNeeded();
         return;
       }
 
       if (state.activeTab !== 'beranda') {
         state.setActiveTab('beranda');
+        clearSubViewHashIfNeeded();
       }
     };
 
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('pointerdown', rearmGuardOnGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', rearmGuardOnGesture, { capture: true });
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pointerdown', rearmGuardOnGesture, { capture: true });
+      window.removeEventListener('keydown', rearmGuardOnGesture, { capture: true });
+    };
   }, [authStage]);
 
   if (authStage === 'loading') {

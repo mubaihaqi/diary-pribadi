@@ -16,6 +16,7 @@ import {
 } from '../db/koleksiRepo';
 import type { KoleksiItem, WarnaCatatan } from '../db/database';
 import { create } from 'zustand';
+import { ensureSubViewHistoryEntry } from '../utils/historyNavigation';
 import {
   archiveCatatanBatch,
   listActiveCatatan,
@@ -1372,9 +1373,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  setActiveTab: (tab) => set({ activeTab: tab, activeScreen: { name: 'main' } }),
+  setActiveTab: (tab) => {
+    if (tab !== 'beranda') {
+      ensureSubViewHistoryEntry(tab);
+    }
+    set({ activeTab: tab, activeScreen: { name: 'main' } });
+  },
 
-  openNewCatatan: (defaultDate, defaultTitle, defaultKoleksiId) =>
+  openNewCatatan: (defaultDate, defaultTitle, defaultKoleksiId) => {
+    ensureSubViewHistoryEntry('editor');
     set((state) => ({
       activeScreen: {
         name: 'editor',
@@ -1391,20 +1398,32 @@ export const useAppStore = create<AppState>((set, get) => ({
                 state.koleksiList
               ),
       },
-    })),
+    }));
+  },
 
-  openExistingCatatan: (id) =>
+  openExistingCatatan: (id) => {
+    ensureSubViewHistoryEntry('lihat');
     set({
       activeScreen: {
         name: 'editor',
         catatanId: id,
         initialMode: 'lihat',
       },
-    }),
+    });
+  },
 
-  openSearch: () => set({ activeScreen: { name: 'search' } }),
-  openArsip: () => set({ activeScreen: { name: 'arsip' } }),
-  openSampah: () => set({ activeScreen: { name: 'sampah' } }),
+  openSearch: () => {
+    ensureSubViewHistoryEntry('cari');
+    set({ activeScreen: { name: 'search' } });
+  },
+  openArsip: () => {
+    ensureSubViewHistoryEntry('arsip');
+    set({ activeScreen: { name: 'arsip' } });
+  },
+  openSampah: () => {
+    ensureSubViewHistoryEntry('sampah');
+    set({ activeScreen: { name: 'sampah' } });
+  },
   closeSubScreen: () => set({ activeScreen: { name: 'main' } }),
 
   setFilterKategori: (kategori) => set({ filterKategori: kategori }),

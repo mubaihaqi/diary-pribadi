@@ -28,6 +28,7 @@ import {
   sanitizeCatatanHtml,
 } from '../utils/catatanHelpers';
 import { prepareTiptapInsertion } from '../utils/dictationUtils';
+import { ensureSubViewHistoryEntry } from '../utils/historyNavigation';
 import { formatTanggalCatatanLengkap, getTodayIsoDate } from '../utils/tanggal';
 import { AttachmentSection } from '../components/AttachmentSection';
 import { ALL_KATEGORI, KategoriChip } from '../components/KategoriChip';
@@ -376,15 +377,32 @@ export function EditorPage({
     onFinalTranscript: handleDictatedTranscript,
   });
 
+  const handleSaveAndSwitchToView = useCallback(async () => {
+    ensureSubViewHistoryEntry('lihat');
+    dictation.stop();
+    setActivePanel(null);
+    setFocusMode(false);
+    const liveHtml = editor ? editor.getHTML() : latestDraftRef.current.kontenHtml;
+    const snapshot = { ...latestDraftRef.current, kontenHtml: liveHtml };
+    latestDraftRef.current = snapshot;
+    await performSave(snapshot, { showToast: true });
+    ensureSubViewHistoryEntry('lihat');
+    setMode('lihat');
+  }, [dictation, editor, performSave]);
+
   const flushAndSwitchMode = async (nextMode: 'lihat' | 'edit') => {
     if (nextMode === mode) return;
+    ensureSubViewHistoryEntry(nextMode === 'lihat' ? 'lihat' : 'editor');
     if (nextMode === 'lihat') {
       dictation.stop();
+      setActivePanel(null);
+      setFocusMode(false);
       if (isDirty) {
         const liveHtml = editor ? editor.getHTML() : latestDraftRef.current.kontenHtml;
         latestDraftRef.current = { ...latestDraftRef.current, kontenHtml: liveHtml };
         await performSave(latestDraftRef.current);
       }
+      ensureSubViewHistoryEntry('lihat');
     } else if (editor) {
       editor.commands.setContent(latestDraftRef.current.kontenHtml || '', { emitUpdate: false });
     }
@@ -551,7 +569,7 @@ export function EditorPage({
             <button
               type="button"
               disabled={isSaving}
-              onClick={() => void handleManualSave()}
+              onClick={() => void handleSaveAndSwitchToView()}
               aria-label={
                 isSaving
                   ? 'Sedang menyimpan catatan'

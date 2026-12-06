@@ -41,7 +41,7 @@ export function WeeklyRecapButton() {
       title="Perbarui rekap mingguan di Google Sheets"
       aria-label={busy ? 'Memperbarui rekap mingguan' : 'Perbarui rekap mingguan'}
       data-testid="profile-weekly-recap-button"
-      className="h-8 px-2.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state disabled:opacity-45"
+      className="w-full h-9 px-2 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[12px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap m3-state disabled:opacity-45"
     >
       <MaterialIcon name={busy ? 'sync' : 'table_chart'} className={`text-[14px] text-primary ${busy ? 'animate-spin' : ''}`} />
       <span>{busy ? 'Memuat…' : 'Perbarui'}</span>
