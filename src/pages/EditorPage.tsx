@@ -6,6 +6,12 @@ import { createCatatanId, getCatatanById } from '../db/catatanRepo';
 import type { FontCatatan, KategoriCatatan, KoleksiItem, MoodCatatan } from '../db/database';
 import { resolveKoleksiId } from '../db/koleksiRepo';
 import { IndentExtension } from '../editor/IndentExtension';
+import { TaskItemExtension, TaskListExtension } from '../editor/TaskChecklistExtensions';
+import {
+  TextColorMark,
+  TextHighlightMark,
+  TextSizeMark,
+} from '../editor/TextFormattingExtensions';
 import { useIndonesianDictation } from '../hooks/useIndonesianDictation';
 import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore } from '../stores/useAppStore';
@@ -23,6 +29,7 @@ import { KATEGORI_AKTIF } from '../config/fitur';
 import { getWarnaOption } from '../config/warna';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { MOOD_OPTIONS, MoodSticker } from '../components/MoodSticker';
+import { TextColorPickerDialog } from '../components/TextColorPickerDialog';
 
 interface EditorPageProps {
   catatanId: string | null;
@@ -38,6 +45,31 @@ const FONT_OPTIONS: ReadonlyArray<{ id: FontCatatan; label: string; previewClass
   { id: 'Script', label: 'Script', previewClass: 'font-script text-[18px]' },
 ];
 
+const TEXT_SIZE_OPTIONS: ReadonlyArray<{ id: string | null; code: 'S' | 'M' | 'L' | 'XL'; title: string }> = [
+  { id: '14px', code: 'S', title: 'Ukuran teks: Kecil (S)' },
+  { id: null, code: 'M', title: 'Ukuran teks: Standar (M)' },
+  { id: '20px', code: 'L', title: 'Ukuran teks: Sedang (L)' },
+  { id: '24px', code: 'XL', title: 'Ukuran teks: Besar (XL)' },
+];
+
+const TEXT_COLOR_OPTIONS: ReadonlyArray<{ color: string | null; label: string }> = [
+  { color: null, label: 'Warna default' },
+  { color: '#49b0ac', label: 'Teal' },
+  { color: '#e4809a', label: 'Raspberry' },
+  { color: '#e49b56', label: 'Tangerine' },
+  { color: '#5b9bd5', label: 'Biru' },
+  { color: '#9b7ede', label: 'Ungu' },
+];
+
+const HIGHLIGHT_COLOR_OPTIONS: ReadonlyArray<{ color: string | null; label: string }> = [
+  { color: null, label: 'Tanpa sorotan' },
+  { color: '#f9ebad', label: 'Kuning Lemon' },
+  { color: '#ccd5af', label: 'Pistachio' },
+  { color: '#f1cca5', label: 'Tangerine' },
+  { color: '#f3c6d2', label: 'Pink' },
+  { color: '#d7ecfa', label: 'Biru Langit' },
+];
+
 export function EditorPage({
   catatanId,
   initialMode,
@@ -47,15 +79,17 @@ export function EditorPage({
 }: EditorPageProps) {
   const saveCatatanLocal = useAppStore((s) => s.saveCatatanLocal);
   const updateCatatanLampiranLocal = useAppStore((s) => s.updateCatatanLampiranLocal);
+  const archiveCatatanMany = useAppStore((s) => s.archiveCatatanMany);
   const trashCatatan = useAppStore((s) => s.trashCatatan);
   const closeSubScreen = useAppStore((s) => s.closeSubScreen);
-  const showSnackbar = useAppStore((s) => s.showSnackbar);
   const isOnline = useAppStore((s) => s.isOnline);
   const koleksiList = useAppStore((s) => s.koleksiList);
 
   const [resolvedId] = useState(() => catatanId ?? createCatatanId());
   const [hasSavedRecord, setHasSavedRecord] = useState(Boolean(catatanId));
   const [mode, setMode] = useState<'lihat' | 'edit'>(initialMode);
+  const [focusMode, setFocusMode] = useState(false);
+  const [, setEditorTxTick] = useState(0);
   const [isLoadingInitial, setIsLoadingInitial] = useState(Boolean(catatanId));
 
   const [tanggal, setTanggal] = useState(defaultDate ?? getTodayIsoDate());
@@ -75,6 +109,7 @@ export function EditorPage({
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [activePanel, setActivePanel] = useState<'teks' | 'mood' | 'tag' | 'lampiran' | null>(null);
+  const [colorPickerMode, setColorPickerMode] = useState<'closed' | 'text' | 'highlight'>('closed');
   const [koleksiDialog, setKoleksiDialog] = useState<{ open: boolean; koleksi: KoleksiItem | null }>({
     open: false,
     koleksi: null,
@@ -116,9 +151,17 @@ export function EditorPage({
         types: ['heading', 'paragraph'],
       }),
       IndentExtension,
+      TaskListExtension,
+      TaskItemExtension,
+      TextColorMark,
+      TextHighlightMark,
+      TextSizeMark,
     ],
     content: '',
     editable: initialMode === 'edit',
+    onTransaction: () => {
+      setEditorTxTick((n) => n + 1);
+    },
     onUpdate: ({ editor: activeEditor }) => {
       // Abaikan pembaruan sebelum catatan awal selesai dimuat agar state tidak tertimpa.
       if (catatanId && loadedNoteIdRef.current !== catatanId) return;
@@ -132,7 +175,7 @@ export function EditorPage({
   const performSave = useCallback(
     async (
       draft: typeof latestDraftRef.current,
-      options?: { showToast?: boolean; silentEmpty?: boolean }
+      _options?: { showToast?: boolean; silentEmpty?: boolean }
     ): Promise<boolean> => {
       const plain = extractPlainText(draft.kontenHtml);
       const hasExplicitTag =
@@ -140,13 +183,11 @@ export function EditorPage({
       const hasContent =
         draft.judul.trim().length > 0 ||
         plain.length > 0 ||
+        draft.kontenHtml.includes('data-type="taskList"') ||
         draft.lampiranIds.length > 0 ||
         hasExplicitTag ||
         Boolean(draft.mood);
       if (!hasContent && !hasSavedRecord) {
-        if (!options?.silentEmpty && options?.showToast) {
-          showSnackbar('Tulis judul, isi catatan, atau pilih mood terlebih dahulu.');
-        }
         setIsDirty(false);
         return false;
       }
@@ -173,20 +214,14 @@ export function EditorPage({
         setCreatedAt(saved.createdAt);
         setHasSavedRecord(true);
         setIsDirty(false);
-        if (options?.showToast) {
-          showSnackbar('Catatan berhasil disimpan.');
-        }
         return true;
       } catch {
-        if (options?.showToast) {
-          showSnackbar('Gagal menyimpan catatan. Silakan coba lagi.');
-        }
         return false;
       } finally {
         setIsSaving(false);
       }
     },
-    [defaultKoleksiId, hasSavedRecord, resolvedId, saveCatatanLocal, showSnackbar]
+    [defaultKoleksiId, hasSavedRecord, resolvedId, saveCatatanLocal]
   );
 
   // Muat catatan sekali per catatanId; jangan bergantung pada `editor` agar editan tidak tereset.
@@ -339,6 +374,22 @@ export function EditorPage({
     closeSubScreen();
   };
 
+  const handleArchiveNote = async () => {
+    dictation.stop();
+    if (!hasSavedRecord) {
+      const liveHtml = editor ? editor.getHTML() : latestDraftRef.current.kontenHtml;
+      latestDraftRef.current = { ...latestDraftRef.current, kontenHtml: liveHtml };
+      const saved = await performSave(latestDraftRef.current, { silentEmpty: true });
+      if (!saved) return;
+    } else if (isDirty) {
+      const liveHtml = editor ? editor.getHTML() : latestDraftRef.current.kontenHtml;
+      latestDraftRef.current = { ...latestDraftRef.current, kontenHtml: liveHtml };
+      await performSave(latestDraftRef.current);
+    }
+    await archiveCatatanMany([resolvedId]);
+    closeSubScreen();
+  };
+
   const handleFieldChange = <K extends keyof typeof latestDraftRef.current>(
     key: K,
     value: (typeof latestDraftRef.current)[K]
@@ -420,76 +471,179 @@ export function EditorPage({
           : 'Dikte suara bahasa Indonesia';
 
   return (
-    <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
-      {/* Header kaca editor */}
-      <header className="glass !border-x-0 !border-t-0 sticky top-0 z-30 h-16 w-full px-2 tablet:px-4 flex items-center justify-between gap-1.5 tablet:gap-2">
-        <div className="flex items-center gap-1.5 tablet:gap-2 min-w-0">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-[var(--md-surface-container-lowest)] text-on-surface flex flex-col">
+      {/* Header editor: Kiri Kembali · Tengah Undo/Redo · Kanan Menu Titik Tiga */}
+      <header className="sticky top-0 z-30 h-14 tablet:h-16 w-full px-3 tablet:px-6 bg-[var(--md-surface-container-lowest)]/85 [-webkit-backdrop-filter:blur(16px)_saturate(1.4)] backdrop-blur-md grid grid-cols-3 items-center gap-2">
+        <div className="flex items-center justify-start">
           <button
             type="button"
             onClick={() => void handleBack()}
             aria-label="Kembali ke beranda"
             data-testid="editor-back-button"
-            className="w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface active:scale-95 transition-transform"
+            className="w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] active:scale-95 transition"
           >
             <MaterialIcon name="arrow_back" />
           </button>
+        </div>
 
-          <div role="group" aria-label="Mode editor" className="inline-flex h-10 tablet:h-11 p-1 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] min-w-0 shrink">
-            {(['lihat', 'edit'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => void flushAndSwitchMode(m)}
-                aria-pressed={mode === m}
-                data-testid={m === 'lihat' ? 'editor-view-mode-button' : 'editor-edit-mode-button'}
-                className={`px-2.5 tablet:px-3.5 h-full rounded-full inline-flex items-center gap-1 text-[12px] tablet:text-[13px] font-bold whitespace-nowrap transition-colors duration-200 ${
-                  mode === m ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
-                }`}
-              >
-                <MaterialIcon name={m === 'lihat' ? 'visibility' : 'edit'} filled={mode === m} className="text-[15px] tablet:text-[16px] shrink-0" />
-                <span>{m === 'lihat' ? 'Lihat' : 'Edit'}</span>
-              </button>
-            ))}
+        <div className="flex items-center justify-center">
+          <div
+            role="group"
+            aria-label="Riwayat suntingan"
+            className="inline-flex h-10 tablet:h-11 items-center gap-1 shrink-0"
+          >
+            <button
+              type="button"
+              disabled={mode !== 'edit' || !editor?.can().undo()}
+              onClick={() => editor?.chain().focus().undo().run()}
+              aria-label="Urungkan (Undo)"
+              title="Undo"
+              data-testid="editor-undo-button"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] disabled:opacity-35 transition-colors"
+            >
+              <MaterialIcon name="undo" className="text-[20px]" />
+            </button>
+            <button
+              type="button"
+              disabled={mode !== 'edit' || !editor?.can().redo()}
+              onClick={() => editor?.chain().focus().redo().run()}
+              aria-label="Ulangi (Redo)"
+              title="Redo"
+              data-testid="editor-redo-button"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] disabled:opacity-35 transition-colors"
+            >
+              <MaterialIcon name="redo" className="text-[20px]" />
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 tablet:gap-1.5 shrink-0 relative">
+        <div className="flex items-center justify-end shrink-0 relative">
           <button
             type="button"
             onClick={() => setShowMenu((prev) => !prev)}
             aria-label="Menu opsi catatan"
             aria-expanded={showMenu}
             data-testid="editor-more-menu-button"
-            className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center text-on-surface-variant hover:bg-[var(--sketch-soft)]"
+            className="w-10 h-10 tablet:w-11 tablet:h-11 rounded-full shrink-0 flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] transition-colors"
           >
-            <MaterialIcon name="more_horiz" />
+            <MaterialIcon name="more_vert" />
           </button>
-
-          {showMenu && (
-            <>
-              <div className="fixed inset-0 z-30" onClick={() => setShowMenu(false)} aria-hidden="true" />
-              <div role="menu" className="glass animate-panel-pop absolute right-0 top-12 z-40 w-56 rounded-3xl p-1.5 shadow-[var(--elevation-dialog)]">
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!hasSavedRecord}
-                  onClick={() => {
-                    setShowMenu(false);
-                    void trashCatatan(resolvedId);
-                  }}
-                  data-testid="editor-trash-note-button"
-                  className="w-full h-12 px-4 rounded-full flex items-center gap-3 text-left text-[14px] font-bold text-error disabled:opacity-40 hover:bg-error-container"
-                >
-                  <MaterialIcon name="delete" className="text-[20px]" />
-                  <span>Hapus ke Sampah</span>
-                </button>
-              </div>
-            </>
-          )}
         </div>
       </header>
 
-      {/* Lembar catatan */}
+      {/* Menu dropdown titik tiga di luar <header> agar backdrop-filter glassmorphism tidak terblokir nested blur */}
+      {showMenu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} aria-hidden="true" />
+          <div
+            role="menu"
+            aria-label="Opsi halaman catatan"
+            data-testid="editor-more-menu"
+            className="glass !border-[var(--md-outline-variant)] animate-panel-pop fixed right-3 top-14 tablet:right-6 tablet:top-16 z-50 w-56 rounded-3xl p-1.5 space-y-0.5"
+          >
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={mode === 'lihat' && !focusMode}
+              onClick={() => {
+                setShowMenu(false);
+                setFocusMode(false);
+                void flushAndSwitchMode('lihat');
+              }}
+              data-testid="editor-view-mode-button"
+              className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-left text-[13px] font-bold transition-colors ${
+                mode === 'lihat' && !focusMode
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface hover:bg-[var(--sketch-soft)]'
+              }`}
+            >
+              <MaterialIcon name="visibility" className="text-[19px]" />
+              <span className="flex-1">Mode Lihat</span>
+              {mode === 'lihat' && !focusMode && <MaterialIcon name="check" className="text-[17px]" />}
+            </button>
+
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={mode === 'edit' && !focusMode}
+              onClick={() => {
+                setShowMenu(false);
+                setFocusMode(false);
+                void flushAndSwitchMode('edit');
+              }}
+              data-testid="editor-edit-mode-button"
+              className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-left text-[13px] font-bold transition-colors ${
+                mode === 'edit' && !focusMode
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface hover:bg-[var(--sketch-soft)]'
+              }`}
+            >
+              <MaterialIcon name="edit" className="text-[19px]" />
+              <span className="flex-1">Mode Edit</span>
+              {mode === 'edit' && !focusMode && <MaterialIcon name="check" className="text-[17px]" />}
+            </button>
+
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={focusMode}
+              onClick={() => {
+                setShowMenu(false);
+                const nextFocus = !focusMode;
+                if (nextFocus) {
+                  setActivePanel(null);
+                  if (mode !== 'edit') void flushAndSwitchMode('edit');
+                }
+                setFocusMode(nextFocus);
+              }}
+              data-testid="editor-focus-mode-button"
+              className={`w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-left text-[13px] font-bold transition-colors ${
+                focusMode
+                  ? 'bg-primary text-on-primary'
+                  : 'text-on-surface hover:bg-[var(--sketch-soft)]'
+              }`}
+            >
+              <MaterialIcon name="center_focus_strong" className="text-[19px]" />
+              <span className="flex-1">Mode Fokus</span>
+              {focusMode && <MaterialIcon name="check" className="text-[17px]" />}
+            </button>
+
+            <div className="border-t border-[var(--md-outline-variant)] mx-2 my-1" />
+
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!hasSavedRecord && !isDirty}
+              onClick={() => {
+                setShowMenu(false);
+                void handleArchiveNote();
+              }}
+              data-testid="editor-archive-note-button"
+              className="w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-left text-[13px] font-bold text-on-surface disabled:opacity-40 hover:bg-[var(--sketch-soft)] transition-colors"
+            >
+              <MaterialIcon name="archive" className="text-[19px] text-secondary" />
+              <span>Pindahkan ke Arsip</span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              disabled={!hasSavedRecord}
+              onClick={() => {
+                setShowMenu(false);
+                void trashCatatan(resolvedId);
+              }}
+              data-testid="editor-trash-note-button"
+              className="w-full h-11 px-3.5 rounded-2xl flex items-center gap-3 text-left text-[13px] font-bold text-error disabled:opacity-40 hover:bg-error-container/75 transition-colors"
+            >
+              <MaterialIcon name="delete" className="text-[19px]" />
+              <span>Hapus ke Sampah</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Lembar catatan luas (loss layout tanpa kotak card) */}
       <main
         style={
           mode === 'edit'
@@ -501,16 +655,24 @@ export function EditorPage({
               }
             : undefined
         }
-        className={`flex-1 w-full max-w-[720px] mx-auto px-3.5 tablet:px-6 pt-4 ${mode === 'edit' ? 'pb-44' : 'pb-10'}`}
+        className={`flex-1 w-full max-w-[780px] mx-auto px-6 tablet:px-10 pt-3 ${mode === 'edit' ? 'pb-44' : 'pb-12'}`}
       >
-        <div className="soft-card w-full bg-[var(--sketch-paper)] p-5 tablet:p-7 space-y-4">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="w-full space-y-4">
+          {!focusMode && (
+          <div className="flex items-center justify-between gap-3 flex-nowrap overflow-x-auto no-scrollbar">
             {mode === 'edit' ? (
-              <label className="inline-flex items-center gap-1.5 h-9 pl-3 pr-2 rounded-full bg-[var(--accent-mint)] text-[var(--md-on-primary-container)]">
-                <MaterialIcon name="calendar_today" className="text-[16px]" />
+              <label className="inline-flex items-center gap-1.5 h-8 shrink-0 text-[13px] font-semibold tracking-[0.01em] text-on-surface-variant hover:text-on-surface border-b border-transparent focus-within:border-primary transition-colors cursor-pointer">
+                <MaterialIcon name="calendar_today" className="text-[15px] text-primary opacity-85 shrink-0" />
                 <input
                   type="date"
                   value={tanggal}
+                  onClick={(e) => {
+                    try {
+                      (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                    } catch {
+                      // Abaikan jika browser membatasi showPicker
+                    }
+                  }}
                   onChange={(e) => {
                     const val = e.target.value || getTodayIsoDate();
                     setTanggal(val);
@@ -518,73 +680,91 @@ export function EditorPage({
                   }}
                   aria-label="Tanggal catatan"
                   data-testid="editor-date-input"
-                  className="bg-transparent text-[13px] font-bold focus:outline-none"
+                  className="editor-date-clean appearance-none bg-transparent text-[13px] font-semibold tracking-[0.01em] tabular-nums text-on-surface-variant focus:text-on-surface focus:outline-none cursor-pointer"
                 />
               </label>
             ) : (
-              <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--accent-mint)] text-[var(--md-on-primary-container)] text-[13px] font-bold capitalize">
-                <MaterialIcon name="calendar_today" className="text-[16px]" />
+              <span className="inline-flex items-center gap-1.5 h-8 shrink-0 text-[13px] font-semibold tracking-[0.01em] text-on-surface-variant capitalize">
+                <MaterialIcon name="calendar_today" className="text-[15px] text-primary opacity-85 shrink-0" />
                 {formatTanggalCatatanLengkap(tanggal)}
               </span>
             )}
 
-            {mood && (
-              <span
-                data-testid={mode === 'lihat' ? 'editor-mood-display' : 'editor-mood-chip'}
-                className="inline-flex items-center gap-1.5 h-9 pl-1.5 pr-3 rounded-full bg-[var(--accent-yellow-soft)] text-[13px] font-bold text-on-surface"
-              >
-                <MoodSticker mood={mood} className="w-6 h-6" />
-                Merasa {mood.toLowerCase()}
-              </span>
-            )}
-
-            {activeKoleksi &&
-              (mode === 'edit' ? (
-                <button
-                  type="button"
-                  onClick={() => togglePanel('tag')}
-                  data-testid="editor-tag-chip"
-                  className="inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3 rounded-full bg-[var(--sketch-soft)] text-[13px] font-bold text-on-surface hover:brightness-95 transition"
-                >
+            <div className="flex items-center gap-2 shrink-0">
+              {mood &&
+                (mode === 'edit' ? (
+                  <button
+                    type="button"
+                    onClick={() => togglePanel('mood')}
+                    title={`Mood: ${mood} (ketuk untuk ubah)`}
+                    aria-label={`Mood ${mood}`}
+                    data-testid="editor-mood-chip"
+                    className="inline-flex items-center justify-center w-6 h-6 shrink-0 hover:scale-105 transition-transform"
+                  >
+                    <MoodSticker mood={mood} className="w-6 h-6 scale-[1.16]" />
+                  </button>
+                ) : (
                   <span
-                    className="w-3 h-3 rounded-full shrink-0"
-                    style={{ backgroundColor: activeKoleksiDot ?? '#49b0ac' }}
-                    aria-hidden="true"
-                  />
-                  <span>{activeKoleksi.nama}</span>
-                </button>
-              ) : (
-                <span
-                  data-testid="editor-tag-display"
-                  className="inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3 rounded-full bg-[var(--sketch-soft)] text-[13px] font-bold text-on-surface"
-                >
-                  <span
-                    className="w-3 h-3 rounded-full shrink-0"
-                    style={{ backgroundColor: activeKoleksiDot ?? '#49b0ac' }}
-                    aria-hidden="true"
-                  />
-                  <span>{activeKoleksi.nama}</span>
-                </span>
-              ))}
+                    title={`Mood: ${mood}`}
+                    aria-label={`Mood ${mood}`}
+                    data-testid="editor-mood-display"
+                    className="inline-flex items-center justify-center w-6 h-6 shrink-0"
+                  >
+                    <MoodSticker mood={mood} className="w-6 h-6 scale-[1.16]" />
+                  </span>
+                ))}
 
-            {KATEGORI_AKTIF &&
-              (mode === 'edit' ? (
-                ALL_KATEGORI.map((kat) => (
-                  <KategoriChip
-                    key={kat}
-                    kategori={kat}
-                    selected={kategori === kat}
-                    size="md"
-                    onClick={() => {
-                      setKategori(kat);
-                      handleFieldChange('kategori', kat);
-                    }}
-                  />
-                ))
-              ) : (
-                <KategoriChip kategori={kategori} size="md" />
-              ))}
+              {activeKoleksi &&
+                (mode === 'edit' ? (
+                  <button
+                    type="button"
+                    onClick={() => togglePanel('tag')}
+                    title={`Tag: ${activeKoleksi.nama} (ketuk untuk ubah)`}
+                    aria-label={`Tag ${activeKoleksi.nama}`}
+                    data-testid="editor-tag-chip"
+                    className="inline-flex items-center justify-center w-6 h-6 shrink-0 hover:scale-105 transition-transform"
+                  >
+                    <span
+                      className="w-6 h-6 rounded-full shrink-0 ring-1 ring-black/10"
+                      style={{ backgroundColor: activeKoleksiDot ?? '#49b0ac' }}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : (
+                  <span
+                    title={`Tag: ${activeKoleksi.nama}`}
+                    aria-label={`Tag ${activeKoleksi.nama}`}
+                    data-testid="editor-tag-display"
+                    className="inline-flex items-center justify-center w-6 h-6 shrink-0"
+                  >
+                    <span
+                      className="w-6 h-6 rounded-full shrink-0 ring-1 ring-black/10"
+                      style={{ backgroundColor: activeKoleksiDot ?? '#49b0ac' }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                ))}
+
+              {KATEGORI_AKTIF &&
+                (mode === 'edit' ? (
+                  ALL_KATEGORI.map((kat) => (
+                    <KategoriChip
+                      key={kat}
+                      kategori={kat}
+                      selected={kategori === kat}
+                      size="md"
+                      onClick={() => {
+                        setKategori(kat);
+                        handleFieldChange('kategori', kat);
+                      }}
+                    />
+                  ))
+                ) : (
+                  <KategoriChip kategori={kategori} size="md" />
+                ))}
+            </div>
           </div>
+          )}
 
           {mode === 'edit' ? (
               <input
@@ -598,7 +778,7 @@ export function EditorPage({
                 placeholder="Judul catatan…"
                 aria-label="Judul catatan"
                 data-testid="editor-title-input"
-                className="w-full bg-transparent text-[length:var(--ui-editor-title-size)] leading-[var(--ui-editor-title-lh)] font-extrabold tracking-tight text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none"
+                className="w-full bg-transparent text-[length:var(--ui-editor-title-size)] leading-[var(--ui-editor-title-lh)] font-extrabold tracking-tight text-on-surface placeholder:text-on-surface-variant placeholder:opacity-50 focus:outline-none"
               />
           ) : (
             <h2 data-testid="editor-title-display" className="text-[length:var(--ui-editor-title-size)] leading-[var(--ui-editor-title-lh)] font-extrabold tracking-tight text-on-surface">
@@ -641,8 +821,8 @@ export function EditorPage({
         </div>
       </main>
 
-      {/* Mode Edit: panel opsi + dock melayang yang selalu berada di atas keyboard virtual */}
-      {mode === 'edit' && editor && (
+      {/* Mode Edit: panel opsi + dock ikon ringkas (disembunyikan saat Mode Fokus) */}
+      {mode === 'edit' && editor && !focusMode && (
         <div
           style={isKeyboardOpen ? { bottom: keyboardHeight + 8 } : undefined}
           className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 px-3 flex flex-col items-center gap-2 pointer-events-none"
@@ -679,54 +859,6 @@ export function EditorPage({
               </div>
             )}
 
-            {/* Panel Teks: font & format */}
-            {activePanel === 'teks' && (
-              <div
-                data-testid="editor-panel-teks"
-                style={{ maxHeight: panelMaxHeight }}
-                className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2.5 overflow-y-auto overscroll-contain"
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5" role="group" aria-label="Pilihan font catatan">
-                    {FONT_OPTIONS.map((opt) => {
-                      const active = font === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setFont(opt.id);
-                            handleFieldChange('font', opt.id);
-                          }}
-                          aria-pressed={active}
-                          data-testid={`editor-font-${opt.id.toLowerCase()}-button`}
-                          className={`h-9 px-3.5 rounded-full text-[13px] transition-colors ${opt.previewClass} ${
-                            active ? 'bg-primary text-on-primary font-bold' : 'bg-[var(--sketch-soft)] text-on-surface'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <span className="text-[12px] font-bold text-on-surface-variant tabular-nums">
-                    {lengthInfo.length.toLocaleString('id-ID')} karakter
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 overflow-x-auto">
-                  <ToolbarButton icon="format_bold" label="Tebal" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} />
-                  <ToolbarButton icon="format_italic" label="Miring" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} />
-                  <span className="w-px h-6 bg-outline mx-1 shrink-0" aria-hidden="true" />
-                  <ToolbarButton icon="format_indent_decrease" label="Kurangi indent" active={false} onClick={() => editor.chain().focus().outdent().run()} />
-                  <ToolbarButton icon="format_indent_increase" label="Tambah indent" active={false} onClick={() => editor.chain().focus().indent().run()} />
-                  <span className="w-px h-6 bg-outline mx-1 shrink-0" aria-hidden="true" />
-                  <ToolbarButton icon="format_align_left" label="Rata kiri" active={editor.isActive({ textAlign: 'left' })} onClick={() => editor.chain().focus().setTextAlign('left').run()} />
-                  <ToolbarButton icon="format_align_center" label="Rata tengah" active={editor.isActive({ textAlign: 'center' })} onClick={() => editor.chain().focus().setTextAlign('center').run()} />
-                  <ToolbarButton icon="format_align_right" label="Rata kanan" active={editor.isActive({ textAlign: 'right' })} onClick={() => editor.chain().focus().setTextAlign('right').run()} />
-                </div>
-              </div>
-            )}
-
             {/* Panel Mood */}
             {activePanel === 'mood' && (
               <div
@@ -734,8 +866,12 @@ export function EditorPage({
                 style={{ maxHeight: panelMaxHeight }}
                 className="glass animate-panel-pop rounded-[28px] p-3 shadow-[var(--elevation-dialog)] space-y-2 overflow-y-auto overscroll-contain"
               >
-                <p className="text-[12px] font-bold text-on-surface-variant px-1">Mood hari ini · ketuk lagi untuk melepas</p>
-                <div className="grid grid-cols-6 gap-1" role="group" aria-label="Pilih stiker mood">
+                <p className="text-[12px] font-bold text-on-surface-variant px-1">Mood hari ini</p>
+                <div
+                  className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
+                  role="group"
+                  aria-label="Pilih stiker mood"
+                >
                   {MOOD_OPTIONS.map((opt) => {
                     const active = mood === opt.id;
                     return (
@@ -750,14 +886,19 @@ export function EditorPage({
                           setMood(next);
                           handleFieldChange('mood', next);
                         }}
-                        className={`flex flex-col items-center gap-0.5 py-1.5 rounded-2xl transition-[background-color,transform] duration-200 ${
-                          active ? 'bg-[var(--accent-mint)] scale-105' : 'hover:bg-[var(--sketch-soft)]'
+                        style={
+                          active
+                            ? { border: '2px solid var(--md-primary)' }
+                            : { border: '1px solid var(--md-outline)' }
+                        }
+                        className={`h-10 pl-2 pr-3.5 rounded-full bg-transparent inline-flex items-center gap-2 shrink-0 whitespace-nowrap text-[13px] transition-colors ${
+                          active
+                            ? 'text-on-surface font-bold'
+                            : 'text-on-surface-variant hover:text-on-surface font-semibold'
                         }`}
                       >
-                        <MoodSticker mood={opt.id} className="w-9 h-9" />
-                        <span className={`text-[11px] leading-4 ${active ? 'text-on-surface font-extrabold' : 'text-on-surface-variant font-semibold'}`}>
-                          {opt.label}
-                        </span>
+                        <MoodSticker mood={opt.id} className="w-6 h-6 shrink-0" />
+                        <span>{opt.label}</span>
                       </button>
                     );
                   })}
@@ -774,7 +915,7 @@ export function EditorPage({
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[12px] font-bold text-on-surface-variant px-1">
-                    Tag koleksi (maks. 1) · ketuk lagi untuk melepas
+                    Tag koleksi
                   </p>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {activeKoleksi && (
@@ -805,7 +946,11 @@ export function EditorPage({
                     Belum ada tag koleksi. Ketuk “Baru” untuk membuat tag pertamamu.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2" role="group" aria-label="Pilih tag koleksi catatan">
+                  <div
+                    className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
+                    role="group"
+                    aria-label="Pilih tag koleksi catatan"
+                  >
                     {koleksiList.map((k) => {
                       const selected = activeKoleksi?.id === k.id;
                       const dot = getWarnaOption(k.warna)?.dot ?? '#49b0ac';
@@ -821,14 +966,19 @@ export function EditorPage({
                             setKoleksiId(nextId);
                             handleFieldChange('koleksiId', nextId);
                           }}
-                          className={`h-10 pl-2.5 pr-4 rounded-full inline-flex items-center gap-2 text-[13px] font-bold transition-[background-color,color,box-shadow] duration-200 ${
+                          style={
                             selected
-                              ? 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
-                              : 'bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-card)] hover:shadow-[var(--elevation-dialog)]'
+                              ? { border: `2px solid ${dot}` }
+                              : { border: '1px solid var(--md-outline)' }
+                          }
+                          className={`h-10 pl-2.5 pr-3.5 rounded-full bg-transparent inline-flex items-center gap-2 shrink-0 whitespace-nowrap text-[13px] transition-[border-color,color] duration-200 ${
+                            selected
+                              ? 'text-on-surface font-bold'
+                              : 'text-on-surface-variant hover:text-on-surface font-semibold'
                           }`}
                         >
                           <span
-                            className={`w-4 h-4 rounded-full shrink-0 ${selected ? 'ring-2 ring-white/80' : ''}`}
+                            className="w-3.5 h-3.5 rounded-full shrink-0"
                             style={{ backgroundColor: dot }}
                             aria-hidden="true"
                           />
@@ -874,6 +1024,16 @@ export function EditorPage({
               <MaterialIcon name={!isOnline || !dictation.isSupported ? 'mic_off' : 'mic'} />
             </button>
             <DockButton icon="text_fields" label="Teks" active={activePanel === 'teks'} onClick={() => togglePanel('teks')} testId="editor-dock-teks" />
+            <DockButton
+              icon="check_box"
+              label="Checklist"
+              active={editor.isActive('taskList')}
+              onClick={() => {
+                setActivePanel(null);
+                editor.chain().focus().toggleTaskList().run();
+              }}
+              testId="editor-dock-checklist"
+            />
             <DockButton
               icon="add_reaction"
               label="Mood"
@@ -934,6 +1094,373 @@ export function EditorPage({
         </div>
       )}
 
+      {mode === 'edit' && editor && focusMode && (
+        <div
+          style={isKeyboardOpen ? { bottom: keyboardHeight + 8 } : undefined}
+          className="fixed right-4 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => setFocusMode(false)}
+            aria-label="Keluar dari Mode Fokus"
+            title="Keluar Mode Fokus"
+            data-testid="editor-exit-focus-button"
+            className="glass h-10 px-3.5 rounded-full shadow-[var(--elevation-card)] inline-flex items-center gap-1.5 text-[12px] font-bold text-on-surface"
+          >
+            <MaterialIcon name="fullscreen_exit" className="text-[18px] text-primary" />
+            <span>Fokus</span>
+          </button>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => void handleManualSave()}
+            aria-label="Simpan catatan"
+            data-testid="editor-save-button"
+            className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 disabled:opacity-60 ${
+              isDirty || !hasSavedRecord
+                ? 'bg-[var(--accent-coral)] text-white shadow-[var(--elevation-card)]'
+                : 'bg-primary text-on-primary shadow-[var(--elevation-fab)]'
+            }`}
+          >
+            <MaterialIcon
+              name={isSaving ? 'sync' : 'save'}
+              className={`text-[19px] ${isSaving ? 'animate-spin' : ''}`}
+            />
+          </button>
+        </div>
+      )}
+
+      {mode === 'edit' && editor && activePanel === 'teks' && (() => {
+        const currentAlign = editor.isActive({ textAlign: 'center' })
+          ? 'center'
+          : editor.isActive({ textAlign: 'right' })
+            ? 'right'
+            : 'left';
+        const nextAlign = currentAlign === 'left' ? 'center' : currentAlign === 'center' ? 'right' : 'left';
+        const alignIcon =
+          currentAlign === 'center'
+            ? 'format_align_center'
+            : currentAlign === 'right'
+              ? 'format_align_right'
+              : 'format_align_left';
+        const alignLabel =
+          currentAlign === 'center'
+            ? 'Perataan: Tengah (ketuk untuk ubah)'
+            : currentAlign === 'right'
+              ? 'Perataan: Kanan (ketuk untuk ubah)'
+              : 'Perataan: Kiri (ketuk untuk ubah)';
+
+        const currentList = editor.isActive('bulletList')
+          ? 'bullet'
+          : editor.isActive('orderedList')
+            ? 'ordered'
+            : 'none';
+
+        const currentSize = editor.getAttributes('textSize').size as string | undefined;
+        const activeSizeIndex = Math.max(
+          0,
+          TEXT_SIZE_OPTIONS.findIndex((sz) => sz.id === (currentSize ?? null))
+        );
+        const activeSizeObj = TEXT_SIZE_OPTIONS[activeSizeIndex];
+        const nextSizeObj = TEXT_SIZE_OPTIONS[(activeSizeIndex + 1) % TEXT_SIZE_OPTIONS.length];
+        const activeTextColor = (editor.getAttributes('textColor').color as string | undefined) ?? null;
+        const activeHighlightColor = (editor.getAttributes('textHighlight').color as string | undefined) ?? null;
+        const isCustomTextColor = Boolean(
+          activeTextColor && !TEXT_COLOR_OPTIONS.some((opt) => opt.color?.toLowerCase() === activeTextColor.toLowerCase())
+        );
+        const isCustomHighlightColor = Boolean(
+          activeHighlightColor &&
+            !HIGHLIGHT_COLOR_OPTIONS.some((opt) => opt.color?.toLowerCase() === activeHighlightColor.toLowerCase())
+        );
+
+        const closeTextSheet = () => {
+          setActivePanel(null);
+        };
+
+        return (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-scrim/25 transition-opacity"
+              onClick={closeTextSheet}
+              aria-hidden="true"
+            />
+            <section
+              role="dialog"
+              aria-modal="false"
+              aria-label="Pengaturan gaya teks"
+              data-testid="editor-panel-teks"
+              style={isKeyboardOpen ? { bottom: keyboardHeight } : undefined}
+              className="fixed inset-x-0 bottom-0 z-40 rounded-t-[28px] bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-dialog)] border-t border-[var(--md-outline-variant)] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[75dvh] overflow-y-auto overscroll-contain animate-panel-pop"
+            >
+              <div className="w-full max-w-[640px] mx-auto space-y-2.5">
+                {/* Header Bottom Sheet */}
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+                  <span className="text-[11px] font-bold text-on-surface-variant tabular-nums">
+                    {lengthInfo.length.toLocaleString('id-ID')} kar
+                  </span>
+                  <h2 className="text-[15px] font-extrabold text-on-surface text-center">Font</h2>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={closeTextSheet}
+                      aria-label="Tutup panel teks"
+                      data-testid="editor-text-sheet-close"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] transition-colors"
+                    >
+                      <MaterialIcon name="check" className="text-[20px]" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Baris 1: Gaya Teks (B I U S), Perataan Cycle, Daftar Cycle, & Ukuran Teks Cycle */}
+                <div className="bg-[var(--sketch-soft)] rounded-2xl px-2 py-1.5 flex items-center justify-between gap-1">
+                  <div className="flex items-center gap-0.5">
+                    <ToolbarButton
+                      icon="format_bold"
+                      label="Tebal"
+                      compact
+                      active={editor.isActive('bold')}
+                      onClick={() => editor.chain().focus().toggleBold().run()}
+                    />
+                    <ToolbarButton
+                      icon="format_italic"
+                      label="Miring"
+                      compact
+                      active={editor.isActive('italic')}
+                      onClick={() => editor.chain().focus().toggleItalic().run()}
+                    />
+                    <ToolbarButton
+                      icon="format_underlined"
+                      label="Garis bawah"
+                      compact
+                      active={editor.isActive('underline')}
+                      onClick={() => editor.chain().focus().toggleUnderline().run()}
+                    />
+                    <ToolbarButton
+                      icon="strikethrough_s"
+                      label="Coret"
+                      compact
+                      active={editor.isActive('strike')}
+                      onClick={() => editor.chain().focus().toggleStrike().run()}
+                    />
+                  </div>
+
+                  <span className="w-px h-5 bg-[var(--md-outline-variant)] shrink-0" aria-hidden="true" />
+
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => editor.chain().focus().setTextAlign(nextAlign).run()}
+                      title={alignLabel}
+                      aria-label={alignLabel}
+                      data-testid="editor-align-cycle-button"
+                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                        currentAlign !== 'left'
+                          ? 'bg-primary-container text-primary'
+                          : 'text-on-surface hover:bg-black/5 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <MaterialIcon name={alignIcon} className="text-[19px]" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (currentList === 'none') editor.chain().focus().toggleBulletList().run();
+                        else if (currentList === 'bullet') editor.chain().focus().toggleOrderedList().run();
+                        else editor.chain().focus().toggleOrderedList().run();
+                      }}
+                      title="Ubah gaya daftar (Poin / Angka / Normal)"
+                      aria-label="Ubah gaya daftar"
+                      data-testid="editor-list-cycle-button"
+                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                        currentList !== 'none'
+                          ? 'bg-primary-container text-primary'
+                          : 'text-on-surface hover:bg-black/5 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <MaterialIcon
+                        name={currentList === 'ordered' ? 'format_list_numbered' : 'format_list_bulleted'}
+                        className="text-[19px]"
+                      />
+                    </button>
+                  </div>
+
+                  <span className="w-px h-5 bg-[var(--md-outline-variant)] shrink-0" aria-hidden="true" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (nextSizeObj.id) {
+                        editor.chain().focus().setTextSize(nextSizeObj.id).run();
+                      } else {
+                        editor.chain().focus().unsetTextSize().run();
+                      }
+                    }}
+                    title={`${activeSizeObj.title} (ketuk untuk ubah)`}
+                    aria-label={`${activeSizeObj.title} (ketuk untuk ubah)`}
+                    data-testid="editor-size-cycle-button"
+                    className={`h-8 px-2.5 rounded-full text-[12px] font-bold inline-flex items-center gap-1 shrink-0 transition-colors ${
+                      activeSizeObj.id !== null
+                        ? 'bg-primary-container text-primary'
+                        : 'bg-[var(--sketch-paper)] text-on-surface shadow-sm hover:bg-primary-container/30'
+                    }`}
+                  >
+                    <MaterialIcon name="format_size" className="text-[16px]" />
+                    <span>{activeSizeObj.code}</span>
+                  </button>
+                </div>
+
+                {/* Baris 2: Sorot / Highlight Warna */}
+                <div
+                  className="bg-[var(--sketch-soft)] rounded-2xl px-2.5 py-2 flex items-center gap-2"
+                  role="group"
+                  aria-label="Warna sorotan highlight"
+                >
+                  <span
+                    className="w-7 h-7 rounded-lg bg-[var(--accent-yellow-soft)] text-on-surface text-[13px] font-extrabold inline-flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    A
+                  </span>
+                  <span className="w-px h-5 bg-[var(--md-outline-variant)] shrink-0" aria-hidden="true" />
+                  <div className="flex-1 flex items-center justify-between gap-1.5">
+                    {HIGHLIGHT_COLOR_OPTIONS.map((opt) => {
+                      const active =
+                        opt.color === null
+                          ? !activeHighlightColor
+                          : activeHighlightColor?.toLowerCase() === opt.color.toLowerCase();
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          title={opt.label}
+                          aria-label={opt.label}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (opt.color) editor.chain().focus().setTextHighlight(opt.color).run();
+                            else editor.chain().focus().unsetTextHighlight().run();
+                          }}
+                          style={opt.color ? { backgroundColor: opt.color } : undefined}
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform shrink-0 ${
+                            opt.color === null
+                              ? 'bg-[var(--sketch-paper)] border border-[var(--md-outline-variant)] text-on-surface-variant'
+                              : 'border border-black/10'
+                          } ${active ? 'ring-2 ring-primary ring-offset-2 scale-105' : 'hover:scale-105'}`}
+                        >
+                          {opt.color === null && <MaterialIcon name="block" className="text-[14px]" />}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setColorPickerMode('highlight')}
+                      title="Pilih warna sorot lengkap"
+                      aria-label="Pilih warna sorot lengkap"
+                      data-testid="editor-highlight-wheel-button"
+                      style={{
+                        background:
+                          'conic-gradient(from 0deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93, #ff595e)',
+                      }}
+                      className={`w-7 h-7 rounded-full shrink-0 border border-black/10 transition-transform ${
+                        isCustomHighlightColor ? 'ring-2 ring-primary ring-offset-2 scale-105' : 'hover:scale-105'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Baris 3: Warna Teks */}
+                <div
+                  className="bg-[var(--sketch-soft)] rounded-2xl px-2.5 py-2 flex items-center gap-2"
+                  role="group"
+                  aria-label="Warna teks"
+                >
+                  <span
+                    className="w-7 h-7 inline-flex items-center justify-center shrink-0 text-on-surface"
+                    aria-hidden="true"
+                  >
+                    <MaterialIcon name="format_color_text" className="text-[19px]" />
+                  </span>
+                  <span className="w-px h-5 bg-[var(--md-outline-variant)] shrink-0" aria-hidden="true" />
+                  <div className="flex-1 flex items-center justify-between gap-1.5">
+                    {TEXT_COLOR_OPTIONS.map((opt) => {
+                      const active =
+                        opt.color === null
+                          ? !activeTextColor
+                          : activeTextColor?.toLowerCase() === opt.color.toLowerCase();
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          title={opt.label}
+                          aria-label={opt.label}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (opt.color) editor.chain().focus().setTextColor(opt.color).run();
+                            else editor.chain().focus().unsetTextColor().run();
+                          }}
+                          style={opt.color ? { backgroundColor: opt.color } : undefined}
+                          className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform shrink-0 ${
+                            opt.color === null
+                              ? 'bg-[var(--sketch-paper)] border border-[var(--md-outline-variant)] text-on-surface-variant'
+                              : 'border border-black/10'
+                          } ${active ? 'ring-2 ring-primary ring-offset-2 scale-105' : 'hover:scale-105'}`}
+                        >
+                          {opt.color === null && <MaterialIcon name="format_color_reset" className="text-[14px]" />}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setColorPickerMode('text')}
+                      title="Pilih warna teks lengkap"
+                      aria-label="Pilih warna teks lengkap"
+                      data-testid="editor-textcolor-wheel-button"
+                      style={{
+                        background:
+                          'conic-gradient(from 0deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93, #ff595e)',
+                      }}
+                      className={`w-7 h-7 rounded-full shrink-0 border border-black/10 transition-transform ${
+                        isCustomTextColor ? 'ring-2 ring-primary ring-offset-2 scale-105' : 'hover:scale-105'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Baris 4: Pilihan Jenis Font Ringkas (Grid 3 Kolom) */}
+                <div className="grid grid-cols-3 gap-2 pt-0.5" role="group" aria-label="Pilihan font catatan">
+                  {FONT_OPTIONS.map((opt) => {
+                    const active = font === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setFont(opt.id);
+                          handleFieldChange('font', opt.id);
+                        }}
+                        aria-pressed={active}
+                        aria-label={`Font ${opt.label}`}
+                        data-testid={`editor-font-${opt.id.toLowerCase()}-button`}
+                        className={`h-11 rounded-2xl flex items-center justify-center px-3 transition-all ${
+                          active
+                            ? 'border-2 border-primary bg-primary-container/35 text-primary font-bold shadow-sm'
+                            : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface hover:border-[var(--md-outline-variant)]'
+                        }`}
+                      >
+                        <span className={`text-[15px] leading-none truncate ${opt.previewClass}`}>
+                          {opt.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          </>
+        );
+      })()}
+
       <KoleksiDialog
         open={koleksiDialog.open}
         koleksi={koleksiDialog.koleksi}
@@ -945,6 +1472,27 @@ export function EditorPage({
             handleFieldChange('koleksiId', saved.id);
           }
         }}
+      />
+
+      <TextColorPickerDialog
+        open={colorPickerMode !== 'closed'}
+        mode={colorPickerMode === 'highlight' ? 'highlight' : 'text'}
+        activeColor={
+          colorPickerMode === 'highlight'
+            ? ((editor?.getAttributes('textHighlight').color as string | undefined) ?? null)
+            : ((editor?.getAttributes('textColor').color as string | undefined) ?? null)
+        }
+        onSelectColor={(color) => {
+          if (!editor) return;
+          if (colorPickerMode === 'highlight') {
+            if (color) editor.chain().focus().setTextHighlight(color).run();
+            else editor.chain().focus().unsetTextHighlight().run();
+          } else {
+            if (color) editor.chain().focus().setTextColor(color).run();
+            else editor.chain().focus().unsetTextColor().run();
+          }
+        }}
+        onClose={() => setColorPickerMode('closed')}
       />
 
       {showUnsavedDialog && (
@@ -1019,13 +1567,19 @@ function DockButton({ icon, label, active, onClick, testId, badge = 0, stickerMo
       onClick={onClick}
       aria-expanded={active}
       aria-label={label}
+      title={label}
       data-testid={testId}
-      className={`relative h-11 tablet:h-12 rounded-full flex items-center justify-center gap-1.5 shrink-0 transition-[background-color,padding,color] duration-300 ease-emphasized ${
-        active ? 'bg-primary text-on-primary px-3.5 tablet:px-4' : 'w-11 tablet:w-12 text-on-surface-variant hover:bg-[var(--sketch-soft)]'
+      className={`relative w-11 h-11 tablet:w-12 tablet:h-12 rounded-full flex items-center justify-center shrink-0 transition-colors duration-200 ${
+        active
+          ? 'bg-primary text-on-primary shadow-sm'
+          : 'text-on-surface-variant hover:bg-[var(--sketch-soft)]'
       }`}
     >
-      {stickerMood && !active ? <MoodSticker mood={stickerMood} className="w-7 h-7" /> : <MaterialIcon name={icon} filled={active} />}
-      {active && <span className="text-[13px] tablet:text-[14px] font-bold whitespace-nowrap">{label}</span>}
+      {stickerMood && !active ? (
+        <MoodSticker mood={stickerMood} className="w-7 h-7" />
+      ) : (
+        <MaterialIcon name={icon} filled={active} />
+      )}
       {dotColor && !active && (
         <span
           className="absolute top-1.5 right-1.5 w-3 h-3 rounded-full ring-2 ring-[var(--sketch-paper)]"
@@ -1049,6 +1603,7 @@ interface ToolbarButtonProps {
   onClick: () => void;
   disabled?: boolean;
   pulse?: boolean;
+  compact?: boolean;
 }
 
 function ToolbarButton({
@@ -1058,6 +1613,7 @@ function ToolbarButton({
   onClick,
   disabled = false,
   pulse = false,
+  compact = false,
 }: ToolbarButtonProps) {
   return (
     <button
@@ -1068,7 +1624,7 @@ function ToolbarButton({
       aria-pressed={active}
       title={label}
       data-testid={`editor-toolbar-${icon}`}
-      className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 disabled:opacity-45 transition-colors ${
+      className={`${compact ? 'w-9 h-9' : 'w-11 h-11'} rounded-full flex items-center justify-center shrink-0 disabled:opacity-45 transition-colors ${
         pulse
           ? 'bg-primary text-on-primary animate-pulse motion-reduce:animate-none'
           : active
@@ -1076,7 +1632,7 @@ function ToolbarButton({
             : 'text-on-surface hover:bg-[var(--sketch-soft)]'
       }`}
     >
-      <MaterialIcon name={icon} />
+      <MaterialIcon name={icon} className={compact ? 'text-[19px]' : undefined} />
     </button>
   );
 }

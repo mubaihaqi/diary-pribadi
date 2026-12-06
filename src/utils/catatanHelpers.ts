@@ -12,6 +12,10 @@ const ALLOWED_TAGS = [
   'b',
   'em',
   'i',
+  'u',
+  's',
+  'del',
+  'mark',
   'ul',
   'ol',
   'li',
@@ -22,7 +26,36 @@ const ALLOWED_TAGS = [
   'span',
 ];
 
-const ALLOWED_ATTR = ['style', 'data-indent'];
+const ALLOWED_ATTR = ['style', 'data-indent', 'data-type', 'data-checked'];
+
+const SAFE_COLOR_RE =
+  /^(?:#[0-9a-f]{3}|#[0-9a-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i;
+
+function sanitizeSafeInlineStyle(rawStyle: string): string {
+  const safeParts: string[] = [];
+  for (const decl of rawStyle.split(';')) {
+    const colonIdx = decl.indexOf(':');
+    if (colonIdx <= 0) continue;
+    const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+    const val = decl.slice(colonIdx + 1).trim();
+    if (!val) continue;
+
+    if (prop === 'text-align' && /^(left|center|right|justify)$/i.test(val)) {
+      safeParts.push(`text-align: ${val.toLowerCase()}`);
+    } else if ((prop === 'color' || prop === 'background-color') && SAFE_COLOR_RE.test(val)) {
+      safeParts.push(`${prop}: ${val}`);
+    } else if (prop === 'font-size') {
+      const sizeMatch = val.match(/^(\d+(?:\.\d+)?)px$/i);
+      if (sizeMatch) {
+        const num = Number.parseFloat(sizeMatch[1]);
+        if (Number.isFinite(num) && num >= 12 && num <= 28) {
+          safeParts.push(`font-size: ${num}px`);
+        }
+      }
+    }
+  }
+  return safeParts.join('; ');
+}
 
 let purifyHookInstalled = false;
 
@@ -32,8 +65,7 @@ function ensurePurifyHook(): void {
 
   DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
     if (data.attrName === 'style') {
-      const match = data.attrValue.match(/text-align\s*:\s*(left|center|right|justify)/i);
-      data.attrValue = match ? `text-align: ${match[1].toLowerCase()}` : '';
+      data.attrValue = sanitizeSafeInlineStyle(data.attrValue);
       if (!data.attrValue) {
         data.keepAttr = false;
       }
@@ -43,6 +75,14 @@ function ensurePurifyHook(): void {
         data.keepAttr = false;
       } else {
         data.attrValue = String(num);
+      }
+    } else if (data.attrName === 'data-type') {
+      if (data.attrValue !== 'taskList' && data.attrValue !== 'taskItem') {
+        data.keepAttr = false;
+      }
+    } else if (data.attrName === 'data-checked') {
+      if (data.attrValue !== 'true' && data.attrValue !== 'false') {
+        data.keepAttr = false;
       }
     }
   });
@@ -63,6 +103,7 @@ export function extractPlainText(html: string): string {
   if (!clean) return '';
 
   const withBreaks = clean
+    .replace(/<\/p>\s*<\/li>/gi, '</li>')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|li|blockquote|h1|h2|h3)>/gi, '\n');
 

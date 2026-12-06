@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MediaRecord } from '../db/database';
 import {
   addLocalMedia,
@@ -225,9 +226,13 @@ export function AttachmentSection({
         )}
       </div>
 
-      {/* Tombol tambah lampiran (khusus Mode Edit) */}
+      {/* Tombol tambah lampiran (khusus Mode Edit) — 1 baris ikon saja */}
       {mode === 'edit' && (
-        <div className="flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-label="Tambah lampiran catatan"
+          className="flex items-center justify-around gap-2"
+        >
           <input
             ref={galleryInputRef}
             type="file"
@@ -265,45 +270,56 @@ export function AttachmentSection({
             type="button"
             disabled={isProcessing}
             onClick={() => galleryInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            aria-label="Pilih foto dari Galeri"
+            title="Galeri"
+            data-testid="attachment-gallery-button"
+            className="w-11 h-11 rounded-full bg-[var(--sketch-soft)] text-on-surface flex items-center justify-center shrink-0 hover:bg-primary-container/60 m3-state disabled:opacity-45"
           >
-            <MaterialIcon name="photo_library" className="text-[18px] text-cat-lihat" />
-            <span>Galeri</span>
+            <MaterialIcon name="photo_library" className="text-[20px] text-cat-lihat" />
           </button>
 
           <button
             type="button"
             disabled={isProcessing}
             onClick={() => cameraInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            aria-label="Ambil foto dengan Kamera"
+            title="Kamera"
+            data-testid="attachment-camera-button"
+            className="w-11 h-11 rounded-full bg-[var(--sketch-soft)] text-on-surface flex items-center justify-center shrink-0 hover:bg-primary-container/60 m3-state disabled:opacity-45"
           >
-            <MaterialIcon name="photo_camera" className="text-[18px] text-cat-tulis" />
-            <span>Kamera</span>
+            <MaterialIcon name="photo_camera" className="text-[20px] text-cat-tulis" />
           </button>
 
           <button
             type="button"
             disabled={isProcessing || disableAudioRecorder}
             onClick={() => updateRecorderOpen(true)}
+            aria-label={
+              disableAudioRecorder
+                ? 'Hentikan dikte suara terlebih dahulu untuk merekam lampiran audio'
+                : 'Rekam suara'
+            }
             title={
               disableAudioRecorder
                 ? 'Hentikan dikte suara terlebih dahulu untuk merekam lampiran audio'
                 : 'Rekam suara'
             }
-            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            data-testid="attachment-record-audio-button"
+            className="w-11 h-11 rounded-full bg-[var(--sketch-soft)] text-on-surface flex items-center justify-center shrink-0 hover:bg-primary-container/60 m3-state disabled:opacity-45"
           >
-            <MaterialIcon name="mic" className="text-[18px] text-cat-dengar" />
-            <span>{disableAudioRecorder ? 'Dikte aktif' : 'Rekam suara'}</span>
+            <MaterialIcon name="mic" className="text-[20px] text-cat-dengar" />
           </button>
 
           <button
             type="button"
             disabled={isProcessing}
             onClick={() => audioInputRef.current?.click()}
-            className="h-11 px-4 rounded-full bg-surface-container text-on-surface m3-label-large inline-flex items-center gap-2 m3-state disabled:opacity-45"
+            aria-label="Pilih berkas audio"
+            title="File audio"
+            data-testid="attachment-file-audio-button"
+            className="w-11 h-11 rounded-full bg-[var(--sketch-soft)] text-on-surface flex items-center justify-center shrink-0 hover:bg-primary-container/60 m3-state disabled:opacity-45"
           >
-            <MaterialIcon name="audio_file" className="text-[18px] text-cat-makan" />
-            <span>File audio</span>
+            <MaterialIcon name="audio_file" className="text-[20px] text-cat-makan" />
           </button>
         </div>
       )}
@@ -502,31 +518,34 @@ export function AttachmentSection({
       />
 
       {/* Lightbox pratinjau foto layar penuh */}
-      {lightboxImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Pratinjau foto"
-        >
-          <div className="w-full max-w-3xl flex items-center justify-between pb-3">
-            <span className="m3-body-medium text-white truncate">{lightboxImage.name}</span>
-            <button
-              type="button"
-              onClick={() => setLightboxImage(null)}
-              aria-label="Tutup pratinjau foto"
-              className="w-12 h-12 rounded-full bg-[var(--sketch-paper)]/15 text-white flex items-center justify-center m3-state"
-            >
-              <MaterialIcon name="close" />
-            </button>
-          </div>
-          <img
-            src={lightboxImage.url}
-            alt={lightboxImage.name}
-            className="max-h-[80dvh] max-w-full rounded-md object-contain"
-          />
-        </div>
-      )}
+      {lightboxImage &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pratinjau foto"
+          >
+            <div className="w-full max-w-3xl flex items-center justify-between pb-3">
+              <span className="m3-body-medium text-white truncate">{lightboxImage.name}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                aria-label="Tutup pratinjau foto"
+                className="w-12 h-12 rounded-full bg-[var(--sketch-paper)]/15 text-white flex items-center justify-center m3-state"
+              >
+                <MaterialIcon name="close" />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.name}
+              className="max-h-[80dvh] max-w-full rounded-md object-contain"
+            />
+          </div>,
+          document.body
+        )}
     </section>
   );
 }

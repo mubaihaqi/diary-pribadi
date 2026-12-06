@@ -48,6 +48,35 @@ describe('Sanitasi HTML & ekstraksi teksPolos', () => {
     expect(plain).toBe('Halo dunia\nKedua');
   });
 
+  it('mempertahankan garis bawah, coret, sorotan, warna teks, dan ukuran font yang aman', () => {
+    const rich =
+      '<p><u>Garis</u> <s>Coret</s> <mark style="background-color: #f9ebad">Sorot</mark> <span style="color: #49b0ac; font-size: 20px; position: fixed">Berwarna</span></p>';
+    const clean = sanitizeCatatanHtml(rich);
+
+    expect(clean).toContain('<u>Garis</u>');
+    expect(clean).toContain('<s>Coret</s>');
+    expect(clean).toContain('<mark style="background-color: #f9ebad">Sorot</mark>');
+    expect(clean).toContain('color: #49b0ac');
+    expect(clean).toContain('font-size: 20px');
+    expect(clean).not.toContain('position');
+  });
+
+  it('mempertahankan struktur checklist interaktif dan mengekstrak teks item secara bersih', () => {
+    const checklistHtml =
+      '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Belanja bulanan</p></li><li data-type="taskItem" data-checked="true"><p>Kerjain tugas</p></li></ul><div data-type="evil" data-checked="yes">Aman</div>';
+    const clean = sanitizeCatatanHtml(checklistHtml);
+
+    expect(clean).toContain('data-type="taskList"');
+    expect(clean).toContain('data-type="taskItem"');
+    expect(clean).toContain('data-checked="false"');
+    expect(clean).toContain('data-checked="true"');
+    expect(clean).not.toContain('data-type="evil"');
+    expect(clean).not.toContain('data-checked="yes"');
+
+    const plain = extractPlainText(clean);
+    expect(plain).toBe('Belanja bulanan\nKerjain tugas\nAman');
+  });
+
   it('memberi status aman, mendekati, dan melebihi batas 50.000 karakter', () => {
     expect(evaluateNoteLength('abc').status).toBe('aman');
     expect(evaluateNoteLength('a'.repeat(WARN_NOTE_TEXT_LENGTH)).status).toBe('mendekati');
