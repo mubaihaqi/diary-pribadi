@@ -60,6 +60,10 @@ export function getActiveAccessToken(): string | null {
   return memoryAccessToken;
 }
 
+export function getActiveAccessTokenExpiresAt(): number {
+  return memoryAccessToken ? memoryTokenExpiresAt : 0;
+}
+
 export function hasActiveCalendarScope(): boolean {
   return Boolean(getActiveAccessToken()) && memoryTokenScopes.includes(GOOGLE_CALENDAR_READONLY_SCOPE);
 }
@@ -240,4 +244,54 @@ export async function requestGoogleAccessToken(options?: {
 
     client.requestAccessToken({ prompt: options?.prompt ?? 'select_account' });
   });
+}
+
+let inFlightSilentRefresh: Promise<string | null> | null = null;
+
+/**
+ * Mencoba memperbarui access token Google secara senyap di latar belakang (`prompt: ''`).
+ * Mengembalikan `null` bila offline, diblokir browser, atau sesi memerlukan login ulang interaktif.
+ */
+export async function trySilentGoogleTokenRefresh(
+  loginHint?: string,
+  timeoutMs = 6_000,
+): Promise<string | null> {
+  const existing = getActiveAccessToken();
+  if (existing) return existing;
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+  if (!getConfiguredGoogleClientId()) return null;
+
+  if (inFlightSilentRefresh) {
+    return inFlightSilentRefresh;
+  }
+
+  inFlightSilentRefresh = (async () => {
+    let timerId: number | null = null;
+    try {
+      const tokenPromise = requestGoogleAccessToken({
+        prompt: '',
+        loginHint: loginHint || undefined,
+      }).catch(() => null);
+
+      const timeoutPromise = new Promise<null>((resolve) => {
+        if (typeof window !== 'undefined') {
+          timerId = window.setTimeout(() => resolve(null), timeoutMs);
+        } else {
+          resolve(null);
+        }
+      });
+
+      return await Promise.race([tokenPromise, timeoutPromise]);
+    } catch {
+      return null;
+    } finally {
+      if (timerId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+      }
+      inFlightSilentRefresh = null;
+    }
+  })();
+
+  return inFlightSilentRefresh;
 }

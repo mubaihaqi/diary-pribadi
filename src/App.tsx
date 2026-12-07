@@ -25,6 +25,7 @@ export function App() {
   const activeScreen = useAppStore((s) => s.activeScreen);
   const themeMode = useAppStore((s) => s.themeMode);
   const palette = useAppStore((s) => s.palette);
+  const customPalette = useAppStore((s) => s.customPalette);
   const uiScale = useAppStore((s) => s.uiScale);
   const syncDialogOpen = useAppStore((s) => s.syncDialogOpen);
   const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
@@ -56,10 +57,14 @@ export function App() {
           typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
             ? window.getComputedStyle(document.documentElement).getPropertyValue('--md-surface').trim()
             : '';
-        themeMeta.setAttribute(
-          'content',
-          computedSurface || PALETTE_SURFACE_COLORS[palette][effectiveTheme],
-        );
+        if (palette === 'custom') {
+          if (computedSurface) themeMeta.setAttribute('content', computedSurface);
+        } else {
+          themeMeta.setAttribute(
+            'content',
+            computedSurface || PALETTE_SURFACE_COLORS[palette][effectiveTheme],
+          );
+        }
       }
     };
 
@@ -72,7 +77,7 @@ export function App() {
     const onChange = () => applyTheme();
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
-  }, [themeMode, palette]);
+  }, [themeMode, palette, customPalette]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-ui-scale', uiScale);

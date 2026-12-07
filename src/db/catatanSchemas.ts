@@ -1,7 +1,16 @@
 import { z } from 'zod';
 
 export const KategoriSchema = z.enum(['Lihat', 'Dengar', 'Tulis', 'Makan']);
-export const FontCatatanSchema = z.enum(['Sans', 'Serif', 'Script']);
+export const FontCatatanSchema = z.enum([
+  'Sans',
+  'Serif',
+  'Script',
+  'Rounded',
+  'Typewriter',
+  'Hand',
+  'Lexend',
+  'Book',
+]);
 export const MoodCatatanSchema = z.enum(['Senang', 'Tenang', 'Semangat', 'Lelah', 'Sedih', 'Marah']);
 export const WarnaCatatanSchema = z.enum(['putih', 'mint', 'kuning', 'pink', 'biru', 'teal', 'coral', 'lavender']);
 export const TemaLatarSchema = z.enum(['putih', 'warm', 'abu']);

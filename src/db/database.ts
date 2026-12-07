@@ -1,7 +1,33 @@
 import Dexie, { type Table } from 'dexie';
 
 export type KategoriCatatan = 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
-export type FontCatatan = 'Sans' | 'Serif' | 'Script';
+export type FontCatatan =
+  | 'Sans'
+  | 'Serif'
+  | 'Script'
+  | 'Rounded'
+  | 'Typewriter'
+  | 'Hand'
+  | 'Lexend'
+  | 'Book';
+
+export const FONT_CLASS_MAP: Record<FontCatatan, string> = {
+  Sans: 'font-sans',
+  Serif: 'font-serif',
+  Script: 'font-script',
+  Rounded: 'font-rounded',
+  Typewriter: 'font-typewriter',
+  Hand: 'font-hand',
+  Lexend: 'font-lexend',
+  Book: 'font-book',
+};
+
+export function getFontClass(font: FontCatatan | string | null | undefined): string {
+  if (font && font in FONT_CLASS_MAP) {
+    return FONT_CLASS_MAP[font as FontCatatan];
+  }
+  return 'font-sans';
+}
 export type MoodCatatan = 'Senang' | 'Tenang' | 'Semangat' | 'Lelah' | 'Sedih' | 'Marah';
 export type WarnaCatatan = 'putih' | 'mint' | 'kuning' | 'pink' | 'biru' | 'teal' | 'coral' | 'lavender';
 export type TemaLatarCatatan = 'putih' | 'warm' | 'abu';

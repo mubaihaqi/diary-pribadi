@@ -1,13 +1,37 @@
 import { MoodInsightsCard } from '../components/MoodInsightsCard';
 import { WeeklyRecapButton } from '../components/WeeklyRecapButton';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore, type ThemePreference } from '../stores/useAppStore';
 import { AUTO_LOCK_OPTIONS, getAutoLockOption } from '../utils/pinLockPolicy';
 import { UI_SCALE_OPTIONS, getUiScaleOption } from '../utils/uiScale';
-import { PALETTE_OPTIONS } from '../utils/palette';
+import {
+  applyCustomPalette,
+  applyPaletteToDocument,
+  clearCustomPaletteStyle,
+  PALETTE_OPTIONS,
+  type PalettePreference,
+} from '../utils/palette';
+import {
+  buildCustomSeeds,
+  DEFAULT_CUSTOM_PALETTE,
+  type CustomPaletteInput,
+  type CustomPaletteTint,
+} from '../theme/customPalette';
+
+const TINT_OPTIONS: ReadonlyArray<{
+  id: CustomPaletteTint;
+  label: string;
+  swatchLight: string;
+  swatchDark: string;
+}> = [
+  { id: 'ikut', label: 'Ikut warna utama', swatchLight: '', swatchDark: '' },
+  { id: 'netral', label: 'Netral', swatchLight: '#F4F4F5', swatchDark: '#1C1C1E' },
+  { id: 'hangat', label: 'Hangat', swatchLight: '#FAF2E6', swatchDark: '#231D16' },
+  { id: 'dingin', label: 'Dingin', swatchLight: '#ECF3FC', swatchDark: '#141D2B' },
+];
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string; icon: string }> = [
   { id: 'light', label: 'Terang', icon: 'light_mode' },
@@ -33,15 +57,17 @@ export function ProfilPage() {
   const isOnline = useAppStore((s) => s.isOnline);
   const themeMode = useAppStore((s) => s.themeMode);
   const palette = useAppStore((s) => s.palette);
+  const customPalette = useAppStore((s) => s.customPalette);
   const uiScale = useAppStore((s) => s.uiScale);
 
   const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
   const disconnectGoogleAccount = useAppStore((s) => s.disconnectGoogleAccount);
-  const syncNow = useAppStore((s) => s.syncNow);
+  const refreshGoogleSessionAndSync = useAppStore((s) => s.refreshGoogleSessionAndSync);
   // Dinonaktifkan sementara bersama tombol Detail kartu Google Drive & Sheets
   // const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const setPalette = useAppStore((s) => s.setPalette);
+  const setCustomPalette = useAppStore((s) => s.setCustomPalette);
   const setUiScale = useAppStore((s) => s.setUiScale);
   const exportLocalBackup = useAppStore((s) => s.exportLocalBackup);
   const importLocalBackup = useAppStore((s) => s.importLocalBackup);
@@ -60,6 +86,9 @@ export function ProfilPage() {
   const [accountError, setAccountError] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [appearanceSheetOpen, setAppearanceSheetOpen] = useState(false);
+  const [customSheetOpen, setCustomSheetOpen] = useState(false);
+  const [draftCustom, setDraftCustom] = useState<CustomPaletteInput>(DEFAULT_CUSTOM_PALETTE);
+  const prevPaletteBeforeCustomRef = useRef<PalettePreference>('teal');
 
   // State Ekspor/Impor Cadangan JSON
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -78,13 +107,20 @@ export function ProfilPage() {
   const [pinBusy, setPinBusy] = useState(false);
   const { viewportHeight, keyboardHeight, isKeyboardOpen } = useVisualViewport();
 
-  const handleConnect = async () => {
+  const handleGoogleAuth = async (mode: 'connect' | 'refresh') => {
     setIsBusy(true);
     setAccountError(null);
     try {
-      await connectGoogleAccount();
+      if (mode === 'connect') await connectGoogleAccount();
+      else await refreshGoogleSessionAndSync();
     } catch (err) {
-      setAccountError(err instanceof Error ? err.message : 'Gagal masuk dengan Google.');
+      setAccountError(
+        err instanceof Error
+          ? err.message
+          : mode === 'connect'
+            ? 'Gagal masuk dengan Google.'
+            : 'Gagal memperbarui sesi Google.',
+      );
     } finally {
       setIsBusy(false);
     }
@@ -177,8 +213,84 @@ export function ProfilPage() {
       window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   const activeThemeOption = THEME_OPTIONS.find((opt) => opt.id === themeMode) ?? THEME_OPTIONS[0];
-  const activePaletteOption = PALETTE_OPTIONS.find((opt) => opt.id === palette) ?? PALETTE_OPTIONS[0];
-  const activePaletteDots = isDarkActive ? activePaletteOption.dotsDark : activePaletteOption.dotsLight;
+  const savedCustomSeeds = useMemo(
+    () => (customPalette ? buildCustomSeeds(customPalette) : null),
+    [customPalette],
+  );
+  const previewCustomResult = useMemo(() => buildCustomSeeds(draftCustom), [draftCustom]);
+  const savedCustomLightDots = savedCustomSeeds
+    ? [
+        savedCustomSeeds.light['--s-primary'],
+        savedCustomSeeds.light['--s-secondary'],
+        savedCustomSeeds.light['--s-highlight'],
+        savedCustomSeeds.light['--s-card'],
+      ]
+    : null;
+
+  const builtInPaletteOption =
+    PALETTE_OPTIONS.find((opt) => opt.id === palette) ?? PALETTE_OPTIONS[0];
+  const activePaletteLabel = palette === 'custom' ? 'Buatanku' : builtInPaletteOption.label;
+  const activePaletteDots: readonly string[] =
+    palette === 'custom'
+      ? savedCustomSeeds
+        ? (() => {
+            const s = isDarkActive ? savedCustomSeeds.dark : savedCustomSeeds.light;
+            return [s['--s-primary'], s['--s-secondary'], s['--s-highlight'], s['--s-card']];
+          })()
+        : [DEFAULT_CUSTOM_PALETTE.primary, DEFAULT_CUSTOM_PALETTE.secondary, DEFAULT_CUSTOM_PALETTE.highlight, '#FFFFFF']
+      : isDarkActive
+        ? builtInPaletteOption.dotsDark
+        : builtInPaletteOption.dotsLight;
+
+  const syncThemeColorMeta = () => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (!themeMeta) return;
+    const surface = window
+      .getComputedStyle(document.documentElement)
+      .getPropertyValue('--md-surface')
+      .trim();
+    if (surface) themeMeta.setAttribute('content', surface);
+  };
+
+  const openCustomPaletteSheet = () => {
+    prevPaletteBeforeCustomRef.current = palette;
+    const initial = customPalette ?? DEFAULT_CUSTOM_PALETTE;
+    setDraftCustom(initial);
+    setAppearanceSheetOpen(false);
+    setCustomSheetOpen(true);
+    applyCustomPalette(initial, { persist: false });
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.palette = 'custom';
+    }
+    syncThemeColorMeta();
+  };
+
+  const updateDraftCustom = (next: CustomPaletteInput) => {
+    setDraftCustom(next);
+    applyCustomPalette(next, { persist: false });
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.palette = 'custom';
+    }
+    syncThemeColorMeta();
+  };
+
+  const cancelCustomPaletteSheet = () => {
+    setCustomSheetOpen(false);
+    if (customPalette) {
+      applyCustomPalette(customPalette, { persist: false });
+    } else {
+      clearCustomPaletteStyle();
+    }
+    applyPaletteToDocument(prevPaletteBeforeCustomRef.current);
+    syncThemeColorMeta();
+  };
+
+  const saveCustomPaletteSheet = () => {
+    setCustomPalette(draftCustom);
+    setCustomSheetOpen(false);
+    syncThemeColorMeta();
+  };
 
   const totalLocalNotes = catatanList.length + arsipList.length + sampahList.length;
 
@@ -187,16 +299,31 @@ export function ProfilPage() {
       {/* Kartu identitas pengguna */}
       <section data-testid="profile-identity-card" className="soft-card w-full bg-[var(--accent-mint)] p-5 flex flex-col items-center text-center gap-3">
         <div className="flex flex-col items-center gap-3 min-w-0">
-          <div className="w-20 h-20 rounded-full bg-[var(--sketch-paper)] text-primary ring-4 ring-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center shrink-0 overflow-hidden">
-            {googlePhotoUrl ? (
-              <img
-                src={googlePhotoUrl}
-                alt="Foto profil"
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <MaterialIcon name="person" className="text-[32px]" />
+          <div className="relative">
+            <div className="w-20 h-20 rounded-full bg-[var(--sketch-paper)] text-primary ring-4 ring-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center shrink-0 overflow-hidden">
+              {googlePhotoUrl ? (
+                <img
+                  src={googlePhotoUrl}
+                  alt="Foto profil"
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <MaterialIcon name="person" className="text-[32px]" />
+              )}
+            </div>
+            {googleConnected && isOnline && syncStatus === 'perlu-login' && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleGoogleAuth('refresh')}
+                aria-label="Perbarui sesi Google"
+                title="Sesi Google berakhir · Ketuk untuk perbarui"
+                data-testid="profile-avatar-session-badge"
+                className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[var(--accent-coral)] text-white ring-2 ring-[var(--sketch-paper)] flex items-center justify-center shadow-sm active:scale-95 transition-transform disabled:opacity-60"
+              >
+                <MaterialIcon name={isBusy ? 'sync' : 'key_off'} className={`text-[15px] ${isBusy ? 'animate-spin' : ''}`} />
+              </button>
             )}
           </div>
           <div className="space-y-0.5 min-w-0">
@@ -235,8 +362,27 @@ export function ProfilPage() {
           <div className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-[var(--accent-mint)] text-primary flex items-center justify-center shrink-0">
-                  <MaterialIcon name="cloud_done" className="text-[20px]" />
+                <span
+                  className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                    googleConnected && isOnline && syncStatus === 'perlu-login'
+                      ? 'bg-[var(--accent-pink)] text-[var(--accent-coral)]'
+                      : 'bg-[var(--accent-mint)] text-primary'
+                  }`}
+                >
+                  <MaterialIcon
+                    name={
+                      !googleConnected
+                        ? 'cloud_done'
+                        : !isOnline
+                          ? 'cloud_off'
+                          : syncStatus === 'perlu-login'
+                            ? 'key_off'
+                            : syncStatus === 'menyinkron'
+                              ? 'sync'
+                              : 'cloud_done'
+                    }
+                    className={`text-[20px] ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
+                  />
                 </span>
                 <div className="min-w-0">
                   <p className="text-[15px] font-extrabold text-on-surface">Google Drive &amp; Sheets</p>
@@ -245,11 +391,30 @@ export function ProfilPage() {
                   </p>
                 </div>
               </div>
-              {spreadsheetId && (
-                <span className="text-[11px] font-bold text-primary bg-primary-container/60 px-2.5 py-0.5 rounded-full shrink-0">
-                  Aktif
+              {googleConnected && isOnline && syncStatus === 'perlu-login' ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void handleGoogleAuth('refresh')}
+                  data-testid="refresh-google-session-button"
+                  className="h-7 px-2.5 rounded-full bg-[var(--accent-pink)] text-[var(--accent-coral)] text-[11px] font-bold inline-flex items-center gap-1 shrink-0 m3-state disabled:opacity-45"
+                >
+                  <MaterialIcon name={isBusy ? 'sync' : 'refresh'} className={`text-[13px] ${isBusy ? 'animate-spin' : ''}`} />
+                  <span>{isBusy ? 'Memperbarui…' : 'Perbarui sesi'}</span>
+                </button>
+              ) : googleConnected && syncStatus === 'menyinkron' ? (
+                <span className="text-[11px] font-bold text-primary bg-primary-container/60 px-2.5 py-0.5 rounded-full shrink-0 inline-flex items-center gap-1">
+                  <span>Menyinkron…</span>
                 </span>
-              )}
+              ) : googleConnected && !isOnline ? (
+                <span className="text-[11px] font-bold text-on-surface-variant bg-[var(--sketch-soft)] px-2.5 py-0.5 rounded-full shrink-0">
+                  Offline
+                </span>
+              ) : spreadsheetId ? (
+                <span className="text-[11px] font-bold text-primary bg-primary-container/60 px-2.5 py-0.5 rounded-full shrink-0">
+                  Otomatis
+                </span>
+              ) : null}
             </div>
 
             {accountError && (
@@ -263,7 +428,7 @@ export function ProfilPage() {
                 <button
                   type="button"
                   disabled={isBusy || !isOnline}
-                  onClick={() => void handleConnect()}
+                  onClick={() => void handleGoogleAuth('connect')}
                   data-testid="profile-connect-google-button"
                   className="h-9 px-4 rounded-full bg-primary text-on-primary text-[13px] font-bold inline-flex items-center gap-1.5 m3-state disabled:opacity-45"
                 >
@@ -272,35 +437,7 @@ export function ProfilPage() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2 w-full">
-                <button
-                  type="button"
-                  disabled={syncStatus === 'menyinkron' || !isOnline}
-                  onClick={() => void syncNow({ manual: true })}
-                  title="Sinkronkan catatan sekarang"
-                  data-testid="profile-manual-sync-button"
-                  className="w-full h-9 px-2 rounded-full bg-primary text-on-primary text-[12px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap m3-state disabled:opacity-45"
-                >
-                  <MaterialIcon
-                    name="sync"
-                    className={`text-[15px] shrink-0 ${syncStatus === 'menyinkron' ? 'animate-spin' : ''}`}
-                  />
-                  <span className="truncate">{syncStatus === 'menyinkron' ? 'Menyinkron…' : 'Sinkronkan'}</span>
-                </button>
-
-                {/* Tombol Detail dinonaktifkan sementara agar baris aksi lebih ringkas
-                <button
-                  type="button"
-                  onClick={() => setSyncDialogOpen(true)}
-                  title={syncStatus === 'perlu-login' ? 'Perbarui sesi Google' : 'Detail sinkronisasi'}
-                  data-testid="profile-sync-button"
-                  className="h-8 px-2.5 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[11px] font-bold inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap m3-state"
-                >
-                  <MaterialIcon name="tune" className="text-[14px] text-primary" />
-                  <span>{syncStatus === 'perlu-login' ? 'Sesi' : 'Detail'}</span>
-                </button>
-                */}
-
+              <div className="grid grid-cols-2 gap-2 w-full">
                 <WeeklyRecapButton />
 
                 <button
@@ -407,7 +544,7 @@ export function ProfilPage() {
               <div className="min-w-0">
                 <p className="text-[15px] font-extrabold text-on-surface">Tampilan</p>
                 <p className="text-[12px] text-on-surface-variant truncate">
-                  {activeThemeOption.label} · {activePaletteOption.label}
+                  {activeThemeOption.label} · {activePaletteLabel}
                 </p>
               </div>
             </div>
@@ -999,6 +1136,222 @@ export function ProfilPage() {
                         </button>
                       );
                     })}
+
+                    {/* Kartu terakhir: + Buatanku */}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={palette === 'custom'}
+                      onClick={openCustomPaletteSheet}
+                      data-testid="profile-palette-custom-button"
+                      className={`min-h-[48px] rounded-[14px] p-2 flex flex-col items-center justify-start gap-2 transition-all m3-state ${
+                        palette === 'custom'
+                          ? 'border-2 border-[var(--md-primary)] bg-primary-container/25 text-on-surface font-bold shadow-sm'
+                          : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface hover:border-[var(--md-outline-variant)] font-semibold'
+                      }`}
+                    >
+                      {savedCustomLightDots ? (
+                        <span
+                          className="w-full h-12 rounded-[8px] border border-[var(--md-outline-variant)] bg-[var(--md-surface)] flex items-center justify-center gap-1 px-1"
+                          aria-hidden="true"
+                        >
+                          {savedCustomLightDots.map((hex, idx) => (
+                            <span
+                              key={idx}
+                              className="w-3.5 h-3.5 rounded-full border border-[var(--md-outline)] shrink-0"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </span>
+                      ) : (
+                        <span
+                          className="w-full h-12 rounded-[8px] border border-dashed border-[var(--md-outline)] flex items-center justify-center text-on-surface-variant"
+                          aria-hidden="true"
+                        >
+                          <MaterialIcon name="add" className="text-[20px]" />
+                        </span>
+                      )}
+                      <span className="text-[11px] leading-tight text-center">+ Buatanku</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </>,
+          document.body,
+        )}
+
+      {/* Bottom Sheet Palet Buatan Sendiri */}
+      {customSheetOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-50 bg-scrim/25 transition-opacity"
+              onClick={cancelCustomPaletteSheet}
+              aria-hidden="true"
+            />
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Buat palet warna sendiri"
+              data-testid="profile-custom-palette-sheet"
+              className="fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-dialog)] border-t border-[var(--md-outline-variant)] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[82dvh] overflow-y-auto overscroll-contain animate-panel-pop"
+            >
+              <div className="w-full max-w-[640px] mx-auto space-y-4">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+                  <span aria-hidden="true" />
+                  <h2 className="text-[15px] font-extrabold text-on-surface text-center">
+                    Palet Buatan Sendiri
+                  </h2>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={cancelCustomPaletteSheet}
+                      aria-label="Batal membuat palet"
+                      data-testid="profile-custom-palette-close"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] transition-colors"
+                    >
+                      <MaterialIcon name="close" className="text-[20px]" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3 Kartu Pemilih Warna Minimalis */}
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        key: 'primary' as const,
+                        label: 'Utama',
+                        aria: 'Warna Utama',
+                        testId: 'custom-palette-primary-input',
+                        value: draftCustom.primary,
+                      },
+                      {
+                        key: 'secondary' as const,
+                        label: 'Pendamping',
+                        aria: 'Warna Pendamping',
+                        testId: 'custom-palette-secondary-input',
+                        value: draftCustom.secondary,
+                      },
+                      {
+                        key: 'highlight' as const,
+                        label: 'Sorot',
+                        aria: 'Warna Sorot',
+                        testId: 'custom-palette-highlight-input',
+                        value: draftCustom.highlight,
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <label
+                      key={item.key}
+                      className="relative min-h-[48px] rounded-2xl bg-[var(--sketch-soft)] p-2 flex flex-col items-center gap-1.5 cursor-pointer hover:ring-1 hover:ring-[var(--md-outline)] transition-all"
+                    >
+                      <input
+                        type="color"
+                        value={item.value}
+                        onChange={(e) =>
+                          updateDraftCustom({
+                            ...draftCustom,
+                            [item.key]: e.target.value.toUpperCase(),
+                          })
+                        }
+                        aria-label={item.aria}
+                        data-testid={item.testId}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      />
+                      <span
+                        className="w-full h-11 rounded-[8px] border border-black/10 shadow-inner"
+                        style={{ backgroundColor: item.value }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-[12px] font-bold text-on-surface leading-tight">
+                        {item.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                {/* Pilihan Latar */}
+                <div className="space-y-2">
+                  <p className="text-[12px] font-bold text-on-surface-variant px-0.5">Latar</p>
+                  <div
+                    role="radiogroup"
+                    aria-label="Pilih nuansa latar"
+                    className="grid grid-cols-2 gap-2"
+                  >
+                    {TINT_OPTIONS.map((opt) => {
+                      const active = draftCustom.tint === opt.id;
+                      const swatchBg =
+                        opt.id === 'ikut'
+                          ? `color-mix(in srgb, ${draftCustom.primary} ${isDarkActive ? '34%' : '26%'}, ${isDarkActive ? '#141416' : '#FFFFFF'})`
+                          : isDarkActive
+                            ? opt.swatchDark
+                            : opt.swatchLight;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => updateDraftCustom({ ...draftCustom, tint: opt.id })}
+                          data-testid={`custom-palette-tint-${opt.id}`}
+                          className={`min-h-[44px] px-3 py-2 rounded-xl text-[12px] inline-flex items-center gap-2 transition-all m3-state ${
+                            active
+                              ? 'border border-primary ring-1 ring-primary bg-[var(--sketch-paper)] text-on-surface font-bold shadow-sm'
+                              : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface hover:border-[var(--md-outline-variant)] font-semibold'
+                          }`}
+                        >
+                          <span
+                            className="w-4 h-4 rounded-full border border-[var(--md-outline)] shrink-0"
+                            style={{ backgroundColor: swatchBg }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {previewCustomResult.adjusted && (
+                  <p
+                    data-testid="custom-palette-adjusted-note"
+                    className="text-[12px] text-on-surface-variant flex items-center gap-1.5 px-0.5"
+                  >
+                    <MaterialIcon name="auto_fix_high" className="text-[15px] text-primary shrink-0" />
+                    <span>Warna disesuaikan agar teks tetap terbaca</span>
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--md-outline-variant)]/60">
+                  <button
+                    type="button"
+                    onClick={() => updateDraftCustom(DEFAULT_CUSTOM_PALETTE)}
+                    data-testid="custom-palette-reset-button"
+                    className="h-10 px-3 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-[var(--sketch-soft)] text-[12px] font-bold inline-flex items-center gap-1 transition-colors m3-state"
+                  >
+                    <MaterialIcon name="restart_alt" className="text-[16px]" />
+                    <span>Atur ulang</span>
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={cancelCustomPaletteSheet}
+                      data-testid="custom-palette-cancel-button"
+                      className="min-h-[44px] h-10 px-4 rounded-full bg-[var(--sketch-soft)] text-on-surface text-[13px] font-bold m3-state"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveCustomPaletteSheet}
+                      data-testid="custom-palette-save-button"
+                      className="min-h-[44px] h-10 px-5 rounded-full bg-primary text-on-primary text-[13px] font-bold shadow-sm m3-state"
+                    >
+                      Simpan
+                    </button>
                   </div>
                 </div>
               </div>

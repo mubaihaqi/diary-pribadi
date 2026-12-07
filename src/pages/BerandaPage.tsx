@@ -62,11 +62,8 @@ export function BerandaPage() {
   const [isBulkBusy, setIsBulkBusy] = useState(false);
 
   const googleConnected = useAppStore((s) => s.googleConnected);
-  const syncStatus = useAppStore((s) => s.syncStatus);
-  const outboxCount = useAppStore((s) => s.outboxCount);
   const isOnline = useAppStore((s) => s.isOnline);
   const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
-  const refreshGoogleSessionAndSync = useAppStore((s) => s.refreshGoogleSessionAndSync);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
   const [kutipan] = useState(() => pilihKutipanAcak());
@@ -129,11 +126,10 @@ export function BerandaPage() {
     }
   };
 
-  const handleGoogleAction = async (mode: 'connect' | 'refresh') => {
+  const handleGoogleConnect = async () => {
     setIsConnectingGoogle(true);
     try {
-      if (mode === 'connect') await connectGoogleAccount();
-      else await refreshGoogleSessionAndSync();
+      await connectGoogleAccount();
     } catch (err) {
       showSnackbar(err instanceof Error ? err.message : 'Gagal menghubungkan ke akun Google.');
     } finally {
@@ -148,25 +144,10 @@ export function BerandaPage() {
         body: 'Selaraskan catatan dan PIN 6 angka di HP dan tablet.',
         action: isConnectingGoogle ? 'Menghubungkan…' : 'Masuk dengan Google',
         actionIcon: 'login',
-        mode: 'connect' as const,
         testId: 'connect-google-button',
         disabled: isConnectingGoogle || !isOnline,
       }
-    : syncStatus === 'perlu-login' && isOnline
-      ? {
-          icon: 'key_off',
-          title: 'Sesi Google perlu diperbarui',
-          body:
-            outboxCount > 0
-              ? `${outboxCount} perubahan aman di antrean lokal. Perbarui sesi untuk sinkronisasi.`
-              : 'Masuk ulang singkat untuk menyinkronkan pembaruan perangkat lain.',
-          action: isConnectingGoogle ? 'Memproses…' : 'Perbarui sesi',
-          actionIcon: 'refresh',
-          mode: 'refresh' as const,
-          testId: 'refresh-google-session-button',
-          disabled: isConnectingGoogle,
-        }
-      : null;
+    : null;
 
   return (
     <div
@@ -227,7 +208,7 @@ export function BerandaPage() {
           <button
             type="button"
             disabled={googleBanner.disabled}
-            onClick={() => void handleGoogleAction(googleBanner.mode)}
+            onClick={() => void handleGoogleConnect()}
             data-testid={googleBanner.testId}
             aria-label={googleBanner.action}
             className="h-10 px-4 rounded-full bg-primary text-on-primary text-[13px] inline-flex items-center gap-1.5 shrink-0 disabled:opacity-45"

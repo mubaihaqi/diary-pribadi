@@ -59,6 +59,11 @@ export default {
         sans: ['Nunito', 'system-ui', 'sans-serif'],
         serif: ['Lora', 'Georgia', 'serif'],
         script: ['Caveat', 'cursive'],
+        rounded: ['Nunito', 'system-ui', 'sans-serif'],
+        typewriter: ["'Courier Prime'", "'Courier New'", 'monospace'],
+        hand: ["'Patrick Hand'", 'cursive'],
+        lexend: ['Lexend', 'system-ui', 'sans-serif'],
+        book: ["'Crimson Pro'", 'Georgia', 'serif'],
       },
       transitionTimingFunction: {
         emphasized: 'var(--ease-emphasized)',

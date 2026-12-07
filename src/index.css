@@ -11,6 +11,14 @@
 @import '@fontsource/lora/500.css';
 @import '@fontsource/caveat/400.css';
 @import '@fontsource/caveat/500.css';
+@import '@fontsource/courier-prime/latin-400.css';
+@import '@fontsource/courier-prime/latin-700.css';
+@import '@fontsource/patrick-hand/latin-400.css';
+@import '@fontsource/lexend/latin-400.css';
+@import '@fontsource/lexend/latin-700.css';
+@import '@fontsource/crimson-pro/latin-400.css';
+@import '@fontsource/crimson-pro/latin-400-italic.css';
+@import '@fontsource/crimson-pro/latin-700.css';
 @import 'material-symbols/rounded.css';
 @import './theme/tokens.css';
 @import './theme/palettes.css';
@@ -115,6 +123,26 @@
   .highlight-yellow {
     background-image: linear-gradient(transparent 55%, var(--accent-yellow) 55%, var(--accent-yellow) 92%, transparent 92%);
     padding: 0 0.1em;
+  }
+
+  .font-rounded {
+    font-family: 'Nunito', system-ui, sans-serif;
+  }
+
+  .font-typewriter {
+    font-family: 'Courier Prime', 'Courier New', monospace;
+  }
+
+  .font-hand {
+    font-family: 'Patrick Hand', cursive;
+  }
+
+  .font-lexend {
+    font-family: 'Lexend', system-ui, sans-serif;
+  }
+
+  .font-book {
+    font-family: 'Crimson Pro', Georgia, serif;
   }
 }
 
@@ -382,6 +410,26 @@ a.bg-primary:active {
   font-family: 'Caveat', cursive;
   font-size: var(--ui-editor-script-size, 19px);
   line-height: var(--ui-editor-script-lh, 30px);
+}
+
+.catatan-content.font-rounded {
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+
+.catatan-content.font-typewriter {
+  font-family: 'Courier Prime', 'Courier New', monospace;
+}
+
+.catatan-content.font-hand {
+  font-family: 'Patrick Hand', cursive;
+}
+
+.catatan-content.font-lexend {
+  font-family: 'Lexend', system-ui, sans-serif;
+}
+
+.catatan-content.font-book {
+  font-family: 'Crimson Pro', Georgia, serif;
 }
 
 .catatan-content p {

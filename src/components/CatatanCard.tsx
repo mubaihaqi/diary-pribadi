@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { CatatanRecord, MediaRecord } from '../db/database';
+import { getFontClass, type CatatanRecord, type MediaRecord } from '../db/database';
 import { KATEGORI_AKTIF } from '../config/fitur';
 import { getWarnaOption } from '../config/warna';
 import { resolveKoleksiId } from '../db/koleksiRepo';
@@ -111,12 +111,9 @@ export function CatatanCard({
     ? createSearchExcerpt(catatan.teksPolos, highlightQuery, 180)
     : catatan.teksPolos.replace(/\s+/g, ' ').trim();
 
+  const baseFontClass = getFontClass(catatan.font);
   const fontPreviewClass =
-    catatan.font === 'Serif'
-      ? 'font-serif'
-      : catatan.font === 'Script'
-        ? 'font-script text-[17px] leading-[22px]'
-        : 'font-sans';
+    catatan.font === 'Script' ? `${baseFontClass} text-[17px] leading-[22px]` : baseFontClass;
 
   const totalFallbackCount =
     mediaSummary.photoCount + mediaSummary.audioCount > 0
@@ -267,7 +264,7 @@ export function CatatanCard({
         )}
         */}
         {thumbUrl && (
-          <div className={`mx-2 mt-2 rounded-[20px] bg-surface-container overflow-hidden ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}>
+          <div className={`mx-2 mt-2 rounded-[14px] bg-surface-container overflow-hidden ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}>
             <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
           </div>
         )}

@@ -52,8 +52,10 @@ import { cacheDownloadedMediaBlob, softDeleteMediaForCatatan } from '../db/media
 import {
   clearActiveAccessToken,
   getActiveAccessToken,
+  getActiveAccessTokenExpiresAt,
   requestGoogleAccessToken,
   revokeAndClearAccessToken,
+  trySilentGoogleTokenRefresh,
 } from '../google/gisAuth';
 import {
   downloadDriveMediaBlob,
@@ -76,12 +78,15 @@ import {
   type UiScalePreference,
 } from '../utils/uiScale';
 import {
+  applyCustomPalette,
   applyPaletteToDocument,
   parsePalette,
+  readCachedCustomPalette,
   readCachedPalette,
   writeCachedPalette,
   type PalettePreference,
 } from '../utils/palette';
+import { DEFAULT_CUSTOM_PALETTE, type CustomPaletteInput } from '../theme/customPalette';
 import {
   getAutoLockOption,
   getCooldownRemainingSeconds,
@@ -154,6 +159,7 @@ interface AppState {
   showMotivationCard: boolean;
   themeMode: ThemePreference;
   palette: PalettePreference;
+  customPalette: CustomPaletteInput | null;
   uiScale: UiScalePreference;
   isOnline: boolean;
   snackbar: SnackbarState | null;
@@ -171,6 +177,10 @@ interface AppState {
   refreshGoogleSessionAndSync: () => Promise<void>;
   disconnectGoogleAccount: () => Promise<void>;
   syncNow: (options?: { manual?: boolean }) => Promise<void>;
+  syncInBackground: (options?: {
+    reason?: 'startup' | 'unlock' | 'foreground' | 'online' | 'mutation';
+    forceRefresh?: boolean;
+  }) => Promise<void>;
   setSyncDialogOpen: (open: boolean) => void;
 
   setupPin: (pin: string) => Promise<void>;
@@ -221,6 +231,7 @@ interface AppState {
   setShowMotivationCard: (visible: boolean) => Promise<void>;
   setThemeMode: (mode: ThemePreference) => Promise<void>;
   setPalette: (id: PalettePreference) => void;
+  setCustomPalette: (input: CustomPaletteInput) => void;
   setUiScale: (scale: UiScalePreference) => Promise<void>;
   setOnlineStatus: (online: boolean) => void;
   showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
@@ -228,11 +239,16 @@ interface AppState {
 }
 
 const BACKUP_BG_STORAGE_KEY = 'diary_last_bg_at';
+const SILENT_REFRESH_COOLDOWN_MS = 5 * 60_000;
+const FOREGROUND_SYNC_THROTTLE_MS = 30_000;
 let autoSyncTimer: number | null = null;
 let retrySyncTimer: number | null = null;
+let proactiveRefreshTimer: number | null = null;
 let syncInFlightPromise: Promise<void> | null = null;
 let queuedSyncAfterFlight = false;
 let queuedManualSync = false;
+let lastSilentRefreshFailedAt = 0;
+let lastBackgroundSyncAttemptAt = 0;
 
 function clearAutoSyncTimer(): void {
   if (autoSyncTimer !== null) {
@@ -245,6 +261,13 @@ function clearRetrySyncTimer(): void {
   if (retrySyncTimer !== null) {
     window.clearTimeout(retrySyncTimer);
     retrySyncTimer = null;
+  }
+}
+
+function clearProactiveRefreshTimer(): void {
+  if (proactiveRefreshTimer !== null) {
+    window.clearTimeout(proactiveRefreshTimer);
+    proactiveRefreshTimer = null;
   }
 }
 
@@ -324,6 +347,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   showMotivationCard: true,
   themeMode: 'light',
   palette: readCachedPalette(),
+  customPalette: readCachedCustomPalette(),
   uiScale: readCachedUiScale(),
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   snackbar: null,
@@ -385,6 +409,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       writeCachedUiScale(resolvedUiScale);
       applyUiScaleToDocument(resolvedUiScale);
       const resolvedPalette = readCachedPalette();
+      const resolvedCustomPalette = readCachedCustomPalette();
       applyPaletteToDocument(resolvedPalette);
       const resolvedShowCalendarCard = storedCalendarVisible !== 'false';
       const resolvedShowMotivationCard = storedMotivationVisible !== 'false';
@@ -436,6 +461,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         lastSyncAt,
         themeMode: resolvedThemeMode,
         palette: resolvedPalette,
+        customPalette: resolvedCustomPalette,
         uiScale: resolvedUiScale,
         showCalendarCard: resolvedShowCalendarCard,
         showMotivationCard: resolvedShowMotivationCard,
@@ -451,8 +477,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       if (nextAuthStage === 'unlocked') {
         await get().loadNotes();
-        if (isGoogleConnected && getActiveAccessToken()) {
-          void get().syncNow();
+        if (isGoogleConnected) {
+          void get().syncInBackground({ reason: 'startup' });
         }
       }
     } catch {
@@ -550,15 +576,36 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   refreshGoogleSessionAndSync: async () => {
     const email = get().googleEmail;
-    await requestGoogleAccessToken({
-      prompt: '',
-      loginHint: email || undefined,
-    });
+    lastSilentRefreshFailedAt = 0;
+    try {
+      await requestGoogleAccessToken({
+        prompt: '',
+        loginHint: email || undefined,
+      });
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        'code' in err &&
+        (err.code === 'interaction_required' ||
+          err.code === 'consent_required' ||
+          err.code === 'login_required')
+      ) {
+        await requestGoogleAccessToken({
+          prompt: 'select_account',
+          loginHint: email || undefined,
+        });
+      } else {
+        throw err;
+      }
+    }
     await get().syncNow({ manual: true });
   },
 
   disconnectGoogleAccount: async () => {
+    clearAutoSyncTimer();
     clearRetrySyncTimer();
+    clearProactiveRefreshTimer();
+    lastSilentRefreshFailedAt = 0;
     revokeAndClearAccessToken();
     await Promise.all([
       clearCalendarData(),
@@ -670,6 +717,25 @@ export const useAppStore = create<AppState>((set, get) => ({
           },
         });
       }
+
+      if (get().googleConnected && getActiveAccessToken()) {
+        const expiresAt = getActiveAccessTokenExpiresAt();
+        if (expiresAt > Date.now()) {
+          clearProactiveRefreshTimer();
+          const refreshDelay = Math.max(30_000, expiresAt - Date.now() - 2 * 60_000);
+          proactiveRefreshTimer = window.setTimeout(() => {
+            proactiveRefreshTimer = null;
+            const latest = get();
+            if (!latest.googleConnected || !latest.isOnline || latest.authStage !== 'unlocked') return;
+            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+            void trySilentGoogleTokenRefresh(latest.googleEmail || undefined).then((refreshed) => {
+              if (refreshed) {
+                lastSilentRefreshFailedAt = 0;
+              }
+            });
+          }, refreshDelay);
+        }
+      }
     };
 
     syncInFlightPromise = executeSync().finally(() => {
@@ -685,6 +751,54 @@ export const useAppStore = create<AppState>((set, get) => ({
         await get().syncNow(followUpManual ? { manual: true } : undefined);
       }
     }
+  },
+
+  syncInBackground: async (options) => {
+    const state = get();
+    if (!state.googleConnected || !state.isOnline || state.authStage !== 'unlocked') {
+      return;
+    }
+
+    let token = getActiveAccessToken();
+    if (!token) {
+      const canAttemptRefresh =
+        Boolean(options?.forceRefresh) ||
+        Date.now() - lastSilentRefreshFailedAt >= SILENT_REFRESH_COOLDOWN_MS;
+      if (!canAttemptRefresh) {
+        return;
+      }
+
+      set({
+        syncStatus: 'menyinkron',
+        syncMessage: 'Menyambungkan sinkronisasi latar belakang…',
+      });
+
+      token = await trySilentGoogleTokenRefresh(state.googleEmail || undefined);
+      if (!token) {
+        lastSilentRefreshFailedAt = Date.now();
+        const latestOutbox = get().outboxCount;
+        set({
+          syncStatus: 'perlu-login',
+          syncMessage:
+            latestOutbox > 0
+              ? `Sesi Google habis. ${latestOutbox} perubahan aman di antrean lokal.`
+              : 'Sesi Google berakhir. Ketuk indikator untuk perbarui.',
+        });
+        return;
+      }
+      lastSilentRefreshFailedAt = 0;
+    }
+
+    if (
+      options?.reason === 'foreground' &&
+      get().outboxCount === 0 &&
+      Date.now() - lastBackgroundSyncAttemptAt < FOREGROUND_SYNC_THROTTLE_MS
+    ) {
+      return;
+    }
+
+    lastBackgroundSyncAttemptAt = Date.now();
+    await get().syncNow();
   },
 
   setSyncDialogOpen: (open) => set({ syncDialogOpen: open }),
@@ -858,8 +972,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         authStage: 'unlocked',
       });
       await get().loadNotes();
-      if (get().googleConnected && getActiveAccessToken()) {
-        void get().syncNow();
+      if (get().googleConnected) {
+        void get().syncInBackground({ reason: 'unlock' });
       }
       return { ok: true };
     }
@@ -922,13 +1036,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const triggerPendingSyncIfNeeded = () => {
       const latest = get();
-      if (
-        latest.googleConnected &&
-        latest.isOnline &&
-        getActiveAccessToken() &&
-        latest.outboxCount > 0
-      ) {
-        void latest.syncNow();
+      if (latest.googleConnected && latest.isOnline) {
+        void latest.syncInBackground({ reason: 'foreground' });
       }
     };
 
@@ -1055,12 +1164,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
+    if (googleConnected && isOnline) {
       clearAutoSyncTimer();
       clearRetrySyncTimer();
       autoSyncTimer = window.setTimeout(() => {
         autoSyncTimer = null;
-        void get().syncNow();
+        void get().syncInBackground({ reason: 'mutation' });
       }, 900);
     }
 
@@ -1079,12 +1188,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
+    if (googleConnected && isOnline) {
       clearAutoSyncTimer();
       clearRetrySyncTimer();
       autoSyncTimer = window.setTimeout(() => {
         autoSyncTimer = null;
-        void get().syncNow();
+        void get().syncInBackground({ reason: 'mutation' });
       }, 900);
     }
 
@@ -1109,8 +1218,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1125,8 +1234,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       snackbar: { message: 'Catatan berhasil dipulihkan.' },
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1157,8 +1266,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
 
     // 3. Sinkronkan perubahan status sampah ke Google Sheets/Drive.
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1178,8 +1287,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1195,8 +1304,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       snackbar: { message: 'Catatan dikembalikan ke Beranda.' },
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1216,8 +1325,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1238,8 +1347,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       },
     });
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
-      void get().syncNow();
+    if (googleConnected && isOnline) {
+      void get().syncInBackground({ reason: 'mutation' });
     }
   },
 
@@ -1317,8 +1426,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         snackbar: { message },
       });
 
-      if (changedCount > 0 && googleConnected && isOnline && getActiveAccessToken()) {
-        void get().syncNow({ manual: true });
+      if (changedCount > 0 && googleConnected && isOnline) {
+        void get().syncInBackground({ reason: 'mutation' });
       }
 
       return { ok: true, message };
@@ -1346,12 +1455,12 @@ export const useAppStore = create<AppState>((set, get) => ({
             : 'perlu-login',
     }));
 
-    if (googleConnected && isOnline && getActiveAccessToken()) {
+    if (googleConnected && isOnline) {
       clearAutoSyncTimer();
       clearRetrySyncTimer();
       autoSyncTimer = window.setTimeout(() => {
         autoSyncTimer = null;
-        void get().syncNow();
+        void get().syncInBackground({ reason: 'mutation' });
       }, 900);
     }
   },
@@ -1480,7 +1589,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     await persistKoleksiState({ updatedAt: nowIso, items });
     set({ koleksiList: items });
-    if (get().googleConnected) void get().syncNow();
+    if (get().googleConnected) void get().syncInBackground({ reason: 'mutation' });
     return saved;
   },
 
@@ -1490,7 +1599,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Catatan di dalamnya tidak dihapus; mereka otomatis menjadi "tanpa koleksi".
     await persistKoleksiState({ updatedAt: new Date().toISOString(), items });
     set((prev) => ({ koleksiList: items, filterKoleksiId: prev.filterKoleksiId === id ? null : prev.filterKoleksiId }));
-    if (get().googleConnected) void get().syncNow();
+    if (get().googleConnected) void get().syncInBackground({ reason: 'mutation' });
   },
   setModeTampilan: (mode) => set({ modeTampilan: mode }),
   setSelectedCalendarDate: (isoDate) => set({ selectedCalendarDate: isoDate }),
@@ -1511,8 +1620,22 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPalette: (id) => {
     const resolved = parsePalette(id);
     writeCachedPalette(resolved);
+    if (resolved === 'custom') {
+      const source = get().customPalette ?? readCachedCustomPalette() ?? DEFAULT_CUSTOM_PALETTE;
+      applyCustomPalette(source);
+    }
     applyPaletteToDocument(resolved);
     set({ palette: resolved });
+  },
+
+  setCustomPalette: (input) => {
+    applyCustomPalette(input, { persist: true });
+    writeCachedPalette('custom');
+    applyPaletteToDocument('custom');
+    set({
+      customPalette: readCachedCustomPalette() ?? input,
+      palette: 'custom',
+    });
   },
 
   setUiScale: async (scale) => {
@@ -1525,14 +1648,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setOnlineStatus: (online) => {
     set({ isOnline: online });
     if (online && get().googleConnected && get().authStage === 'unlocked') {
-      if (getActiveAccessToken()) {
-        void get().syncNow({ manual: true });
-      } else {
-        set({
-          syncStatus: 'perlu-login',
-          syncMessage: 'Kembali online. Ketuk untuk perbarui sesi Google dan sinkronkan.',
-        });
-      }
+      void get().syncInBackground({ reason: 'online', forceRefresh: true });
     }
   },
 

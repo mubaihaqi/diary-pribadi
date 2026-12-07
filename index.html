@@ -14,12 +14,30 @@
             'ningguang-orchid': '#F8F4FB',
             'mclaren-f1': '#F9F9F8',
             'redbull-f1': '#F4F6F9',
-            'mclaren-silverstone': '#F5F5F7'
+            'mclaren-silverstone': '#F5F5F7',
+            ocean: '#F3F8FC',
+            sakura: '#FFF6F7',
+            matcha: '#F5F7F0',
+            sunset: '#FFF7F1',
+            mocha: '#F7F2EC',
+            graphite: '#F6F6F7'
           };
-          var valid = p && Object.prototype.hasOwnProperty.call(surfaces, p) ? p : 'teal';
+          var isKnownId = p && /^[a-z0-9-]+$/.test(p) && (p === 'custom' || Object.prototype.hasOwnProperty.call(surfaces, p));
+          var valid = isKnownId ? p : 'teal';
+          if (valid === 'custom') {
+            var css = localStorage.getItem('mindnotes_custom_css');
+            if (css && css.length <= 4000 && css.indexOf('<') === -1) {
+              var st = document.createElement('style');
+              st.id = 'mindnotes-custom-palette';
+              st.textContent = css;
+              document.head.appendChild(st);
+            }
+          }
           document.documentElement.dataset.palette = valid;
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta && surfaces[valid]) meta.setAttribute('content', surfaces[valid]);
+          if (meta && valid !== 'custom' && surfaces[valid]) {
+            meta.setAttribute('content', surfaces[valid]);
+          }
         } catch (e) {
           document.documentElement.dataset.palette = 'teal';
         }

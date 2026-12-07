@@ -401,8 +401,17 @@ function parseKategori(raw: string | undefined): KategoriCatatan {
   return 'Tulis';
 }
 
-function parseFont(raw: string | undefined): FontCatatan {
-  if (raw === 'Sans' || raw === 'Serif' || raw === 'Script') {
+export function parseFont(raw: string | undefined): FontCatatan {
+  if (
+    raw === 'Sans' ||
+    raw === 'Serif' ||
+    raw === 'Script' ||
+    raw === 'Rounded' ||
+    raw === 'Typewriter' ||
+    raw === 'Hand' ||
+    raw === 'Lexend' ||
+    raw === 'Book'
+  ) {
     return raw;
   }
   return 'Sans';

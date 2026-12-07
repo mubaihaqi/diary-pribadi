@@ -212,6 +212,15 @@ export function AppShell({ children }: AppShellProps) {
                     )}
                   </span>
                 </span>
+                {isOnline && syncStatus === 'perlu-login' && (
+                  <span
+                    data-testid="header-session-expired-badge"
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-[var(--accent-coral)] text-white ring-2 ring-[var(--md-surface)] flex items-center justify-center shadow-sm"
+                  >
+                    <MaterialIcon name="key_off" className="text-[11px]" />
+                  </span>
+                )}
               </button>
             </div>
           </div>

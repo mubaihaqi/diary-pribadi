@@ -3,13 +3,15 @@ import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCatatanId, getCatatanById } from '../db/catatanRepo';
-import type {
-  FontCatatan,
-  KategoriCatatan,
-  KoleksiItem,
-  MoodCatatan,
-  TeksturKertasCatatan,
-  TemaLatarCatatan,
+import {
+  FONT_CLASS_MAP,
+  getFontClass,
+  type FontCatatan,
+  type KategoriCatatan,
+  type KoleksiItem,
+  type MoodCatatan,
+  type TeksturKertasCatatan,
+  type TemaLatarCatatan,
 } from '../db/database';
 import { resolveKoleksiId } from '../db/koleksiRepo';
 import { IndentExtension } from '../editor/IndentExtension';
@@ -54,10 +56,20 @@ interface EditorPageProps {
   defaultKoleksiId?: string | null;
 }
 
-const FONT_OPTIONS: ReadonlyArray<{ id: FontCatatan; label: string; previewClass: string }> = [
-  { id: 'Sans', label: 'Sans', previewClass: 'font-sans' },
-  { id: 'Serif', label: 'Serif', previewClass: 'font-serif' },
-  { id: 'Script', label: 'Script', previewClass: 'font-script text-[18px]' },
+const FONT_OPTIONS: ReadonlyArray<{
+  id: FontCatatan;
+  label: string;
+  previewClass: string;
+  fontFamily: string;
+}> = [
+  { id: 'Sans', label: 'Sans', previewClass: FONT_CLASS_MAP.Sans, fontFamily: "'Roboto', system-ui, sans-serif" },
+  { id: 'Serif', label: 'Serif', previewClass: FONT_CLASS_MAP.Serif, fontFamily: "'Lora', Georgia, serif" },
+  { id: 'Script', label: 'Script', previewClass: FONT_CLASS_MAP.Script, fontFamily: "'Caveat', cursive" },
+  { id: 'Rounded', label: 'Bulat', previewClass: FONT_CLASS_MAP.Rounded, fontFamily: "'Nunito', system-ui, sans-serif" },
+  { id: 'Typewriter', label: 'Mesin Tik', previewClass: FONT_CLASS_MAP.Typewriter, fontFamily: "'Courier Prime', 'Courier New', monospace" },
+  { id: 'Hand', label: 'Tulis Rapi', previewClass: FONT_CLASS_MAP.Hand, fontFamily: "'Patrick Hand', cursive" },
+  { id: 'Lexend', label: 'Mudah Dibaca', previewClass: FONT_CLASS_MAP.Lexend, fontFamily: "'Lexend', system-ui, sans-serif" },
+  { id: 'Book', label: 'Buku Klasik', previewClass: FONT_CLASS_MAP.Book, fontFamily: "'Crimson Pro', Georgia, serif" },
 ];
 
 const TEXT_SIZE_OPTIONS: ReadonlyArray<{ id: string | null; code: 'S' | 'M' | 'L' | 'XL'; title: string }> = [
@@ -498,8 +510,7 @@ export function EditorPage({
   );
   const activeKoleksiDot = activeKoleksi ? getWarnaOption(activeKoleksi.warna)?.dot : undefined;
 
-  const contentFontClass =
-    font === 'Serif' ? 'font-serif' : font === 'Script' ? 'font-script' : 'font-sans';
+  const contentFontClass = getFontClass(font);
 
   if (isLoadingInitial) {
     return (
@@ -1441,7 +1452,11 @@ export function EditorPage({
                               : 'border border-black/10'
                           } ${active ? 'ring-2 ring-primary ring-offset-2 scale-105' : 'hover:scale-105'}`}
                         >
-                          {opt.color === null && <MaterialIcon name="block" className="text-[14px]" />}
+                          {opt.color === null && (
+                            <svg viewBox="0 0 24 24" className="w-4 h-4 stroke-current" fill="none" strokeWidth="2" aria-hidden="true">
+                              <line x1="5" y1="19" x2="19" y2="5" />
+                            </svg>
+                          )}
                         </button>
                       );
                     })}
@@ -1499,7 +1514,11 @@ export function EditorPage({
                               : 'border border-black/10'
                           } ${active ? 'ring-2 ring-primary ring-offset-2 scale-105' : 'hover:scale-105'}`}
                         >
-                          {opt.color === null && <MaterialIcon name="format_color_reset" className="text-[14px]" />}
+                          {opt.color === null && (
+                            <svg viewBox="0 0 24 24" className="w-4 h-4 stroke-current" fill="none" strokeWidth="2" aria-hidden="true">
+                              <line x1="5" y1="19" x2="19" y2="5" />
+                            </svg>
+                          )}
                         </button>
                       );
                     })}
@@ -1520,7 +1539,7 @@ export function EditorPage({
                   </div>
                 </div>
 
-                {/* Baris 4: Pilihan Jenis Font Ringkas (Grid 3 Kolom) */}
+                {/* Baris 4: Pilihan Jenis Font (Grid 3 Kolom Ringkas) */}
                 <div className="grid grid-cols-3 gap-2 pt-0.5" role="group" aria-label="Pilihan font catatan">
                   {FONT_OPTIONS.map((opt) => {
                     const active = font === opt.id;
@@ -1534,15 +1553,19 @@ export function EditorPage({
                         }}
                         aria-pressed={active}
                         aria-label={`Font ${opt.label}`}
+                        title={opt.label}
                         data-testid={`editor-font-${opt.id.toLowerCase()}-button`}
-                        className={`h-11 rounded-2xl flex items-center justify-center px-3 transition-all ${
+                        className={`min-h-[40px] rounded-xl flex items-center justify-center px-2 py-2 text-center transition-all ${
                           active
-                            ? 'border-2 border-primary bg-primary-container/35 text-primary font-bold shadow-sm'
+                            ? 'border border-primary ring-1 ring-primary text-primary bg-[var(--sketch-soft)]'
                             : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface hover:border-[var(--md-outline-variant)]'
                         }`}
                       >
-                        <span className={`text-[15px] leading-none truncate ${opt.previewClass}`}>
-                          {opt.label}
+                        <span
+                          style={{ fontFamily: opt.fontFamily }}
+                          className={`text-sm leading-tight truncate font-normal ${opt.previewClass}`}
+                        >
+                          Mindnotes
                         </span>
                       </button>
                     );
