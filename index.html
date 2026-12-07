@@ -4,6 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#F7FBFA" />
+    <script>
+      (function () {
+        try {
+          var p = localStorage.getItem('mindnotes_palette');
+          var surfaces = {
+            teal: '#F7FBFA',
+            'ningguang-original': '#FAF6EE',
+            'ningguang-orchid': '#F8F4FB',
+            'mclaren-f1': '#F9F9F8',
+            'redbull-f1': '#F4F6F9',
+            'mclaren-silverstone': '#F5F5F7'
+          };
+          var valid = p && Object.prototype.hasOwnProperty.call(surfaces, p) ? p : 'teal';
+          document.documentElement.dataset.palette = valid;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta && surfaces[valid]) meta.setAttribute('content', surfaces[valid]);
+        } catch (e) {
+          document.documentElement.dataset.palette = 'teal';
+        }
+      })();
+    </script>
     <meta name="description" content="Mindnotes — jurnal pribadi offline-first yang hangat, aman, dan ekspresif." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />

@@ -1,0 +1,369 @@
+/*
+ * Palet warna multi-tema Mindnotes (meng-override tokens.css saat data-palette != 'teal').
+ * Palet default 'teal' menggunakan tokens.css apa adanya tanpa perubahan.
+ */
+
+/* --- 4 Blok Seed (12 seed per palet × mode) --- */
+html:root[data-palette='ningguang-original']:not([data-theme='dark']) {
+  color-scheme: light;
+  --s-bg: #FAF6EE;
+  --s-card: #FFFFFF;
+  --s-card-high: #F1EADB;
+  --s-primary: #8F6A12;
+  --s-on-primary: #FFFFFF;
+  --s-text: #1F1B16;
+  --s-text-2: #6B6254;
+  --s-secondary: #A63A3A;
+  --s-tertiary: #2F7D6B;
+  --s-error: #B3261E;
+  --s-highlight: #F2D27A;
+  --s-outline: #D8CDB6;
+}
+
+html:root[data-palette='ningguang-original'][data-theme='dark'] {
+  color-scheme: dark;
+  --s-bg: #131211;
+  --s-card: #1C1A17;
+  --s-card-high: #26231F;
+  --s-primary: #E3B957;
+  --s-on-primary: #2A1E02;
+  --s-text: #F3EDE0;
+  --s-text-2: #B3A994;
+  --s-secondary: #E07A6E;
+  --s-tertiary: #6FC2A8;
+  --s-error: #F08A80;
+  --s-highlight: #F2D27A;
+  --s-outline: #3A352C;
+}
+
+html:root[data-palette='ningguang-orchid']:not([data-theme='dark']) {
+  color-scheme: light;
+  --s-bg: #F8F4FB;
+  --s-card: #FFFFFF;
+  --s-card-high: #EFE8F6;
+  --s-primary: #6B3FA0;
+  --s-on-primary: #FFFFFF;
+  --s-text: #231B2E;
+  --s-text-2: #6A5F78;
+  --s-secondary: #B14A8A;
+  --s-tertiary: #8A6A1B;
+  --s-error: #C2415A;
+  --s-highlight: #F0D58A;
+  --s-outline: #DCD0EA;
+}
+
+html:root[data-palette='ningguang-orchid'][data-theme='dark'] {
+  color-scheme: dark;
+  --s-bg: #120E18;
+  --s-card: #1A1523;
+  --s-card-high: #251E31;
+  --s-primary: #C9A8F0;
+  --s-on-primary: #26113F;
+  --s-text: #EEE8F6;
+  --s-text-2: #B3A8C4;
+  --s-secondary: #E39AC8;
+  --s-tertiary: #E9C46A;
+  --s-error: #F08A9B;
+  --s-highlight: #E9C46A;
+  --s-outline: #3A3050;
+}
+
+html:root[data-palette='mclaren-f1']:not([data-theme='dark']) {
+  color-scheme: light;
+  --s-bg: #F9F9F8;
+  --s-card: #FFFFFF;
+  --s-card-high: #EFEFEE;
+  --s-primary: #FF8000;
+  --s-on-primary: #FFFFFF;
+  --s-text: #121212;
+  --s-text-2: #666666;
+  --s-secondary: #00A3E0;
+  --s-tertiary: #475569;
+  --s-error: #B3261E;
+  --s-highlight: #FFB84D;
+  --s-outline: #D1D5DB;
+}
+
+html:root[data-palette='mclaren-f1'][data-theme='dark'] {
+  color-scheme: dark;
+  --s-bg: #101214;
+  --s-card: #181B20;
+  --s-card-high: #22262E;
+  --s-primary: #FF8800;
+  --s-on-primary: #1A0F00;
+  --s-text: #F3F4F6;
+  --s-text-2: #9CA3AF;
+  --s-secondary: #00B4D8;
+  --s-tertiary: #64748B;
+  --s-error: #F08A80;
+  --s-highlight: #FFB84D;
+  --s-outline: #2F3742;
+}
+
+html:root[data-palette='redbull-f1']:not([data-theme='dark']) {
+  color-scheme: light;
+  --s-bg: #F4F6F9;
+  --s-card: #FFFFFF;
+  --s-card-high: #E2E8F0;
+  --s-primary: #1E293B;
+  --s-on-primary: #FFFFFF;
+  --s-text: #0F172A;
+  --s-text-2: #475569;
+  --s-secondary: #DC2626;
+  --s-tertiary: #EAB308;
+  --s-error: #B3261E;
+  --s-highlight: #FDE047;
+  --s-outline: #CBD5E1;
+}
+
+html:root[data-palette='redbull-f1'][data-theme='dark'] {
+  color-scheme: dark;
+  --s-bg: #090D16;
+  --s-card: #111827;
+  --s-card-high: #1F2937;
+  --s-primary: #38BDF8;
+  --s-on-primary: #0C1A2E;
+  --s-text: #F8FAFC;
+  --s-text-2: #94A3B8;
+  --s-secondary: #EF4444;
+  --s-tertiary: #FACC15;
+  --s-error: #F08A80;
+  --s-highlight: #FEF08A;
+  --s-outline: #334155;
+}
+
+html:root[data-palette='mclaren-silverstone']:not([data-theme='dark']) {
+  color-scheme: light;
+  --s-bg: #F5F5F7;
+  --s-card: #FFFFFF;
+  --s-card-high: #E8E8ED;
+  --s-primary: #64748B;
+  --s-on-primary: #FFFFFF;
+  --s-text: #1E293B;
+  --s-text-2: #64748B;
+  --s-secondary: #F97316;
+  --s-tertiary: #0EA5E9;
+  --s-error: #B3261E;
+  --s-highlight: #FDBA74;
+  --s-outline: #CBD5E1;
+}
+
+html:root[data-palette='mclaren-silverstone'][data-theme='dark'] {
+  color-scheme: dark;
+  --s-bg: #0F1115;
+  --s-card: #171A21;
+  --s-card-high: #222630;
+  --s-primary: #94A3B8;
+  --s-on-primary: #0F172A;
+  --s-text: #F1F5F9;
+  --s-text-2: #94A3B8;
+  --s-secondary: #FB923C;
+  --s-tertiary: #38BDF8;
+  --s-error: #F08A80;
+  --s-highlight: #FED7AA;
+  --s-outline: #334155;
+}
+
+/* --- Parameter rasio mode terang vs gelap untuk blok turunan tunggal --- */
+html:root[data-palette='ningguang-original']:not([data-theme='dark']),
+html:root[data-palette='ningguang-orchid']:not([data-theme='dark']),
+html:root[data-palette='mclaren-f1']:not([data-theme='dark']),
+html:root[data-palette='redbull-f1']:not([data-theme='dark']),
+html:root[data-palette='mclaren-silverstone']:not([data-theme='dark']) {
+  --_tint: 12%;
+  --_tint-strong: 20%;
+  --_doodle-paper: #ffffff;
+  --_doodle-line: var(--s-text);
+  --_doodle-shadow-alpha: 7%;
+  --_shadow-color: var(--s-text);
+  --_shadow-alpha: 8%;
+  --_elev-sm: 4%;
+  --_elev-lg: 10%;
+  --_fab-alpha: 45%;
+  --_dialog-alpha: 25%;
+  --_nav-bg: color-mix(in srgb, var(--s-card) 74%, transparent);
+  --_glass-alpha: 72%;
+  --_glass-card-alpha: 76%;
+  --_glass-border: rgb(255 255 255 / 0.85);
+  --_scrim-base: var(--s-text);
+  --_hero-bg: var(--s-card);
+  --_cat-border-alpha: 0%;
+  --_lowest-bg: color-mix(in srgb, var(--s-card) 97%, var(--s-bg));
+  --_low-bg: color-mix(in srgb, var(--s-card) 93%, var(--s-bg));
+  --_highest-bg: color-mix(in srgb, var(--s-card-high) 94%, var(--s-text));
+}
+
+html:root[data-palette='ningguang-original'][data-theme='dark'],
+html:root[data-palette='ningguang-orchid'][data-theme='dark'],
+html:root[data-palette='mclaren-f1'][data-theme='dark'],
+html:root[data-palette='redbull-f1'][data-theme='dark'],
+html:root[data-palette='mclaren-silverstone'][data-theme='dark'] {
+  --_tint: 16%;
+  --_tint-strong: 24%;
+  --_doodle-paper: color-mix(in srgb, var(--s-text) 86%, var(--s-bg));
+  --_doodle-line: var(--s-bg);
+  --_doodle-shadow-alpha: 45%;
+  --_shadow-color: #000000;
+  --_shadow-alpha: 45%;
+  --_elev-sm: 35%;
+  --_elev-lg: 55%;
+  --_fab-alpha: 35%;
+  --_dialog-alpha: 65%;
+  --_nav-bg: color-mix(in srgb, var(--s-card-high) 96%, transparent);
+  --_glass-alpha: 84%;
+  --_glass-card-alpha: 92%;
+  --_glass-border: color-mix(in srgb, var(--s-text-2) 12%, transparent);
+  --_scrim-base: #000000;
+  --_hero-bg: var(--s-card-high);
+  --_cat-border-alpha: 35%;
+  --_lowest-bg: color-mix(in srgb, var(--s-bg) 95%, var(--s-card));
+  --_low-bg: color-mix(in srgb, var(--s-card) 94%, var(--s-bg));
+  --_highest-bg: color-mix(in srgb, var(--s-card-high) 92%, var(--s-text));
+}
+
+/* --- Blok Turunan Tunggal: memetakan 12 seed ke semua token tema --- */
+html:root[data-palette='ningguang-original'],
+html:root[data-palette='ningguang-orchid'],
+html:root[data-palette='mclaren-f1'],
+html:root[data-palette='redbull-f1'],
+html:root[data-palette='mclaren-silverstone'] {
+  --palette-bg: var(--s-bg);
+  --palette-card: var(--s-card);
+  --palette-card-high: var(--s-card-high);
+  --palette-teal: var(--s-primary);
+  --palette-air-teal: color-mix(in srgb, var(--s-primary) 55%, var(--s-text));
+  --palette-text: var(--s-text);
+  --palette-text-2: var(--s-text-2);
+  --palette-lemon: var(--s-highlight);
+  --palette-air-lemon: color-mix(in srgb, var(--s-highlight) 45%, var(--s-text));
+  --palette-tangerine: var(--s-secondary);
+  --palette-air-tangerine: color-mix(in srgb, var(--s-secondary) 55%, var(--s-text));
+  --palette-raspberry: var(--s-error);
+  --palette-air-raspberry: color-mix(in srgb, var(--s-error) 55%, var(--s-text));
+  --palette-lavender: color-mix(in srgb, var(--s-primary) 50%, var(--s-secondary));
+  --palette-sky: var(--s-tertiary);
+
+  --accent-teal: var(--s-primary);
+  --accent-teal-deep: color-mix(in srgb, var(--s-primary) 55%, var(--s-text));
+  --accent-mint: color-mix(in srgb, var(--s-primary) 16%, var(--s-card));
+  --accent-pink: color-mix(in srgb, var(--s-secondary) 16%, var(--s-card));
+  --accent-coral: var(--s-secondary);
+  --accent-yellow: var(--s-highlight);
+  --accent-yellow-soft: color-mix(in srgb, var(--s-highlight) 18%, var(--s-card));
+  --accent-sky: color-mix(in srgb, var(--s-tertiary) 16%, var(--s-card));
+
+  --md-primary: var(--s-primary);
+  --md-on-primary: var(--s-on-primary);
+  --md-primary-container: color-mix(in srgb, var(--s-primary) 16%, var(--s-card));
+  --md-on-primary-container: color-mix(in srgb, var(--s-primary) 55%, var(--s-text));
+
+  --md-secondary: var(--s-secondary);
+  --md-on-secondary: var(--s-on-primary);
+  --md-secondary-container: color-mix(in srgb, var(--s-secondary) 16%, var(--s-card));
+  --md-on-secondary-container: color-mix(in srgb, var(--s-secondary) 55%, var(--s-text));
+
+  --md-tertiary: var(--s-tertiary);
+  --md-on-tertiary: var(--s-on-primary);
+  --md-tertiary-container: color-mix(in srgb, var(--s-tertiary) 16%, var(--s-card));
+  --md-on-tertiary-container: color-mix(in srgb, var(--s-tertiary) 55%, var(--s-text));
+
+  --md-error: var(--s-error);
+  --md-on-error: var(--s-on-primary);
+  --md-error-container: color-mix(in srgb, var(--s-error) 16%, var(--s-card));
+  --md-on-error-container: color-mix(in srgb, var(--s-error) 55%, var(--s-text));
+
+  --md-surface: var(--s-bg);
+  --md-surface-container-lowest: var(--_lowest-bg);
+  --md-surface-container-low: var(--_low-bg);
+  --md-surface-container: var(--s-card);
+  --md-surface-container-high: var(--s-card-high);
+  --md-surface-container-highest: var(--_highest-bg);
+
+  --md-on-surface: var(--s-text);
+  --md-on-surface-variant: var(--s-text-2);
+  --md-outline: var(--s-outline);
+  --md-outline-variant: color-mix(in srgb, var(--s-outline) 55%, transparent);
+  --md-scrim: color-mix(in srgb, var(--_scrim-base) 90%, #000000);
+
+  --md-inverse-surface: var(--s-text);
+  --md-inverse-on-surface: var(--s-bg);
+  --md-inverse-primary: var(--s-highlight);
+
+  --md-ok: var(--s-tertiary);
+  --md-warn: var(--s-highlight);
+  --md-fail: var(--s-error);
+
+  --md-cat-lihat: color-mix(in srgb, var(--s-secondary) 55%, var(--s-text));
+  --md-cat-dengar: color-mix(in srgb, var(--s-primary) 55%, var(--s-text));
+  --md-cat-tulis: color-mix(in srgb, var(--s-tertiary) 55%, var(--s-text));
+  --md-cat-makan: color-mix(in srgb, var(--s-highlight) 40%, var(--s-text));
+
+  --md-cat-lihat-bg: color-mix(in srgb, var(--s-secondary) var(--_tint), var(--s-card));
+  --md-cat-dengar-bg: color-mix(in srgb, var(--s-primary) var(--_tint), var(--s-card));
+  --md-cat-tulis-bg: color-mix(in srgb, var(--s-tertiary) var(--_tint), var(--s-card));
+  --md-cat-makan-bg: color-mix(in srgb, var(--s-highlight) var(--_tint), var(--s-card));
+
+  --md-cat-lihat-card: var(--md-cat-lihat-bg);
+  --md-cat-dengar-card: var(--md-cat-dengar-bg);
+  --md-cat-tulis-card: var(--md-cat-tulis-bg);
+  --md-cat-makan-card: var(--md-cat-makan-bg);
+
+  --md-cat-lihat-border: color-mix(in srgb, var(--s-secondary) var(--_cat-border-alpha), transparent);
+  --md-cat-dengar-border: color-mix(in srgb, var(--s-primary) var(--_cat-border-alpha), transparent);
+  --md-cat-tulis-border: color-mix(in srgb, var(--s-tertiary) var(--_cat-border-alpha), transparent);
+  --md-cat-makan-border: color-mix(in srgb, var(--s-highlight) var(--_cat-border-alpha), transparent);
+
+  --md-hero-gradient: var(--_hero-bg);
+  --md-hero-text: var(--s-text);
+  --md-hero-border: transparent;
+  --md-ambient-glow: none;
+
+  --sketch-ink: transparent;
+  --sketch-shadow: color-mix(in srgb, var(--_shadow-color) var(--_shadow-alpha), transparent);
+  --sketch-paper: var(--s-card);
+  --sketch-soft: color-mix(in srgb, var(--s-bg) 50%, var(--s-card-high));
+  --sketch-nav: var(--_nav-bg);
+  --sketch-accent-shadow: color-mix(in srgb, var(--s-primary) 32%, transparent);
+
+  --note-putih: var(--s-card);
+  --note-mint: color-mix(in srgb, var(--s-tertiary) var(--_tint), var(--s-card));
+  --note-kuning: color-mix(in srgb, var(--s-highlight) var(--_tint), var(--s-card));
+  --note-pink: color-mix(in srgb, var(--s-secondary) var(--_tint), var(--s-card));
+  --note-biru: color-mix(in srgb, var(--s-primary) var(--_tint), var(--s-card));
+  --note-teal: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--s-primary) 65%, var(--s-tertiary)) var(--_tint-strong),
+    var(--s-card)
+  );
+  --note-coral: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--s-secondary) 60%, var(--s-highlight)) var(--_tint),
+    var(--s-card)
+  );
+  --note-lavender: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--s-primary) 50%, var(--s-secondary)) var(--_tint),
+    var(--s-card)
+  );
+
+  --doodle-ink: var(--s-text);
+  --doodle-line: var(--_doodle-line);
+  --doodle-shadow: color-mix(in srgb, var(--_shadow-color) var(--_doodle-shadow-alpha), transparent);
+  --doodle-paper: var(--_doodle-paper);
+  --doodle-paper-warm: color-mix(in srgb, var(--s-highlight) 32%, var(--_doodle-paper));
+  --doodle-mint: color-mix(in srgb, var(--s-primary) 25%, var(--_doodle-paper));
+  --doodle-pink: var(--s-secondary);
+  --doodle-yellow: var(--s-highlight);
+  --doodle-teal: var(--s-primary);
+  --doodle-lens: var(--s-primary);
+
+  --glass-bg: color-mix(in srgb, var(--s-card) var(--_glass-alpha), transparent);
+  --glass-card-bg: color-mix(in srgb, var(--s-card) var(--_glass-card-alpha), transparent);
+  --glass-border: var(--_glass-border);
+
+  --elevation-card:
+    0 1px 2px color-mix(in srgb, var(--_shadow-color) var(--_elev-sm), transparent),
+    0 8px 24px -8px color-mix(in srgb, var(--_shadow-color) var(--_elev-lg), transparent);
+  --elevation-fab: 0 10px 24px -6px color-mix(in srgb, var(--s-primary) var(--_fab-alpha), transparent);
+  --elevation-dialog: 0 24px 60px -12px color-mix(in srgb, var(--_shadow-color) var(--_dialog-alpha), transparent);
+}

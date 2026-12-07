@@ -13,6 +13,7 @@
 @import '@fontsource/caveat/500.css';
 @import 'material-symbols/rounded.css';
 @import './theme/tokens.css';
+@import './theme/palettes.css';
 
 @tailwind base;
 @tailwind components;

@@ -11,6 +11,7 @@ import { EditorPage } from './pages/EditorPage';
 import { ProfilPage } from './pages/ProfilPage';
 import { SampahPage } from './pages/SampahPage';
 import { useAppStore } from './stores/useAppStore';
+import { PALETTE_SURFACE_COLORS } from './utils/palette';
 import {
   clearSubViewHashIfNeeded,
   ensureRootHistoryEntry,
@@ -23,6 +24,7 @@ export function App() {
   const activeTab = useAppStore((s) => s.activeTab);
   const activeScreen = useAppStore((s) => s.activeScreen);
   const themeMode = useAppStore((s) => s.themeMode);
+  const palette = useAppStore((s) => s.palette);
   const uiScale = useAppStore((s) => s.uiScale);
   const syncDialogOpen = useAppStore((s) => s.syncDialogOpen);
   const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
@@ -47,11 +49,16 @@ export function App() {
         themeMode === 'system' ? (prefersDark ? 'dark' : 'light') : themeMode;
 
       document.documentElement.setAttribute('data-theme', effectiveTheme);
+      document.documentElement.dataset.palette = palette;
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) {
+        const computedSurface =
+          typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+            ? window.getComputedStyle(document.documentElement).getPropertyValue('--md-surface').trim()
+            : '';
         themeMeta.setAttribute(
           'content',
-          effectiveTheme === 'dark' ? '#312C2C' : '#F7FBFA',
+          computedSurface || PALETTE_SURFACE_COLORS[palette][effectiveTheme],
         );
       }
     };
@@ -65,7 +72,7 @@ export function App() {
     const onChange = () => applyTheme();
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
-  }, [themeMode]);
+  }, [themeMode, palette]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-ui-scale', uiScale);

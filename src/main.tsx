@@ -4,8 +4,10 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './index.css';
 import { applyUiScaleToDocument, readCachedUiScale } from './utils/uiScale';
+import { applyPaletteToDocument, readCachedPalette } from './utils/palette';
 
 applyUiScaleToDocument(readCachedUiScale());
+applyPaletteToDocument(readCachedPalette());
 
 registerSW({ immediate: true });
 

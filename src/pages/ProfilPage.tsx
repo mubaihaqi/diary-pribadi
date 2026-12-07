@@ -1,11 +1,13 @@
 import { MoodInsightsCard } from '../components/MoodInsightsCard';
 import { WeeklyRecapButton } from '../components/WeeklyRecapButton';
 import { useRef, useState, type ChangeEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { useVisualViewport } from '../hooks/useVisualViewport';
 import { useAppStore, type ThemePreference } from '../stores/useAppStore';
 import { AUTO_LOCK_OPTIONS, getAutoLockOption } from '../utils/pinLockPolicy';
 import { UI_SCALE_OPTIONS, getUiScaleOption } from '../utils/uiScale';
+import { PALETTE_OPTIONS } from '../utils/palette';
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemePreference; label: string; icon: string }> = [
   { id: 'light', label: 'Terang', icon: 'light_mode' },
@@ -30,6 +32,7 @@ export function ProfilPage() {
   const syncMessage = useAppStore((s) => s.syncMessage);
   const isOnline = useAppStore((s) => s.isOnline);
   const themeMode = useAppStore((s) => s.themeMode);
+  const palette = useAppStore((s) => s.palette);
   const uiScale = useAppStore((s) => s.uiScale);
 
   const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
@@ -38,6 +41,7 @@ export function ProfilPage() {
   // Dinonaktifkan sementara bersama tombol Detail kartu Google Drive & Sheets
   // const setSyncDialogOpen = useAppStore((s) => s.setSyncDialogOpen);
   const setThemeMode = useAppStore((s) => s.setThemeMode);
+  const setPalette = useAppStore((s) => s.setPalette);
   const setUiScale = useAppStore((s) => s.setUiScale);
   const exportLocalBackup = useAppStore((s) => s.exportLocalBackup);
   const importLocalBackup = useAppStore((s) => s.importLocalBackup);
@@ -55,6 +59,7 @@ export function ProfilPage() {
   const [isBusy, setIsBusy] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [appearanceSheetOpen, setAppearanceSheetOpen] = useState(false);
 
   // State Ekspor/Impor Cadangan JSON
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -163,6 +168,17 @@ export function ProfilPage() {
       setPinBusy(false);
     }
   };
+
+  const isDarkActive =
+    themeMode === 'dark' ||
+    (themeMode === 'system' &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const activeThemeOption = THEME_OPTIONS.find((opt) => opt.id === themeMode) ?? THEME_OPTIONS[0];
+  const activePaletteOption = PALETTE_OPTIONS.find((opt) => opt.id === palette) ?? PALETTE_OPTIONS[0];
+  const activePaletteDots = isDarkActive ? activePaletteOption.dotsDark : activePaletteOption.dotsLight;
 
   const totalLocalNotes = catatanList.length + arsipList.length + sampahList.length;
 
@@ -377,45 +393,38 @@ export function ProfilPage() {
           aria-label="Pengaturan tampilan"
           className="soft-card w-full bg-[var(--sketch-paper)] divide-y divide-[var(--md-outline-variant)] overflow-hidden"
         >
-          {/* Tema tampilan */}
-          <div className="p-4 space-y-2.5">
-            <div className="flex items-center gap-3">
+          {/* Tema & Palet Warna (membuka Bottom Sheet Tampilan) */}
+          <button
+            type="button"
+            onClick={() => setAppearanceSheetOpen(true)}
+            data-testid="profile-appearance-trigger"
+            className="w-full min-h-[64px] p-4 flex items-center justify-between gap-3 text-left m3-state hover:bg-[var(--sketch-soft)]/50 transition-colors"
+          >
+            <div className="flex items-center gap-3 min-w-0">
               <span className="w-9 h-9 rounded-full bg-[var(--accent-pink)] text-[var(--accent-coral)] flex items-center justify-center shrink-0">
                 <MaterialIcon name="palette" className="text-[20px]" />
               </span>
-              <div>
-                <p className="text-[15px] font-extrabold text-on-surface">Tema tampilan</p>
-                <p className="text-[12px] text-on-surface-variant">Pilih terang, gelap, atau sistem</p>
+              <div className="min-w-0">
+                <p className="text-[15px] font-extrabold text-on-surface">Tampilan</p>
+                <p className="text-[12px] text-on-surface-variant truncate">
+                  {activeThemeOption.label} · {activePaletteOption.label}
+                </p>
               </div>
             </div>
 
-            <div
-              role="group"
-              aria-label="Pilih tema tampilan"
-              className="grid grid-cols-3 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
-            >
-              {THEME_OPTIONS.map((opt) => {
-                const active = themeMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void setThemeMode(opt.id)}
-                    data-testid={`profile-theme-${opt.id}-button`}
-                    className={`h-9 px-2.5 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
-                      active
-                        ? 'bg-primary text-on-primary shadow-sm'
-                        : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                  >
-                    <MaterialIcon name={opt.icon} className="text-[17px]" />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="flex items-center gap-1" aria-hidden="true">
+                {activePaletteDots.map((hex, idx) => (
+                  <span
+                    key={idx}
+                    className="w-3.5 h-3.5 rounded-full border border-[var(--md-outline)] shrink-0"
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </span>
+              <MaterialIcon name="chevron_right" className="text-[20px] text-on-surface-variant" />
             </div>
-          </div>
+          </button>
 
           {/* Skala UI & Ukuran Teks */}
           <div className="p-4 space-y-2.5">
@@ -874,6 +883,129 @@ export function ProfilPage() {
           </div>
         </div>
       )}
+
+      {/* Bottom Sheet Pengaturan Tampilan (Tema & Palet Warna) */}
+      {appearanceSheetOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-50 bg-scrim/25 transition-opacity"
+              onClick={() => setAppearanceSheetOpen(false)}
+              aria-hidden="true"
+            />
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label="Pengaturan tema dan palet warna"
+              data-testid="profile-appearance-sheet"
+              className="fixed inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-[var(--sketch-paper)] text-on-surface shadow-[var(--elevation-dialog)] border-t border-[var(--md-outline-variant)] px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[75dvh] overflow-y-auto overscroll-contain animate-panel-pop"
+            >
+              <div className="w-full max-w-[640px] mx-auto space-y-4">
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+                  <span aria-hidden="true" />
+                  <h2 className="text-[15px] font-extrabold text-on-surface text-center">
+                    Tampilan
+                  </h2>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setAppearanceSheetOpen(false)}
+                      aria-label="Tutup panel tampilan"
+                      data-testid="profile-appearance-sheet-close"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] transition-colors"
+                    >
+                      <MaterialIcon name="check" className="text-[20px]" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Tema Tampilan */}
+                <div className="space-y-2">
+                  <p className="text-[12px] font-bold text-on-surface-variant px-0.5">
+                    Tema Tampilan
+                  </p>
+                  <div
+                    role="group"
+                    aria-label="Pilih tema tampilan"
+                    className="grid grid-cols-3 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
+                  >
+                    {THEME_OPTIONS.map((opt) => {
+                      const active = themeMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => void setThemeMode(opt.id)}
+                          data-testid={`profile-theme-${opt.id}-button`}
+                          className={`min-h-[40px] h-10 px-2.5 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
+                            active
+                              ? 'bg-primary text-on-primary shadow-sm'
+                              : 'text-on-surface-variant hover:text-on-surface'
+                          }`}
+                        >
+                          <MaterialIcon name={opt.icon} className="text-[17px]" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Palet Warna */}
+                <div className="space-y-2">
+                  <p className="text-[12px] font-bold text-on-surface-variant px-0.5">
+                    Palet Warna
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-label="Pilih nuansa palet warna"
+                    data-testid="profile-palette-selector"
+                    className="grid grid-cols-3 gap-2"
+                  >
+                    {PALETTE_OPTIONS.map((opt) => {
+                      const active = palette === opt.id;
+                      const dots = isDarkActive ? opt.dotsDark : opt.dotsLight;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setPalette(opt.id)}
+                          data-testid={`profile-palette-${opt.id}-button`}
+                          className={`min-h-[48px] rounded-[14px] p-2 flex flex-col items-center justify-start gap-2 transition-all m3-state ${
+                            active
+                              ? 'border-2 border-[var(--md-primary)] bg-primary-container/25 text-on-surface font-bold shadow-sm'
+                              : 'border border-transparent bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface hover:border-[var(--md-outline-variant)] font-semibold'
+                          }`}
+                        >
+                          <span
+                            className="w-full h-12 rounded-[8px] border border-[var(--md-outline-variant)] bg-[var(--md-surface)] flex items-center justify-center gap-1 px-1"
+                            aria-hidden="true"
+                          >
+                            {dots.map((hex, idx) => (
+                              <span
+                                key={idx}
+                                className="w-3.5 h-3.5 rounded-full border border-[var(--md-outline)] shrink-0"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                          <span className="text-[11px] leading-tight text-center">
+                            {opt.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }

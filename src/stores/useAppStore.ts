@@ -76,6 +76,13 @@ import {
   type UiScalePreference,
 } from '../utils/uiScale';
 import {
+  applyPaletteToDocument,
+  parsePalette,
+  readCachedPalette,
+  writeCachedPalette,
+  type PalettePreference,
+} from '../utils/palette';
+import {
   getAutoLockOption,
   getCooldownRemainingSeconds,
   parseAutoLockTimeout,
@@ -90,7 +97,7 @@ export type FilterKategori = 'Semua' | 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type ModeTampilanBeranda = 'grid' | 'list' | 'kalender';
 export type AuthStage = 'loading' | 'onboarding' | 'setup-pin' | 'locked' | 'unlocked';
 export type ThemePreference = 'light' | 'dark' | 'system';
-export type { UiScalePreference };
+export type { PalettePreference, UiScalePreference };
 
 export type ActiveScreen =
   | { name: 'main' }
@@ -146,6 +153,7 @@ interface AppState {
   showCalendarCard: boolean;
   showMotivationCard: boolean;
   themeMode: ThemePreference;
+  palette: PalettePreference;
   uiScale: UiScalePreference;
   isOnline: boolean;
   snackbar: SnackbarState | null;
@@ -212,6 +220,7 @@ interface AppState {
   setShowCalendarCard: (visible: boolean) => Promise<void>;
   setShowMotivationCard: (visible: boolean) => Promise<void>;
   setThemeMode: (mode: ThemePreference) => Promise<void>;
+  setPalette: (id: PalettePreference) => void;
   setUiScale: (scale: UiScalePreference) => Promise<void>;
   setOnlineStatus: (online: boolean) => void;
   showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
@@ -314,6 +323,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   showCalendarCard: true,
   showMotivationCard: true,
   themeMode: 'light',
+  palette: readCachedPalette(),
   uiScale: readCachedUiScale(),
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   snackbar: null,
@@ -374,6 +384,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         : readCachedUiScale();
       writeCachedUiScale(resolvedUiScale);
       applyUiScaleToDocument(resolvedUiScale);
+      const resolvedPalette = readCachedPalette();
+      applyPaletteToDocument(resolvedPalette);
       const resolvedShowCalendarCard = storedCalendarVisible !== 'false';
       const resolvedShowMotivationCard = storedMotivationVisible !== 'false';
 
@@ -423,6 +435,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         spreadsheetId,
         lastSyncAt,
         themeMode: resolvedThemeMode,
+        palette: resolvedPalette,
         uiScale: resolvedUiScale,
         showCalendarCard: resolvedShowCalendarCard,
         showMotivationCard: resolvedShowMotivationCard,
@@ -1493,6 +1506,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   setThemeMode: async (mode) => {
     await setMetaValue(META_KEYS.THEME_MODE, mode);
     set({ themeMode: mode });
+  },
+
+  setPalette: (id) => {
+    const resolved = parsePalette(id);
+    writeCachedPalette(resolved);
+    applyPaletteToDocument(resolved);
+    set({ palette: resolved });
   },
 
   setUiScale: async (scale) => {
