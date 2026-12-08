@@ -88,6 +88,16 @@ import {
 } from '../utils/palette';
 import { DEFAULT_CUSTOM_PALETTE, type CustomPaletteInput } from '../theme/customPalette';
 import {
+  DEFAULT_HOME_BACKGROUND,
+  DEFAULT_HOME_BACKGROUND_SETTINGS,
+  isValidBackgroundDataUrl,
+  normalizeHomeBackgroundSettings,
+  parseHomeBackgroundSettings,
+  processBackgroundImageFile,
+  type HomeBackgroundSettings,
+  type HomeBackgroundState,
+} from '../utils/homeBackground';
+import {
   getAutoLockOption,
   getCooldownRemainingSeconds,
   parseAutoLockTimeout,
@@ -160,6 +170,7 @@ interface AppState {
   themeMode: ThemePreference;
   palette: PalettePreference;
   customPalette: CustomPaletteInput | null;
+  homeBackground: HomeBackgroundState;
   uiScale: UiScalePreference;
   isOnline: boolean;
   snackbar: SnackbarState | null;
@@ -232,6 +243,9 @@ interface AppState {
   setThemeMode: (mode: ThemePreference) => Promise<void>;
   setPalette: (id: PalettePreference) => void;
   setCustomPalette: (input: CustomPaletteInput) => void;
+  setHomeBackgroundImage: (source: File | string) => Promise<void>;
+  setHomeBackgroundSettings: (patch: Partial<HomeBackgroundSettings>) => Promise<void>;
+  resetHomeBackground: () => Promise<void>;
   setUiScale: (scale: UiScalePreference) => Promise<void>;
   setOnlineStatus: (online: boolean) => void;
   showSnackbar: (message: string, actionLabel?: string, onAction?: () => void) => void;
@@ -348,6 +362,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   themeMode: 'light',
   palette: readCachedPalette(),
   customPalette: readCachedCustomPalette(),
+  homeBackground: { ...DEFAULT_HOME_BACKGROUND },
   uiScale: readCachedUiScale(),
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   snackbar: null,
@@ -378,6 +393,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         storedUiScale,
         storedCalendarVisible,
         storedMotivationVisible,
+        storedHomeBgImage,
+        storedHomeBgSettings,
         outboxCount,
       ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
@@ -396,6 +413,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         getMetaValue(META_KEYS.UI_SCALE),
         getMetaValue(META_KEYS.CALENDAR_CARD_VISIBLE),
         getMetaValue(META_KEYS.MOTIVATION_CARD_VISIBLE),
+        getMetaValue(META_KEYS.HOME_BG_IMAGE),
+        getMetaValue(META_KEYS.HOME_BG_SETTINGS),
         db.outbox.count(),
       ]);
 
@@ -411,6 +430,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       const resolvedPalette = readCachedPalette();
       const resolvedCustomPalette = readCachedCustomPalette();
       applyPaletteToDocument(resolvedPalette);
+      const resolvedHomeBg: HomeBackgroundState = {
+        imageDataUrl: isValidBackgroundDataUrl(storedHomeBgImage) ? storedHomeBgImage : null,
+        ...parseHomeBackgroundSettings(storedHomeBgSettings),
+      };
       const resolvedShowCalendarCard = storedCalendarVisible !== 'false';
       const resolvedShowMotivationCard = storedMotivationVisible !== 'false';
 
@@ -462,6 +485,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         themeMode: resolvedThemeMode,
         palette: resolvedPalette,
         customPalette: resolvedCustomPalette,
+        homeBackground: resolvedHomeBg,
         uiScale: resolvedUiScale,
         showCalendarCard: resolvedShowCalendarCard,
         showMotivationCard: resolvedShowMotivationCard,
@@ -1536,7 +1560,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   openSearch: () => {
     ensureSubViewHistoryEntry('cari');
-    set({ activeScreen: { name: 'search' } });
+    set({ activeTab: 'beranda', activeScreen: { name: 'search' } });
   },
   openArsip: () => {
     ensureSubViewHistoryEntry('arsip');
@@ -1636,6 +1660,52 @@ export const useAppStore = create<AppState>((set, get) => ({
       customPalette: readCachedCustomPalette() ?? input,
       palette: 'custom',
     });
+  },
+
+  setHomeBackgroundImage: async (source) => {
+    const dataUrl =
+      typeof source === 'string' ? source : await processBackgroundImageFile(source);
+    if (!isValidBackgroundDataUrl(dataUrl)) {
+      throw new Error('Format gambar latar tidak valid.');
+    }
+    await setMetaValue(META_KEYS.HOME_BG_IMAGE, dataUrl);
+    set((prev) => ({
+      homeBackground: {
+        ...prev.homeBackground,
+        imageDataUrl: dataUrl,
+      },
+    }));
+  },
+
+  setHomeBackgroundSettings: async (patch) => {
+    const current = get().homeBackground;
+    const nextSettings = normalizeHomeBackgroundSettings({
+      dimPercent: current.dimPercent,
+      blurPx: current.blurPx,
+      matte: current.matte,
+      grooved: current.grooved,
+      ...patch,
+    });
+    set((prev) => ({
+      homeBackground: {
+        ...prev.homeBackground,
+        ...nextSettings,
+      },
+    }));
+    await setMetaValue(META_KEYS.HOME_BG_SETTINGS, JSON.stringify(nextSettings));
+  },
+
+  resetHomeBackground: async () => {
+    set({
+      homeBackground: {
+        imageDataUrl: null,
+        ...DEFAULT_HOME_BACKGROUND_SETTINGS,
+      },
+    });
+    await Promise.all([
+      deleteMetaValue(META_KEYS.HOME_BG_IMAGE),
+      deleteMetaValue(META_KEYS.HOME_BG_SETTINGS),
+    ]);
   },
 
   setUiScale: async (scale) => {

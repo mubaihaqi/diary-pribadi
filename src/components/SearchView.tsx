@@ -10,7 +10,8 @@ import { KATEGORI_AKTIF } from '../config/fitur';
 
 const FILTER_OPTIONS: readonly FilterKategori[] = ['Semua', 'Lihat', 'Dengar', 'Tulis', 'Makan'];
 
-export function SearchView() {
+export function SearchView({ variant = 'page' }: { variant?: 'page' | 'pane' } = {}) {
+  const isPane = variant === 'pane';
   const catatanList = useAppStore((s) => s.catatanList);
   const closeSubScreen = useAppStore((s) => s.closeSubScreen);
   const openExistingCatatan = useAppStore((s) => s.openExistingCatatan);
@@ -43,25 +44,60 @@ export function SearchView() {
     query.trim().length > 0 || kategori !== 'Semua' || dateFrom !== '' || dateTo !== '';
 
   return (
-    <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
+    <div
+      className={
+        isPane
+          ? 'h-full w-full overflow-x-clip text-on-surface flex flex-col overflow-hidden'
+          : 'sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col'
+      }
+    >
       {/* Kolom pil pencarian putih bersih dengan soft shadow */}
       <header
-        style={isKeyboardOpen ? { maxHeight: Math.max(120, Math.round(viewportHeight * 0.52)) } : undefined}
-        className="glass !border-x-0 !border-t-0 sticky top-0 z-20 w-full px-4 py-3 space-y-3 overflow-y-auto overscroll-contain"
+        style={
+          !isPane && isKeyboardOpen
+            ? { maxHeight: Math.max(120, Math.round(viewportHeight * 0.52)) }
+            : undefined
+        }
+        className={
+          isPane
+            ? 'sticky top-0 z-10 w-full px-3.5 pt-3.5 pb-3 border-b border-[var(--md-outline-variant)]/70 space-y-2.5 shrink-0'
+            : 'glass !border-x-0 !border-t-0 sticky top-0 z-20 w-full px-4 py-3 space-y-3 overflow-y-auto overscroll-contain'
+        }
       >
-        <div className="w-full max-w-[1040px] mx-auto space-y-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={closeSubScreen}
-              aria-label="Kembali"
-              data-testid="search-back-button"
-              className="w-12 h-12 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface shrink-0 active:scale-95 transition-transform"
-            >
-              <MaterialIcon name="arrow_back" />
-            </button>
+        <div className={isPane ? 'w-full space-y-2.5' : 'w-full max-w-[1040px] mx-auto space-y-3'}>
+          {isPane && (
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[16px] font-extrabold text-on-surface">Pencarian</h2>
+              <button
+                type="button"
+                onClick={closeSubScreen}
+                aria-label="Tutup pencarian"
+                data-testid="search-back-button"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface hover:bg-[var(--sketch-soft)] shrink-0 active:scale-95 transition-all"
+              >
+                <MaterialIcon name="close" className="text-[20px]" />
+              </button>
+            </div>
+          )}
 
-            <div className="h-12 flex-1 min-w-0 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] pl-4 pr-1 flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            {!isPane && (
+              <button
+                type="button"
+                onClick={closeSubScreen}
+                aria-label="Kembali"
+                data-testid="search-back-button"
+                className="w-12 h-12 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] flex items-center justify-center text-on-surface shrink-0 active:scale-95 transition-transform"
+              >
+                <MaterialIcon name="arrow_back" />
+              </button>
+            )}
+
+            <div
+              className={`${
+                isPane ? 'h-11' : 'h-12'
+              } flex-1 min-w-0 rounded-full bg-[var(--sketch-paper)] shadow-[var(--elevation-card)] pl-4 pr-1 flex items-center gap-2`}
+            >
             <MaterialIcon name="search" className="text-[20px] text-on-surface-variant shrink-0" />
             <input
               ref={inputRef}
@@ -87,7 +123,7 @@ export function SearchView() {
                 }}
                 aria-label="Hapus kata pencarian"
                 data-testid="search-clear-button"
-                className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-[var(--sketch-soft)] shrink-0"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-[var(--sketch-soft)] shrink-0"
               >
                 <MaterialIcon name="close" className="text-[20px]" />
               </button>
@@ -100,7 +136,9 @@ export function SearchView() {
               aria-label="Filter rentang tanggal"
               aria-pressed={showDateFilter || Boolean(dateFrom || dateTo)}
               data-testid="search-date-filter-button"
-              className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 shadow-[var(--elevation-card)] transition-colors ${
+              className={`${
+                isPane ? 'w-11 h-11' : 'w-12 h-12'
+              } rounded-full flex items-center justify-center shrink-0 shadow-[var(--elevation-card)] transition-colors ${
                 showDateFilter || dateFrom || dateTo
                   ? 'bg-primary text-on-primary'
                   : 'bg-[var(--sketch-paper)] text-on-surface'
@@ -199,8 +237,12 @@ export function SearchView() {
       </header>
 
       <main
-        style={{ paddingBottom: Math.max(24, keyboardHeight + 16) }}
-        className="flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-5 space-y-4 pb-safe"
+        style={isPane ? undefined : { paddingBottom: Math.max(24, keyboardHeight + 16) }}
+        className={
+          isPane
+            ? 'flex-1 w-full overflow-y-auto overscroll-contain p-3.5 space-y-3 pb-6'
+            : 'flex-1 w-full max-w-[1040px] mx-auto px-4 tablet:px-6 py-5 space-y-4 pb-safe'
+        }
       >
         <div className="flex items-center justify-between">
           <p className="m3-body-medium text-on-surface-variant">
@@ -211,7 +253,12 @@ export function SearchView() {
         </div>
 
         {results.length === 0 ? (
-          <div data-testid="search-empty-state" className="soft-card bg-[var(--sketch-paper)] px-6 py-12 text-center space-y-3">
+          <div
+            data-testid="search-empty-state"
+            className={`soft-card bg-[var(--sketch-paper)] text-center space-y-3 ${
+              isPane ? 'px-4 py-10' : 'px-6 py-12'
+            }`}
+          >
             <SketchDoodle variant="pencarian" className="w-48 h-36 mx-auto animate-sketch-wiggle" />
             <p className="m3-title-medium text-on-surface">Tidak ada catatan yang cocok</p>
             <p className="m3-body-medium text-on-surface-variant">
@@ -221,15 +268,18 @@ export function SearchView() {
         ) : (
           <div
             className={
-              results.length === 1
-                ? 'w-full grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3'
-                : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3.5'
+              isPane
+                ? 'w-full flex flex-col gap-2.5'
+                : results.length === 1
+                  ? 'w-full grid grid-cols-1 tablet:grid-cols-2 desktop:grid-cols-3 gap-3'
+                  : 'w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3.5'
             }
           >
             {results.map((note) => (
               <CatatanCard
                 key={note.id}
                 catatan={note}
+                layout={isPane ? 'list' : 'grid'}
                 onOpen={(item) => openExistingCatatan(item.id)}
                 highlightQuery={query}
               />

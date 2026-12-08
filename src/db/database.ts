@@ -178,6 +178,10 @@ export const META_KEYS = {
 
   // Daftar koleksi (JSON { updatedAt, items })
   KOLEKSI_LIST: 'koleksi_list',
+
+  // Latar belakang foto Beranda & Profil (lokal perangkat, tidak disinkronkan)
+  HOME_BG_IMAGE: 'home_bg_image',
+  HOME_BG_SETTINGS: 'home_bg_settings',
 } as const;
 
 export async function getMetaValue(key: string): Promise<string | null> {

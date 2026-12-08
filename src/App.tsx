@@ -5,6 +5,7 @@ import { OnboardingScreen } from './components/OnboardingScreen';
 import { PinLockScreen } from './components/PinLockScreen';
 import { SearchView } from './components/SearchView';
 import { SyncStatusDialog } from './components/SyncStatusDialog';
+import { useIsTabletUp } from './hooks/useIsTabletUp';
 import { ArsipPage } from './pages/ArsipPage';
 import { BerandaPage } from './pages/BerandaPage';
 import { EditorPage } from './pages/EditorPage';
@@ -35,6 +36,7 @@ export function App() {
   const setOnlineStatus = useAppStore((s) => s.setOnlineStatus);
   const skipNextPopRef = useRef(false);
   const wasInSubViewRef = useRef(false);
+  const isTabletUp = useIsTabletUp();
 
   useEffect(() => {
     void initializeApp();
@@ -243,6 +245,9 @@ export function App() {
     return <PinLockScreen />;
   }
 
+  const isSearchPane = isTabletUp && activeScreen.name === 'search';
+  const isProfilPane = isTabletUp && activeScreen.name === 'main' && activeTab === 'profil';
+
   return (
     <>
       {activeScreen.name === 'editor' ? (
@@ -257,14 +262,39 @@ export function App() {
           defaultTitle={activeScreen.defaultTitle}
           defaultKoleksiId={activeScreen.defaultKoleksiId}
         />
-      ) : activeScreen.name === 'search' ? (
+      ) : !isTabletUp && activeScreen.name === 'search' ? (
         <SearchView />
       ) : activeScreen.name === 'arsip' ? (
         <ArsipPage />
       ) : activeScreen.name === 'sampah' ? (
         <SampahPage />
       ) : (
-        <AppShell>{activeTab === 'beranda' ? <BerandaPage /> : <ProfilPage />}</AppShell>
+        <AppShell
+          supportingPane={
+            isSearchPane ? (
+              <SearchView variant="pane" />
+            ) : isProfilPane ? (
+              <ProfilPage variant="pane" />
+            ) : null
+          }
+          supportingPaneKey={isSearchPane ? 'search' : isProfilPane ? 'profil' : null}
+          supportingPaneTitle={
+            isSearchPane ? 'Panel Pencarian' : isProfilPane ? 'Panel Profil' : undefined
+          }
+          supportingPaneTestId={
+            isSearchPane
+              ? 'supporting-pane-search'
+              : isProfilPane
+                ? 'supporting-pane-profil'
+                : undefined
+          }
+        >
+          {!isTabletUp && activeTab === 'profil' ? (
+            <ProfilPage />
+          ) : (
+            <BerandaPage isSplitPaneOpen={isSearchPane || isProfilPane} />
+          )}
+        </AppShell>
       )}
 
       <SyncStatusDialog open={syncDialogOpen} onClose={() => setSyncDialogOpen(false)} />

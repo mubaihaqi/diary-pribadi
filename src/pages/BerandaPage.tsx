@@ -30,7 +30,7 @@ const VIEW_MODE_OPTIONS: ReadonlyArray<{ id: ModeTampilanBeranda; label: string;
   { id: 'kalender', label: 'Tampilan Kalender', icon: 'calendar_month' },
 ];
 
-export function BerandaPage() {
+export function BerandaPage({ isSplitPaneOpen = false }: { isSplitPaneOpen?: boolean } = {}) {
   const catatanList = useAppStore((s) => s.catatanList);
   const arsipList = useAppStore((s) => s.arsipList);
   const isLoadingNotes = useAppStore((s) => s.isLoadingNotes);
@@ -63,6 +63,8 @@ export function BerandaPage() {
 
   const googleConnected = useAppStore((s) => s.googleConnected);
   const isOnline = useAppStore((s) => s.isOnline);
+  const homeBackground = useAppStore((s) => s.homeBackground);
+  const hasHomeBackground = Boolean(homeBackground.imageDataUrl);
   const connectGoogleAccount = useAppStore((s) => s.connectGoogleAccount);
   const showSnackbar = useAppStore((s) => s.showSnackbar);
 
@@ -158,7 +160,11 @@ export function BerandaPage() {
       <section className="w-full flex items-center justify-between gap-3 pt-1">
         <h2
           data-testid="home-greeting"
-          className="text-[length:var(--ui-greeting-size)] leading-[var(--ui-greeting-lh)] font-extrabold tracking-tight text-on-surface truncate"
+          className={`text-[length:var(--ui-greeting-size)] leading-[var(--ui-greeting-lh)] font-extrabold tracking-tight text-on-surface truncate ${
+            hasHomeBackground
+              ? 'px-3.5 py-1 rounded-full bg-[var(--glass-card-bg)] backdrop-blur-md shadow-[var(--elevation-card)]'
+              : ''
+          }`}
         >
           <span className="highlight-yellow">{sapaan}</span>
         </h2>
@@ -382,7 +388,13 @@ export function BerandaPage() {
 
         {selectionMode && (
           <div className="w-full flex items-center justify-between gap-2 px-1 animate-panel-pop">
-            <span className="text-[13px] font-extrabold text-on-surface">
+            <span
+              className={
+                hasHomeBackground
+                  ? 'px-3 py-1 rounded-full bg-[var(--glass-card-bg)] backdrop-blur-md text-[13px] font-extrabold text-on-surface shadow-[var(--elevation-card)]'
+                  : 'text-[13px] font-extrabold text-on-surface'
+              }
+            >
               {selectedIds.length} dipilih
             </span>
             <div className="flex items-center gap-2 shrink-0">
@@ -425,9 +437,16 @@ export function BerandaPage() {
             ))}
           </div>
         ) : (
-          <div className="w-full columns-2 tablet:columns-3 desktop:columns-4 gap-3" aria-busy="true">
-            {[150, 210, 180, 130].map((h, idx) => (
-              <div key={idx} style={{ height: h }} className="mb-3 rounded-[26px] bg-surface-container-highest/60 animate-pulse" />
+          <div
+            className={
+              isSplitPaneOpen
+                ? 'w-full beranda-masonry columns-1 md:columns-2 desktop:columns-4'
+                : 'w-full beranda-masonry columns-2 tablet:columns-4 desktop:columns-6'
+            }
+            aria-busy="true"
+          >
+            {[150, 210, 180, 130, 190, 160].map((h, idx) => (
+              <div key={idx} style={{ height: h }} className="mb-[var(--ui-card-mb)] rounded-[var(--ui-card-radius)] bg-surface-container-highest/60 animate-pulse" />
             ))}
           </div>
         )
@@ -475,14 +494,34 @@ export function BerandaPage() {
         <section
           aria-label="Daftar catatan"
           data-testid="notes-masonry"
-          style={{ columnGap: 'var(--ui-grid-gap)' }}
-          className="w-full columns-2 tablet:columns-3 desktop:columns-4"
+          className={
+            isSplitPaneOpen
+              ? filteredNotes.length === 1
+                ? 'w-full beranda-masonry columns-1'
+                : filteredNotes.length === 2
+                  ? 'w-full beranda-masonry columns-1 md:columns-2'
+                  : filteredNotes.length === 3
+                    ? 'w-full beranda-masonry columns-1 md:columns-2 desktop:columns-3'
+                    : 'w-full beranda-masonry columns-1 md:columns-2 desktop:columns-4'
+              : filteredNotes.length === 1
+                ? 'w-full beranda-masonry columns-1'
+                : filteredNotes.length === 2
+                  ? 'w-full beranda-masonry columns-2'
+                  : filteredNotes.length === 3
+                    ? 'w-full beranda-masonry columns-2 tablet:columns-3'
+                    : filteredNotes.length === 4
+                      ? 'w-full beranda-masonry columns-2 tablet:columns-4'
+                      : filteredNotes.length === 5
+                        ? 'w-full beranda-masonry columns-2 tablet:columns-4 desktop:columns-5'
+                        : 'w-full beranda-masonry columns-2 tablet:columns-4 desktop:columns-6'
+          }
         >
           {filteredNotes.map((note) => (
             <CatatanCard
               key={note.id}
               catatan={note}
               layout="grid"
+              compactGrid
               selectionMode={selectionMode}
               selected={selectedIdSet.has(note.id)}
               onToggleSelect={toggleNoteSelection}

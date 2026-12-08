@@ -16,6 +16,7 @@ interface CatatanCardProps {
   onOpen: (catatan: CatatanRecord) => void;
   highlightQuery?: string;
   layout?: 'grid' | 'list';
+  compactGrid?: boolean;
   selectionMode?: boolean;
   selected?: boolean;
   onToggleSelect?: (catatan: CatatanRecord) => void;
@@ -57,6 +58,7 @@ export function CatatanCard({
   onOpen,
   highlightQuery,
   layout = 'grid',
+  compactGrid = false,
   selectionMode = false,
   selected = false,
   onToggleSelect,
@@ -113,7 +115,9 @@ export function CatatanCard({
 
   const baseFontClass = getFontClass(catatan.font);
   const fontPreviewClass =
-    catatan.font === 'Script' ? `${baseFontClass} text-[17px] leading-[22px]` : baseFontClass;
+    catatan.font === 'Script'
+      ? `${baseFontClass} ${compactGrid ? 'text-[16px] leading-[20px] desktop:text-[14.5px] desktop:leading-[19px]' : 'text-[17px] leading-[22px]'}`
+      : baseFontClass;
 
   const totalFallbackCount =
     mediaSummary.photoCount + mediaSummary.audioCount > 0
@@ -264,20 +268,36 @@ export function CatatanCard({
         )}
         */}
         {thumbUrl && (
-          <div className={`mx-2 mt-2 rounded-[14px] bg-surface-container overflow-hidden ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}>
+          <div
+            className={`bg-surface-container overflow-hidden ${
+              compactGrid
+                ? 'mx-2 mt-2 desktop:mx-1.5 desktop:mt-1.5 rounded-[14px] desktop:rounded-[11px]'
+                : 'mx-2 mt-2 rounded-[14px]'
+            } ${['aspect-[4/5]', 'aspect-[16/11]', 'aspect-square'][seed % 3]}`}
+          >
             <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
           </div>
         )}
 
-        <div style={{ padding: 'var(--ui-card-padding)' }} className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="m3-label-medium text-on-surface-variant whitespace-nowrap">
+        <div
+          style={{ padding: 'var(--ui-card-padding)' }}
+          className={compactGrid ? 'space-y-1.5 desktop:space-y-1' : 'space-y-1.5'}
+        >
+          <div className="flex items-center justify-between gap-2 desktop:gap-1 flex-wrap">
+            <span
+              className={`m3-label-medium text-on-surface-variant whitespace-nowrap ${
+                compactGrid ? 'desktop:text-[11px] desktop:leading-tight' : ''
+              }`}
+            >
               {formatTanggalCatatan(catatan.tanggal)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               {catatan.mood && (
                 <span data-testid={`catatan-card-mood-${catatan.mood.toLowerCase()}`} className="-rotate-6">
-                  <MoodSticker mood={catatan.mood} className="w-7 h-7" />
+                  <MoodSticker
+                    mood={catatan.mood}
+                    className={compactGrid ? 'w-7 h-7 tablet:w-6 tablet:h-6 desktop:w-5 desktop:h-5' : 'w-7 h-7'}
+                  />
                 </span>
               )}
               {KATEGORI_AKTIF && <KategoriChip kategori={catatan.kategori} size="sm" />}
@@ -299,22 +319,35 @@ export function CatatanCard({
           {(mediaSummary.photoCount > 0 ||
             mediaSummary.audioCount > 0 ||
             totalFallbackCount > 0) && (
-            <div className="pt-0.5 flex items-center gap-3 m3-label-medium text-on-surface-variant">
+            <div
+              className={`pt-0.5 flex items-center m3-label-medium text-on-surface-variant ${
+                compactGrid ? 'gap-3 desktop:gap-2 desktop:text-[11px]' : 'gap-3'
+              }`}
+            >
               {mediaSummary.photoCount > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <MaterialIcon name="image" className="text-[15px]" />
+                  <MaterialIcon
+                    name="image"
+                    className={compactGrid ? 'text-[15px] desktop:text-[13px]' : 'text-[15px]'}
+                  />
                   <span>{mediaSummary.photoCount}</span>
                 </span>
               )}
               {mediaSummary.audioCount > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <MaterialIcon name="mic" className="text-[15px]" />
+                  <MaterialIcon
+                    name="mic"
+                    className={compactGrid ? 'text-[15px] desktop:text-[13px]' : 'text-[15px]'}
+                  />
                   <span>{mediaSummary.audioCount}</span>
                 </span>
               )}
               {totalFallbackCount > 0 && (
                 <span className="inline-flex items-center gap-1">
-                  <MaterialIcon name="attach_file" className="text-[15px]" />
+                  <MaterialIcon
+                    name="attach_file"
+                    className={compactGrid ? 'text-[15px] desktop:text-[13px]' : 'text-[15px]'}
+                  />
                   <span>{totalFallbackCount}</span>
                 </span>
               )}
