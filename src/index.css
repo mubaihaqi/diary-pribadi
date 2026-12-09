@@ -813,4 +813,198 @@ article.catatan-content ul[data-type='taskList'] li[data-type='taskItem'][data-c
   .marquee-track {
     animation-duration: 120s;
   }
+
+  .baku-sprite-wrap[data-state] .baku-anim-breath,
+  .baku-sprite-wrap[data-state] .baku-anim-head,
+  .baku-sprite-wrap[data-state] .baku-anim-blink,
+  .baku-sprite-wrap[data-state] .baku-anim-bounce,
+  .baku-sprite-wrap[data-state] .baku-anim-munch,
+  .baku-sprite-wrap[data-state] .baku-anim-sleep,
+  .baku-sprite-wrap[data-state] .baku-anim-zz,
+  .baku-sprite-wrap[data-state] .baku-anim-wave,
+  .baku-sprite-wrap[data-state] .baku-anim-sparkle,
+  .baku-sprite-wrap[data-state] .baku-anim-egg-wobble {
+    animation: none;
+  }
+}
+
+/* BakuSprite: mode stiker (garis tepi putih) & animasi ekspresi berbasis data-state */
+.baku-sprite-wrap[data-tampilan='stiker'] .baku-sticker-target {
+  filter:
+    drop-shadow(2px 0 0 var(--baku-garis))
+    drop-shadow(-2px 0 0 var(--baku-garis))
+    drop-shadow(0 2px 0 var(--baku-garis))
+    drop-shadow(0 -2px 0 var(--baku-garis))
+    drop-shadow(1.4px 1.4px 0 var(--baku-garis))
+    drop-shadow(-1.4px 1.4px 0 var(--baku-garis))
+    drop-shadow(1.4px -1.4px 0 var(--baku-garis))
+    drop-shadow(-1.4px -1.4px 0 var(--baku-garis))
+    drop-shadow(0 4px 8px rgb(30 30 30 / 0.16));
+}
+
+@keyframes baku-breath {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes baku-head-sway {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-1.5deg);
+  }
+  75% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes baku-blink {
+  0%, 91%, 100% {
+    transform: scaleY(1);
+  }
+  94%, 96% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes baku-bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-9px) scale(1.03);
+  }
+  65% {
+    transform: translateY(0) scale(0.98, 1.02);
+  }
+}
+
+@keyframes baku-munch {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  25%, 75% {
+    transform: translateY(1.5px) scale(1.02, 0.98);
+  }
+  50% {
+    transform: translateY(-1px) scale(0.99, 1.02);
+  }
+}
+
+@keyframes baku-sleep-nod {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(2px) rotate(2deg);
+  }
+}
+
+@keyframes baku-zz-float {
+  0% {
+    opacity: 0.35;
+    transform: translate(0, 3px) scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(2px, -3px) scale(1);
+  }
+  100% {
+    opacity: 0.35;
+    transform: translate(0, 3px) scale(0.92);
+  }
+}
+
+@keyframes baku-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(-14deg);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes baku-sparkle-pulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes baku-egg-wobble {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-6deg);
+  }
+  45% {
+    transform: rotate(5deg);
+  }
+  70% {
+    transform: rotate(-3deg);
+  }
+}
+
+.baku-sprite-wrap[data-state='idle'] .baku-anim-breath {
+  transform-origin: 80px 132px;
+  animation: baku-breath 3.2s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='idle'] .baku-anim-head {
+  transform-origin: 80px 92px;
+  animation: baku-head-sway 6.4s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='idle'] .baku-anim-blink {
+  transform-origin: 80px 73px;
+  animation: baku-blink 4.6s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='tap'] .baku-anim-bounce {
+  transform-origin: 80px 132px;
+  animation: baku-bounce 0.6s ease-out infinite;
+}
+
+.baku-sprite-wrap[data-state='tap'] .baku-anim-egg-wobble {
+  transform-origin: 80px 136px;
+  animation: baku-egg-wobble 0.6s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='makan'] .baku-anim-munch {
+  transform-origin: 80px 132px;
+  animation: baku-munch 0.8s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='mengantuk'] .baku-anim-sleep {
+  transform-origin: 80px 92px;
+  animation: baku-sleep-nod 3s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='mengantuk'] .baku-anim-zz {
+  transform-origin: 125px 38px;
+  animation: baku-zz-float 2.4s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='kangen'] .baku-anim-wave {
+  transform-origin: 54px 104px;
+  animation: baku-wave 0.9s ease-in-out infinite;
+}
+
+.baku-sprite-wrap[data-state='tap'] .baku-anim-sparkle,
+.baku-sprite-wrap[data-state='kangen'] .baku-anim-sparkle {
+  transform-origin: 28px 82px;
+  animation: baku-sparkle-pulse 1.2s ease-in-out infinite;
 }

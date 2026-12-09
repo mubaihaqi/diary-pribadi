@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  BakuSprite,
+  type BakuSpriteState,
+  type BakuSpriteTahap,
+} from '../components/BakuSprite';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { BAKU_KONFIG, type TahapBaku } from '../config/bakuKonfig';
 import { useAppStore } from '../stores/useAppStore';
@@ -56,10 +61,30 @@ export function BakuPage() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [liveTap, setLiveTap] = useState(false);
+  const tapTimerRef = useRef<number | null>(null);
+
+  // State pratinjau sementara Tahap 10a (Telur & Bayi + 5 ekspresi)
+  const [previewTahap, setPreviewTahap] = useState<BakuSpriteTahap>('bayi');
+  const [previewState, setPreviewState] = useState<BakuSpriteState>('idle');
+  const [previewRetak, setPreviewRetak] = useState<0 | 1 | 2 | 3>(0);
 
   useEffect(() => {
     void loadBakuState();
+    return () => {
+      if (tapTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(tapTimerRef.current);
+      }
+    };
   }, [loadBakuState]);
+
+  const triggerLiveTap = () => {
+    setLiveTap(true);
+    if (typeof window !== 'undefined') {
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = window.setTimeout(() => setLiveTap(false), 650);
+    }
+  };
 
   const menetas = cekSudahMenetas(bakuMulaiPada, nowMs);
   const sisaMs = sisaWaktuMenetasMs(bakuMulaiPada, nowMs);
@@ -107,6 +132,14 @@ export function BakuPage() {
   const persenTelur = bakuMulaiPada
     ? Math.min(100, Math.max(0, Math.round(((totalJamMs - sisaMs) / totalJamMs) * 100)))
     : 0;
+  const retakLive: 0 | 1 | 2 | 3 =
+    !bakuMulaiPada || persenTelur < 25
+      ? 0
+      : persenTelur < 55
+        ? 1
+        : persenTelur < 85
+          ? 2
+          : 3;
 
   return (
     <div className="sketch-page min-h-dvh w-full max-w-full overflow-x-clip text-on-surface flex flex-col">
@@ -123,7 +156,7 @@ export function BakuPage() {
         <div className="min-w-0 flex-1">
           <h1 className="text-[20px] font-extrabold text-on-surface truncate">Baku</h1>
           <p className="text-[11px] font-semibold text-on-surface-variant">
-            Pendamping membaca &amp; menulis (tampilan teks sementara)
+            Pendamping membaca &amp; menulis (Pratinjau Tahap 10a)
           </p>
         </div>
       </header>
@@ -134,6 +167,23 @@ export function BakuPage() {
           data-testid="baku-status-card"
           className="soft-card w-full bg-[var(--sketch-paper)] p-5 space-y-4"
         >
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={triggerLiveTap}
+              aria-label="Baku, pendamping kamu"
+              data-testid="baku-live-sprite-button"
+              className="rounded-3xl p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <BakuSprite
+                tahap={!bakuMulaiPada || !menetas ? 'telur' : 'bayi'}
+                state={liveTap ? 'tap' : 'idle'}
+                tampilan="scene"
+                retak={retakLive}
+                size={180}
+              />
+            </button>
+          </div>
           {!bakuMulaiPada ? (
             <>
               <div className="space-y-1">
@@ -291,6 +341,109 @@ export function BakuPage() {
               {feedback.text}
             </p>
           )}
+        </section>
+
+        {/* Pratinjau Sprite Sementara (Tahap 10a: Telur & Bayi + 5 Ekspresi) */}
+        <section
+          data-testid="baku-preview-card"
+          className="soft-card bg-[var(--sketch-paper)] p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[13px] font-extrabold text-on-surface">
+                Pratinjau Sprite (Tahap 10a)
+              </h3>
+              <p className="text-[11px] text-on-surface-variant">
+                Bandingkan rupa Telur &amp; Bayi (mode scene &amp; stiker) dengan acuan karakter
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 tablet:grid-cols-[1fr_auto] gap-3 items-center">
+            <div className="rounded-[20px] bg-[var(--sketch-soft)] p-3 flex flex-col items-center justify-center gap-1">
+              <BakuSprite
+                tahap={previewTahap}
+                state={previewState}
+                tampilan="scene"
+                retak={previewRetak}
+                size={200}
+              />
+              <span className="text-[11px] font-bold text-on-surface-variant">
+                Mode scene (200px, tanpa garis putih)
+              </span>
+            </div>
+
+            <div className="rounded-[20px] bg-[#2D3B63] p-4 flex flex-col items-center justify-center gap-2 min-w-[132px]">
+              <BakuSprite
+                tahap={previewTahap}
+                state={previewState}
+                tampilan="stiker"
+                retak={previewRetak}
+                size={72}
+              />
+              <span className="text-[11px] font-bold text-white/90 text-center">
+                Mode stiker (72px)
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pilih tahap pratinjau">
+              {(['telur', 'bayi'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={previewTahap === t}
+                  onClick={() => setPreviewTahap(t)}
+                  data-testid={`baku-preview-tahap-${t}`}
+                  className={`h-8 px-3 rounded-full text-[12px] font-bold transition-colors ${
+                    previewTahap === t
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {t === 'telur' ? 'Telur' : 'Bayi'}
+                </button>
+              ))}
+
+              {previewTahap === 'telur' &&
+                ([0, 1, 2, 3] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={previewRetak === r}
+                    onClick={() => setPreviewRetak(r)}
+                    data-testid={`baku-preview-retak-${r}`}
+                    className={`h-8 px-2.5 rounded-full text-[11px] font-bold transition-colors ${
+                      previewRetak === r
+                        ? 'bg-secondary text-on-secondary'
+                        : 'bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    Retak {r}
+                  </button>
+                ))}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pilih ekspresi pratinjau">
+              {(['idle', 'tap', 'makan', 'mengantuk', 'kangen'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  aria-pressed={previewState === st}
+                  onClick={() => setPreviewState(st)}
+                  data-testid={`baku-preview-state-${st}`}
+                  className={`h-8 px-3 rounded-full text-[12px] font-bold capitalize transition-colors ${
+                    previewState === st
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Buku Poin (riwayat ringkas) */}

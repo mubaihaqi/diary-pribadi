@@ -325,3 +325,19 @@
   --ui-editor-script-size: 21px;
   --ui-editor-script-lh: 33px;
 }
+
+/* Token warna Baku (DESAIN.md 12.1 — kolom "Nilai pakai", tetap & tidak ditimpa palet) */
+:root {
+  --baku-badan: #93B9EE;
+  --baku-badan-gelap: #5071A2;
+  --baku-perut: #FDF1E3;
+  --baku-pipi: #FDB9C1;
+  --baku-mata: #262C3A;
+  --baku-garis-tubuh: #27324B;
+  --baku-garis: #FFFFFF;
+  --baku-telur: #FEF2E3;
+  --baku-telur-bintik: #FDCB81;
+  --baku-telur-garis: #583E32;
+  --baku-cookie: #FCC06F;
+  --baku-cookie-coklat: #7D4B28;
+}

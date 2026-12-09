@@ -31,7 +31,7 @@ AI wajib membaca file ini di awal setiap sesi dan memperbaruinya di akhir setiap
 | 7 | Uji menyeluruh, pengamanan, dokumentasi panduan, dan finalisasi | Belum | |
 | 8 | Kartu Ayat Harian + pilihan Motivasi/Ayat | Selesai dan lolos uji | 2026-12-09 |
 | 9 | Baku: buku poin, sinkron Sheets, telur | Selesai dan lolos uji | 2026-12-09 |
-| 10 | Baku: sprite, floating pet, halaman Baku, dock, Beri Makan | Belum | |
+| 10 | Baku: sprite, floating pet, halaman Baku, dock, Beri Makan | Sedang dikerjakan | |
 | 11 | Pembaca Al-Qur'an (604 halaman, offline) | Belum | |
 | 12 | Verifikasi bacaan suara, poin halaman, dan streak | Belum | |
 
@@ -85,3 +85,4 @@ Setelah menguji **Ekspor/Impor Cadangan (.json)**, **Tema tampilan**, dan **Gant
 - `2026-12-09` | Revisi Tampilan Tahap 8 (`AyatHarianCard`) | Kartu ayat dipadatkan menjadi carousel 2 slide (slide 1 Arab Amiri Quran, slide 2 terjemahan) dengan geser manual, auto-geser opsional yang berhenti saat `prefers-reduced-motion` aktif, tipografi/padding ringkas untuk HP, serta rujukan & tombol Salin tetap satu baris; selaras di `PRD.md` 5.6.
 - `2026-12-09` | Perbaikan Potongan Slide Tahap 8 (`AyatHarianCard`) | Mengganti `flex items-center` + `max-h-[88px]` pada slide carousel dengan `flex-col` + `my-auto`, padding vertikal `py-1.5` (`leading-[2]` Arab), dan `max-h-[168px]` agar baris & harakat atas/bawah pada ayat panjang tidak terpotong sambil tetap ringkas di HP.
 - `2026-12-09` | Tahap 9 — Baku: Buku Poin, Sinkron Sheets, & Telur | Menambah `BAKU_KONFIG`, Dexie v4 (`poin` & `OutboxRecord.entitas`), `poinRepo` + poin saat Simpan manual (batas 15/hari, tanpa tarik saat hapus/impor), `bakuLogika` + tes, tab Sheets `poin` (`A:H`) + sinkron `baku_mulai_pada` (terawal menang), cadangan v2 (`backupUtils`), alur online-only `Mulai`/`Beri Makan` dengan pengaman `min()` + rollback, dan UI sementara `#baku` tanpa gambar.
+- `2026-12-09` | Tahap 10a — Baku: Token & `BakuSprite` Telur + Bayi | Menambahkan token `--baku-*` pada `:root` memakai kolom "Nilai pakai" `DESAIN.md` 12.1 (`#93B9EE` badan dsb., sesuai `baku-character-sheet.png`, terpisah dari tema/palet), `BakuSprite.tsx` SVG modular (`telur` + retak `0..3` & `bayi` + 5 ekspresi `idle`/`tap`/`makan`/`mengantuk`/`kangen`, mode `stiker` vs `scene`, hormat `prefers-reduced-motion`), serta pratinjau visual sementara di `#baku`.
