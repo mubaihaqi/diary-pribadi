@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { id as localeId } from 'date-fns/locale';
+import { AyatHarianCard } from '../components/AyatHarianCard';
 import { CatatanCard } from '../components/CatatanCard';
 import { GoogleCalendarCard } from '../components/GoogleCalendarCard';
 import { SketchDoodle } from '../components/SketchDoodle';
@@ -13,12 +14,14 @@ import { countNotesPerKoleksi, matchesKoleksiFilter } from '../db/koleksiRepo';
 import type { CatatanRecord, KoleksiItem } from '../db/database';
 import { MaterialIcon } from '../components/MaterialIcon';
 import { KATEGORI_AKTIF } from '../config/fitur';
+import { DAFTAR_AYAT } from '../data/ayatHarian';
 import { pilihKutipanAcak } from '../data/kutipan';
 import {
   useAppStore,
   type FilterKategori,
   type ModeTampilanBeranda,
 } from '../stores/useAppStore';
+import { ayatHariIni } from '../utils/ayatHarian';
 import { filterNotes } from '../utils/catatanHelpers';
 import { dapatkanSapaan, formatTanggalLengkap } from '../utils/tanggal';
 
@@ -41,6 +44,7 @@ export function BerandaPage({ isSplitPaneOpen = false }: { isSplitPaneOpen?: boo
   const selectedCalendarDate = useAppStore((s) => s.selectedCalendarDate);
   const setSelectedCalendarDate = useAppStore((s) => s.setSelectedCalendarDate);
   const showMotivationCard = useAppStore((s) => s.showMotivationCard);
+  const berandaKartuMode = useAppStore((s) => s.berandaKartuMode);
   const openNewCatatan = useAppStore((s) => s.openNewCatatan);
   const openExistingCatatan = useAppStore((s) => s.openExistingCatatan);
   const openArsip = useAppStore((s) => s.openArsip);
@@ -77,6 +81,7 @@ export function BerandaPage({ isSplitPaneOpen = false }: { isSplitPaneOpen?: boo
   const sekarang = useMemo(() => new Date(), []);
   const sapaan = dapatkanSapaan(sekarang);
   const tanggalCompact = format(sekarang, 'EEE, d MMM', { locale: localeId });
+  const ayatHariIniItem = useMemo(() => ayatHariIni(sekarang, DAFTAR_AYAT), [sekarang]);
 
   const validKoleksiIds = useMemo(() => new Set(koleksiList.map((k) => k.id)), [koleksiList]);
   const koleksiCounts = useMemo(() => countNotesPerKoleksi(catatanList, validKoleksiIds), [catatanList, validKoleksiIds]);
@@ -178,29 +183,32 @@ export function BerandaPage({ isSplitPaneOpen = false }: { isSplitPaneOpen?: boo
         </span>
       </section>
 
-      {/* Running text motivasi sebaris yang opsional */}
-      {showMotivationCard && (
-        <section
-          aria-label="Kata motivasi hari ini"
-          data-testid="motivation-widget"
-          className="w-full h-11 rounded-full bg-[var(--accent-mint)] flex items-center gap-2 px-3.5 overflow-hidden"
-        >
-          <MaterialIcon name="auto_awesome" filled className="text-[18px] text-primary shrink-0" />
-          <div className="marquee-mask flex-1 min-w-0 overflow-hidden" data-testid="motivation-marquee">
-            <div className="marquee-track" key={kutipan.id}>
-              {[0, 1].map((copy) => (
-                <span
-                  key={copy}
-                  aria-hidden={copy === 1}
-                  className="whitespace-nowrap pr-16 text-[14px] font-semibold text-[var(--md-on-primary-container)] italic"
-                >
-                  “{kutipan.teks}”
-                </span>
-              ))}
+      {/* Kartu Beranda opsional: Motivasi (teks berjalan) atau Ayat harian (statis) */}
+      {showMotivationCard &&
+        (berandaKartuMode === 'ayat' && ayatHariIniItem ? (
+          <AyatHarianCard ayat={ayatHariIniItem} hasHomeBackground={hasHomeBackground} />
+        ) : (
+          <section
+            aria-label="Kata motivasi hari ini"
+            data-testid="motivation-widget"
+            className="w-full h-11 rounded-full bg-[var(--accent-mint)] flex items-center gap-2 px-3.5 overflow-hidden"
+          >
+            <MaterialIcon name="auto_awesome" filled className="text-[18px] text-primary shrink-0" />
+            <div className="marquee-mask flex-1 min-w-0 overflow-hidden" data-testid="motivation-marquee">
+              <div className="marquee-track" key={kutipan.id}>
+                {[0, 1].map((copy) => (
+                  <span
+                    key={copy}
+                    aria-hidden={copy === 1}
+                    className="whitespace-nowrap pr-16 text-[14px] font-semibold text-[var(--md-on-primary-container)] italic"
+                  >
+                    “{kutipan.teks}”
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        ))}
 
       {googleBanner && (
         <section className="soft-card w-full bg-[var(--sketch-paper)] p-4 flex items-center gap-3">

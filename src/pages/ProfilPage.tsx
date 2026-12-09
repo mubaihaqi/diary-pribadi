@@ -89,6 +89,8 @@ export function ProfilPage({ variant = 'page' }: { variant?: 'page' | 'pane' } =
   const setShowCalendarCard = useAppStore((s) => s.setShowCalendarCard);
   const showMotivationCard = useAppStore((s) => s.showMotivationCard);
   const setShowMotivationCard = useAppStore((s) => s.setShowMotivationCard);
+  const berandaKartuMode = useAppStore((s) => s.berandaKartuMode);
+  const setBerandaKartuMode = useAppStore((s) => s.setBerandaKartuMode);
 
   const [isBusy, setIsBusy] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -1165,39 +1167,84 @@ export function ProfilPage({ variant = 'page' }: { variant?: 'page' | 'pane' } =
             </button>
           </div>
 
-          {/* Visibilitas Widget Kata Motivasi Harian */}
-          <div className="p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-[var(--accent-yellow-soft)] text-on-surface flex items-center justify-center shrink-0">
-                <MaterialIcon name="auto_awesome" className="text-[20px]" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[15px] font-extrabold text-on-surface">Kata Motivasi Harian</p>
-                <p className="text-[12px] text-on-surface-variant">
-                  {showMotivationCard ? 'Tampil di Beranda' : 'Disembunyikan'}
-                </p>
+          {/* Visibilitas & Pilihan Kartu Beranda (Motivasi | Ayat harian) */}
+          <div className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-[var(--accent-yellow-soft)] text-on-surface flex items-center justify-center shrink-0">
+                  <MaterialIcon
+                    name={berandaKartuMode === 'ayat' ? 'menu_book' : 'auto_awesome'}
+                    className="text-[20px]"
+                  />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[15px] font-extrabold text-on-surface">
+                    {berandaKartuMode === 'ayat' ? 'Ayat Harian' : 'Kata Motivasi Harian'}
+                  </p>
+                  <p className="text-[12px] text-on-surface-variant">
+                    {showMotivationCard ? 'Tampil di Beranda' : 'Disembunyikan'}
+                  </p>
+                </div>
               </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showMotivationCard}
+                aria-label={
+                  showMotivationCard ? 'Sembunyikan kartu Beranda' : 'Tampilkan kartu Beranda'
+                }
+                data-testid="profile-motivation-toggle"
+                onClick={() => void setShowMotivationCard(!showMotivationCard)}
+                className={`relative w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${
+                  showMotivationCard ? 'bg-primary' : 'bg-surface-container-highest'
+                }`}
+              >
+                <span
+                  className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
+                    showMotivationCard ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showMotivationCard}
-              aria-label={
-                showMotivationCard ? 'Sembunyikan kata motivasi' : 'Tampilkan kata motivasi'
-              }
-              data-testid="profile-motivation-toggle"
-              onClick={() => void setShowMotivationCard(!showMotivationCard)}
-              className={`relative w-12 h-7 rounded-full p-1 transition-colors shrink-0 ${
-                showMotivationCard ? 'bg-primary' : 'bg-surface-container-highest'
-              }`}
-            >
-              <span
-                className={`block w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
-                  showMotivationCard ? 'translate-x-5' : 'translate-x-0'
-                }`}
-              />
-            </button>
+            <div className="space-y-1.5">
+              <p className="text-[12px] font-bold text-on-surface-variant px-0.5">
+                Kartu Beranda
+              </p>
+              <div
+                role="group"
+                aria-label="Pilih mode kartu Beranda"
+                data-testid="profile-beranda-kartu-selector"
+                className="grid grid-cols-2 gap-1 bg-[var(--sketch-soft)] p-1 rounded-full"
+              >
+                {(
+                  [
+                    { id: 'motivasi', label: 'Motivasi', icon: 'auto_awesome' },
+                    { id: 'ayat', label: 'Ayat harian', icon: 'menu_book' },
+                  ] as const
+                ).map((opt) => {
+                  const active = berandaKartuMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void setBerandaKartuMode(opt.id)}
+                      data-testid={`profile-beranda-kartu-${opt.id}-button`}
+                      className={`h-9 px-3 rounded-full text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors m3-state ${
+                        active
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      <MaterialIcon name={opt.icon} className="text-[16px]" />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -1353,15 +1400,23 @@ export function ProfilPage({ variant = 'page' }: { variant?: 'page' | 'pane' } =
           {/* Tentang Mindnotes */}
           <div
             data-testid="profile-setting-tentang-aplikasi-button"
-            className="w-full px-4 py-3.5 flex items-center gap-3 text-left"
+            className="w-full px-4 py-3.5 flex items-start gap-3 text-left"
           >
-            <span className="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5">
               <MaterialIcon name="info" className="text-[20px]" />
             </span>
-            <span className="flex-1 min-w-0">
+            <span className="flex-1 min-w-0 space-y-1">
               <span className="block text-[15px] font-extrabold text-on-surface">Tentang Mindnotes</span>
               <span className="block text-[12px] text-on-surface-variant">
                 Versi 0.6.0 · {catatanList.length} aktif · {arsipList.length} arsip
+              </span>
+              <span
+                data-testid="profile-tentang-sumber-ayat"
+                className="block text-[11.5px] leading-relaxed text-on-surface-variant"
+              >
+                Sumber teks Arab &amp; terjemahan Ayat Harian: Kementerian Agama RI melalui{' '}
+                <span className="font-semibold text-on-surface">equran.id API v1</span> (konten
+                terbuka untuk penggunaan edukasi dan non-komersial).
               </span>
             </span>
           </div>

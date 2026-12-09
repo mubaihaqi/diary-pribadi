@@ -19,6 +19,7 @@
 @import '@fontsource/crimson-pro/latin-400.css';
 @import '@fontsource/crimson-pro/latin-400-italic.css';
 @import '@fontsource/crimson-pro/latin-700.css';
+@import '@fontsource/amiri-quran/arabic-400.css';
 @import 'material-symbols/rounded.css';
 @import './theme/tokens.css';
 @import './theme/palettes.css';
@@ -143,6 +144,10 @@
 
   .font-book {
     font-family: 'Crimson Pro', Georgia, serif;
+  }
+
+  .font-arab {
+    font-family: 'Amiri Quran', 'Amiri', 'Scheherazade New', serif;
   }
 }
 

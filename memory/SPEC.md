@@ -28,6 +28,15 @@ Mindnotes adalah PWA offline-first untuk menulis, mencari, mengedit, menghapus, 
 - Catatan dari Acara: ketuk acara di kartu Kalender → `openNewCatatan(tanggalAcara, judulAcara)`.
 - Rekap Mingguan (Profil, tombol manual `WeeklyRecapButton`, hanya saat Google terhubung): `buildWeeklyRecap` (utils/rekapMood.ts, minggu Senin–Minggu, hanya catatan aktif) ditulis ulang ke tab `rekap_mingguan` (dibuat otomatis) lewat `writeWeeklyRecapSheet`. Kolom: minggu_mulai, minggu_selesai, total_catatan, mood_* (6), tanpa_mood, kategori_* (4), diperbarui_pada.
 
+## Pembaruan Desember 2026 (Baku, Ayat Harian, Al-Qur'an — rencana Tahap 8–12)
+
+Rencana, belum dikodekan. Rincian ada di `PRD.md` 5.6–5.8 dan `DESAIN.md` bagian 12.
+- Kartu Beranda dapat dipilih Motivasi atau Ayat harian (per perangkat); ayat dipilih deterministik berdasarkan tanggal dari daftar yang disediakan pemilik.
+- Baku: pendamping tapir bergaya stiker berwarna tetap; floating pet diam di tempat di Beranda, ikon Baku di dock; telur 24 jam sejak Mulai; 4 tahap dari total poin dimakan (100/400/1.000).
+- Buku poin `poin` (Dexie v4 + sheet `poin`) hanya bertambah dengan id deterministik; hanya poin yang sudah dimakan menambah pertumbuhan; Beri Makan menyuapi semua persediaan dan hanya aktif saat online, login Google, dan tersinkron.
+- Poin: catatan 25 kata +3 hingga maksimal +5 (batas 15 per hari); halaman Al-Qur'an terverifikasi +5 (maks 10 per hari) dengan bonus streak hingga +10 (satu hari libur gratis per 7 hari).
+- Verifikasi bacaan menganalisis suara di perangkat tanpa menyimpan audio; teks Al-Qur'an dan ayat hanya dari sumber yang disediakan pemilik.
+
 ## Sistem visual (lama — digantikan bagian di atas)
 - Warm Cream solid `#F7FBFA`, tanpa gradien.
 - Charcoal ink `#111316` untuk teks/border, border 2px, shadow offset keras.

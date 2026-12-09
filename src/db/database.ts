@@ -175,6 +175,7 @@ export const META_KEYS = {
   CALENDAR_ENABLED: 'calendar_enabled',
   CALENDAR_CARD_VISIBLE: 'calendar_card_visible',
   MOTIVATION_CARD_VISIBLE: 'motivation_card_visible',
+  BERANDA_KARTU_MODE: 'beranda_kartu_mode',
 
   // Daftar koleksi (JSON { updatedAt, items })
   KOLEKSI_LIST: 'koleksi_list',

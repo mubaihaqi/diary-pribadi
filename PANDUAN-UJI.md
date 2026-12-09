@@ -87,3 +87,82 @@ Gunakan daftar ini untuk menguji aplikasi **langsung di alamat Vercel** (HTTPS),
 - [ ] Aplikasi nyaman dipakai beraktivitas di HP dan tablet Android tanpa kendala berarti.
 - [ ] Repositori GitHub berstatus *private* dan tidak ada kredensial/rahasia yang terekspos di kode maupun riwayat commit.
 - [ ] Dokumentasi panduan pengguna (`PANDUAN.md`) dan `README.md` tersedia dan mudah dipahami.
+
+## Tahap 8 — Kartu Ayat Harian
+
+- [ ] Pengaturan menampilkan pilihan **Kartu Beranda: Motivasi | Ayat harian**.
+- [ ] Mode Motivasi: kartu lama dengan teks berjalan masih berfungsi seperti sebelumnya.
+- [ ] Mode Ayat: kartu **tidak bergerak**, Arab rata kanan dan terbaca jelas, terjemahan di bawahnya, rujukan `Surat: nomor` terlihat.
+- [ ] Tombol **Salin** menyalin Arab, arti, dan rujukan (tempel ke catatan untuk memeriksa).
+- [ ] Mode pesawat: kartu ayat tetap tampil.
+- [ ] Ayat di HP dan tablet **sama** pada tanggal yang sama; berganti saat tanggal berganti.
+- [ ] Arab terbaca di minimal 3 palet (terang dan gelap) dan di skala UI Kecil dan Besar.
+- [ ] Halaman Tentang memuat sumber teks dan terjemahan.
+
+## Tahap 9 — Baku: buku poin dan telur (UI sementara)
+
+- [ ] Tombol **Mulai** menampilkan hitung mundur 24 jam; menutup dan membuka aplikasi tidak mengulang.
+- [ ] Saat offline atau status belum *Tersinkron*: tombol **Mulai** dan **Beri Makan** nonaktif dengan teks yang jelas.
+- [ ] Catatan 24 kata lalu Simpan: persediaan **tidak** bertambah. Catatan 25 kata: bertambah **3**.
+- [ ] Edit catatan yang sama lalu Simpan tanpa menambah kata: persediaan **tetap**.
+- [ ] Tambah teks sampai sekitar 125 kata lalu Simpan: poin catatan itu naik menjadi 4, total bertambah **1**, bukan 4.
+- [ ] Hapus catatan lalu tulis ulang isi yang sama sebagai catatan baru: tidak menggandakan poin catatan lama.
+- [ ] Setelah 15 poin dari catatan di satu hari, catatan tambahan tidak menambah persediaan.
+- [ ] Menulis catatan saat mode pesawat tetap menambah persediaan lokal; setelah online dan sinkron tidak ada poin ganda.
+- [ ] **Beri Makan** (online, tersinkron) menyuapi seluruh persediaan: persediaan menjadi 0 dan total dimakan bertambah sejumlah itu.
+- [ ] **Dua perangkat:** setelah sinkron, persediaan, total dimakan, dan waktu mulai telur **sama** di HP dan tablet. Mulai telur di tablet saat HP belum Mulai: waktu menetas yang dipakai yang paling awal.
+- [ ] Impor cadangan `.json` lama berhasil dan **tidak** menambah poin. Ekspor lalu impor cadangan baru tidak menggandakan baris poin.
+- [ ] Spreadsheet `Mindnotes_DB` memiliki tab `poin` dengan header yang benar.
+
+## Tahap 10 — Baku: tumbuh dan interaksi
+
+- [ ] Telur: goyang saat diketuk, retak bertambah seiring waktu, hitung mundur akurat; menetas tepat 24 jam setelah Mulai dengan layar menetas **sekali**.
+- [ ] **Beri Makan:** animasi makan, persediaan menjadi 0, total dimakan bertambah, Baku tumbuh bila melewati ambang.
+- [ ] Tahap naik tepat di total dimakan 100, 400, dan 1.000; animasi dan teks naik tahap tampil sekali per kenaikan.
+- [ ] Persediaan 0: tombol Beri Makan nonaktif dengan teks yang menjelaskan cara mendapat cookies.
+- [ ] **Floating pet** tampil di Beranda, **diam di tempat** dengan gerak idle, tidak menutupi dock atau tombol `+`.
+- [ ] Floating pet **tidak** tampil di Editor/Mode Lihat, saat keyboard terbuka, di atas dialog atau *bottom sheet*, layar PIN, dan mode Pilih Beberapa.
+- [ ] Ketuk floating pet membuka halaman Baku; gestur **Kembali** HP kembali ke Beranda tanpa keluar aplikasi.
+- [ ] Ikon Baku di dock membuka halaman Baku dan muat bersama tombol `+` di layar sempit (360 px).
+- [ ] Sembunyikan floating pet lewat halaman Baku: pet hilang dari Beranda, dock tetap bisa membuka halaman Baku; tampilkan lagi berfungsi. Pilihan ini hanya berlaku di perangkat itu.
+- [ ] Tidak dibuka lebih dari 24 jam (atau ubah jam perangkat): saat dibuka Baku tampil mengantuk lalu menyapa kangen, lalu kembali idle. **Tidak ada** pesan menyalahkan dan progres tidak berkurang.
+- [ ] Warna Baku **sama** di semua palet (terang dan gelap). Sebagai floating pet ia terbaca jelas berkat garis tepi putih, termasuk di atas kartu dan latar berwarna biru.
+- [ ] "Kurangi gerakan" di Android mematikan animasi.
+- [ ] Sakelar "Tampilkan Baku" di Pengaturan menyembunyikan dan menampilkan seluruh fitur.
+- [ ] Halaman Baku menampilkan *scene* padang rumput: **siang** di mode terang dan **malam** di mode gelap; Baku tampil **tanpa garis tepi putih** dan ada bayangan tanah di bawah kakinya.
+- [ ] Teks dan tombol di atas *scene* tetap terbaca di semua palet; mengganti palet tidak mengubah warna Baku maupun *scene*.
+- [ ] Bentuk, proporsi, dan ekspresi (telur, 4 tahap, idle, tap, makan, mengantuk, kangen) mirip gambar acuan `docs/referensi/baku-character-sheet.png`.
+
+## Tahap 11 — Pembaca Al-Qur'an
+
+- [ ] Halaman 1 dan 604 terbuka dengan benar; teks Arab berharakat terbaca.
+- [ ] Lompat ke halaman, juz, dan surat membawa ke halaman yang tepat (uji 3 contoh yang kamu kenal).
+- [ ] Awal surat memiliki penanda nama surat; nomor ayat tampil.
+- [ ] Tombol terjemahan menampilkan dan menyembunyikan arti; pengaturan ukuran teks Arab berfungsi.
+- [ ] Mode pesawat: halaman dari juz yang **pernah dibuka** tetap terbuka.
+- [ ] Penanda terakhir baca tersimpan dan sama di HP dan tablet setelah sinkron.
+- [ ] Sakelar **Modul Al-Qur'an** menyembunyikan seluruh pintu masuknya tanpa mengganggu fitur lain.
+- [ ] Halaman Tentang memuat sumber data dan catatan bahwa teks tampil mengalir.
+- [ ] Waktu buka aplikasi tidak melambat terasa.
+
+## Tahap 12 — Verifikasi bacaan dan streak
+
+- [ ] Izin mikrofon diminta dengan penjelasan jelas; bila ditolak, muncul panduan Chrome Android.
+- [ ] Indikator mikrofon terlihat jelas saat aktif dan hilang saat selesai atau pindah halaman; layar tetap menyala selama sesi.
+- [ ] Membaca satu halaman sekitar 2 menit atau lebih dengan suara lalu **Selesai halaman**: lolos, persediaan **+5** (+ bonus streak bila halaman pertama hari itu).
+- [ ] Tekan Mulai, diam saja, lalu Selesai setelah lebih dari 2 menit: **tidak lolos**, tampil suara terdeteksi vs yang dibutuhkan.
+- [ ] Selesai sebelum 2 menit sambil bersuara: tidak lolos karena terlalu singkat. Hening lebih dari 20 detik: tidak lolos.
+- [ ] Memutar suara bising atau musik tanpa melantun sendiri: tidak lolos (catat hasilnya; jika ada yang lolos, laporkan).
+- [ ] Jeda lalu lanjut: waktu jeda tidak dihitung. Pindah ke aplikasi lain di tengah sesi: sesi dijeda dengan pesan saat kembali.
+- [ ] Halaman sama di hari yang sama hanya memberi poin sekali; halaman ke-11 di hari yang sama tidak menambah poin.
+- [ ] **Streak:** hari ke-1 bonus +1, hari ke-2 berturut-turut +2, dan seterusnya sampai maksimal +10 pada halaman pertama tiap hari.
+- [ ] Melewatkan **satu** hari dalam seminggu tidak memutus streak; melewatkan dua hari dalam 7 hari memutusnya dan hitungan mulai lagi dari 1 **tanpa pesan "streak hilang"** dan tanpa notifikasi.
+- [ ] Dikte dan perekam lampiran tidak bisa menyala bersamaan dengan sesi baca.
+- [ ] **Tidak ada audio tersimpan:** tidak ada berkas baru di folder `Audio` Drive dan tidak ada audio di ekspor cadangan.
+- [ ] Perangkat tanpa Wake Lock: tampil peringatan agar layar tidak dimatikan.
+
+## Uji lintas tahap (setelah Tahap 12)
+
+- [ ] Pakai seharian: 2 catatan, 3 halaman Al-Qur'an, 1 kali Beri Makan; angka persediaan dan total dimakan **sama** di kedua perangkat setelah sinkron.
+- [ ] Ganti ke 3 palet berbeda: Baku tetap berwarna sama, dan seluruh layar baru (halaman Baku, Pembaca, Kartu Ayat) tetap kontras dan serasi.
+- [ ] `npm test` dan `npm run build` lulus; tidak ada rahasia atau data pribadi di commit; `CATATAN-PROYEK.md` mutakhir.

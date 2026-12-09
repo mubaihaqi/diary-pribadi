@@ -110,6 +110,7 @@ import { getTodayIsoDate } from '../utils/tanggal';
 export type TabUtama = 'beranda' | 'profil';
 export type FilterKategori = 'Semua' | 'Lihat' | 'Dengar' | 'Tulis' | 'Makan';
 export type ModeTampilanBeranda = 'grid' | 'list' | 'kalender';
+export type BerandaKartuMode = 'motivasi' | 'ayat';
 export type AuthStage = 'loading' | 'onboarding' | 'setup-pin' | 'locked' | 'unlocked';
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type { PalettePreference, UiScalePreference };
@@ -167,6 +168,7 @@ interface AppState {
   selectedCalendarDate: string;
   showCalendarCard: boolean;
   showMotivationCard: boolean;
+  berandaKartuMode: BerandaKartuMode;
   themeMode: ThemePreference;
   palette: PalettePreference;
   customPalette: CustomPaletteInput | null;
@@ -240,6 +242,7 @@ interface AppState {
   setSelectedCalendarDate: (isoDate: string) => void;
   setShowCalendarCard: (visible: boolean) => Promise<void>;
   setShowMotivationCard: (visible: boolean) => Promise<void>;
+  setBerandaKartuMode: (mode: BerandaKartuMode) => Promise<void>;
   setThemeMode: (mode: ThemePreference) => Promise<void>;
   setPalette: (id: PalettePreference) => void;
   setCustomPalette: (input: CustomPaletteInput) => void;
@@ -359,6 +362,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedCalendarDate: getTodayIsoDate(),
   showCalendarCard: true,
   showMotivationCard: true,
+  berandaKartuMode: 'motivasi',
   themeMode: 'light',
   palette: readCachedPalette(),
   customPalette: readCachedCustomPalette(),
@@ -393,6 +397,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         storedUiScale,
         storedCalendarVisible,
         storedMotivationVisible,
+        storedBerandaKartuMode,
         storedHomeBgImage,
         storedHomeBgSettings,
         outboxCount,
@@ -413,6 +418,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         getMetaValue(META_KEYS.UI_SCALE),
         getMetaValue(META_KEYS.CALENDAR_CARD_VISIBLE),
         getMetaValue(META_KEYS.MOTIVATION_CARD_VISIBLE),
+        getMetaValue(META_KEYS.BERANDA_KARTU_MODE),
         getMetaValue(META_KEYS.HOME_BG_IMAGE),
         getMetaValue(META_KEYS.HOME_BG_SETTINGS),
         db.outbox.count(),
@@ -436,6 +442,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
       const resolvedShowCalendarCard = storedCalendarVisible !== 'false';
       const resolvedShowMotivationCard = storedMotivationVisible !== 'false';
+      const resolvedBerandaKartuMode: BerandaKartuMode =
+        storedBerandaKartuMode === 'ayat' ? 'ayat' : 'motivasi';
 
       const resolvedPinEnabled =
         storedPinEnabled === 'true'
@@ -489,6 +497,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         uiScale: resolvedUiScale,
         showCalendarCard: resolvedShowCalendarCard,
         showMotivationCard: resolvedShowMotivationCard,
+        berandaKartuMode: resolvedBerandaKartuMode,
         outboxCount,
         syncStatus: initialSyncStatus,
         syncMessage: isGoogleConnected
@@ -1634,6 +1643,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   setShowMotivationCard: async (visible) => {
     await setMetaValue(META_KEYS.MOTIVATION_CARD_VISIBLE, visible ? 'true' : 'false');
     set({ showMotivationCard: visible });
+  },
+  setBerandaKartuMode: async (mode) => {
+    await setMetaValue(META_KEYS.BERANDA_KARTU_MODE, mode);
+    set({ berandaKartuMode: mode });
   },
 
   setThemeMode: async (mode) => {

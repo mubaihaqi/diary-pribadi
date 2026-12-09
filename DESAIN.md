@@ -220,4 +220,80 @@ Bahasa Indonesia santai tapi sopan. Huruf kapital hanya di awal kalimat. Tombol 
   --md-ok: #2E7D32; --md-warn: #8A6100; --md-fail: #B3261E;
   --md-cat-lihat: #2F5DA8; --md-cat-dengar: #2F6B58;
   --md-cat-tulis: #8E3F6B; --md-cat-makan: #8B4F36;
-}
+}```
+
+## 12. Baku (pendamping interaktif)
+
+### 12.1 Karakter dan warna
+* Tapir kecil bertubuh bulat *chubby*, moncong pendek, telinga bulat, perut krem, dan pipi merah muda. Gaya *flat-cozy* yang lembut, tidak neon dan tidak mengilap. Tanpa taring, tatapan tajam, atau kesan suram.
+* **Acuan visual:** `docs/referensi/baku-character-sheet.png` berisi 10 pose. Bentuk, proporsi, dan ekspresi mengikuti gambar ini. Baris atas: telur, Bayi, Anak, Remaja, Dewasa. Baris bawah: idle (duduk menghadap depan), tap (melompat riang dengan garis kilau), makan (memegang *cookie*), mengantuk (mata tertutup dan "zZ"), kangen (melambai dengan mata berbinar).
+* Perbedaan antartahap berupa ukuran dan proporsi: Bayi kecil dan duduk, Anak berdiri dengan kepala besar, Remaja melangkah dengan senyum, Dewasa tegak dengan badan lebih besar dan perut krem lebih luas.
+* **Ekspresi di baris bawah digambar pada satu tahap.** Untuk tahap lain, ekspresi dibangun dari komponen modular (mata, mulut, lengan, garis kilau, "zZ", *cookie*) di atas badan tahap itu.
+* **Warna Baku tetap dan tidak ikut palet.** Token `--baku-*` didefinisikan di `tokens.css` pada `:root` dan tidak pernah ditimpa `palettes.css`.
+
+| Token | Nilai pakai | Spesifikasi awal | Dipakai untuk |
+|---|---|---|---|
+| `--baku-badan` | `#93B9EE` | `#5DA2F0` | Badan |
+| `--baku-badan-gelap` | `#5071A2` | `#3B6699` | Moncong, telapak, ekor, bayangan halus |
+| `--baku-perut` | `#FDF1E3` | `#FFF7E6` | Perut dan telinga dalam |
+| `--baku-pipi` | `#FDB9C1` | `#FF94AE` | Pipi |
+| `--baku-mata` | `#262C3A` | `#262C3A` | Mata, hidung, garis mulut |
+| `--baku-garis-tubuh` | `#27324B` | — | Garis tepi tubuh (selalu ada) |
+| `--baku-garis` | `#FFFFFF` | — | Garis tepi stiker (hanya mode stiker) |
+| `--baku-telur` | `#FEF2E3` | `#FFF5DF` | Cangkang telur |
+| `--baku-telur-bintik` | `#FDCB81` | `#F5C451` | Bintik telur |
+| `--baku-telur-garis` | `#583E32` | — | Garis tepi telur |
+| `--baku-cookie` | `#FCC06F` | `#F2B24C` | *Cookie* dan percikan kilau |
+| `--baku-cookie-coklat` | `#7D4B28` | `#7D4B28` | Serpihan cokelat |
+
+Kolom **Nilai pakai** diambil langsung dari gambar acuan, karena gambar itu tampil lebih lembut dan terang daripada spesifikasi awal (misalnya badan `#93B9EE` dibanding `#5DA2F0`). Dengan begitu hasil SVG sama dengan yang sudah disetujui. Jika ingin warna lebih pekat, ganti ke kolom **Spesifikasi awal**; cukup ubah nilai token, tanpa mengubah komponen.
+
+* **Dua mode tampilan.** Prop `tampilan` pada `BakuSprite`:
+
+| Mode | Dipakai di | Garis tepi putih | Bayangan |
+|---|---|---|---|
+| `stiker` | Floating pet di Beranda | Ya (±2 px pada ukuran 72 px) | Bayangan jatuh lembut |
+| `scene` | Halaman Baku (`#baku`) | **Tidak** | Bayangan tanah berbentuk elips di bawah kaki |
+
+  Garis tepi tubuh gelap (`--baku-garis-tubuh`) ada di kedua mode karena bagian dari gambar karakter. Garis tepi putih dibuat dengan CSS `filter` (`drop-shadow` bertumpuk ke empat arah) pada pembungkus ber-atribut `data-tampilan="stiker"`, sehingga mengikuti bentuk apa pun tanpa menggandakan path. Jika terasa berat di HP saat animasi, ganti dengan satu lapisan siluet bergaris putih di bawah karakter.
+* Alasan: sebagai floating pet, Baku muncul di atas banyak latar dan kartu sehingga butuh garis tepi untuk terbaca. Di halaman Baku ia berada di dalam *scene* padang rumput, dan garis tepi tebal akan membuatnya tampak seperti stiker tempelan.
+
+### 12.2 Ukuran, penempatan, dan *scene*
+* **Floating pet:** 72 px (target sentuh minimal 48 px), mode `stiker`, posisi tetap di sisi kiri, di atas dock: `bottom: calc(tinggi dock + 12px + env(safe-area-inset-bottom))`. Berada di bawah dialog, *bottom sheet*, dan layar PIN dalam urutan tumpukan (*z-index*).
+* **Halaman Baku:** mode `scene`, sprite 200–240 px di tengah, berdiri atau duduk di atas padang rumput.
+* ***Scene* padang rumput:** SVG berlapis (langit gradasi, awan tipis, bukit, padang rumput, rumput kecil dan bunga sebagai hiasan) yang dibuat sebagai bagian halaman. Warnanya **tetap dan terpisah dari palet** (token `--baku-scene-*`), dan punya dua varian mengikuti mode: **terang = siang**, **gelap = malam** (langit gelap berbintang, rumput lebih redup) agar tidak menyilaukan di tema gelap. Nilai awal (usulan, final saat *scene* dirancang):
+
+| Token | Siang | Malam |
+|---|---|---|
+| `--baku-scene-langit-atas` | `#CDE8FF` | `#1B2540` |
+| `--baku-scene-langit-bawah` | `#EAF6FF` | `#2D3B63` |
+| `--baku-scene-bukit` | `#A8D88A` | `#355A45` |
+| `--baku-scene-rumput` | `#8CC66F` | `#2B4D3A` |
+| `--baku-scene-rumput-tua` | `#6FB05A` | `#223F30` |
+
+* *Scene* bersifat dekoratif (`aria-hidden`). Elemen antarmuka di atasnya (nama tahap, bilah menuju tahap berikutnya, persediaan, tombol) memakai kartu `--md-surface-container` agar kontrasnya mengikuti palet. Awan atau rumput boleh bergerak sangat pelan dan berhenti bila `prefers-reduced-motion`.
+* **Dock:** ikon Baku (wajah tapir kecil atau ikon pengganti) di samping Beranda, Cari, Profil; label muncul pada item aktif seperti item lain. Uji muat pada lebar 360 px dengan tombol `+`.
+
+### 12.3 Gerak
+* `idle`: bernapas (skala 1,00 → 1,03, siklus ±3,2 dtk), berkedip acak tiap 3–6 dtk, goyang kecil sesekali.
+* `tap`: lompat kecil dengan ekspresi senang dan garis kilau ±0,6 dtk (pose baris bawah, kedua dari kiri).
+* `makan`: ±1,6 dtk, *cookie* masuk mulut, pipi mengembang (pose memegang *cookie*).
+* `mengantuk` → `kangen` → `idle` saat dibuka setelah lebih dari 24 jam: mengantuk ±1,5 dtk atau sampai diketuk (mata tertutup, "zZ"), lalu sapaan kangen ±3 dtk (melambai, mata berbinar).
+* Telur: goyang saat diketuk, retak 0–3 mengikuti waktu menetas.
+* Implementasi: SVG modular (badan, telinga, mata, mulut, lengan, *cookie*, kilau, "zZ") digerakkan CSS `@keyframes` dengan atribut `data-state`. **Tanpa pustaka animasi tambahan.** Semua animasi mati bila `prefers-reduced-motion: reduce` (tampil diam dengan ekspresi yang sesuai).
+
+### 12.4 Teks antarmuka Baku
+Hangat, singkat, tanpa kata yang menyalahkan atau menakut-nakuti. Contoh:
+
+| Situasi | Teks |
+|---|---|
+| Sapaan kangen | "Kamu datang! Baku kangen." |
+| Mengantuk | "Zzz... eh, ada kamu." |
+| Makan | "Nyam! Terima kasih." |
+| Persediaan kosong | "Belum ada cookies. Cerita hari ini bisa jadi cookies." |
+| Offline atau belum sinkron | "Baku butuh internet untuk makan, supaya cookies-nya tidak dobel di perangkat lain." |
+| Naik tahap | "Baku tumbuh jadi Anak!" |
+| Streak | "Hari membaca berturut-turut: 4" (tidak pernah menampilkan rantai putus) |
+
+### 12.5 Aksesibilitas
+Label `aria-label` "Baku, pendamping kamu" pada floating pet dan tombolnya; tidak ada suara; kontras teks di halaman Baku mengikuti palet (minimal 4,5:1); animasi menghormati "Kurangi gerakan".

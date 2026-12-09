@@ -22,6 +22,10 @@ Pemilik proyek memiliki pemahaman teknis dan alur pengembangan aplikasi, namun i
 12. Jika ada bagian `PRD.md` atau instruksi yang kurang jelas, ambigu, atau bertentangan, ajukan **satu pertanyaan terfokus** sebelum melanjutkan. Jika suatu fitur memiliki keterbatasan teknis pada browser atau Google API, sampaikan secara jujur dan tawarkan alternatif yang paling sesuai.
 13. Jangan menaikkan versi mayor pustaka atau mengganti *tech stack* utama di tengah proyek tanpa persetujuan pemilik.
 14. Pengujian fitur PWA, Service Worker, caching offline produksi, dan Google OAuth wajib diuji di **alamat deployment Vercel** (HTTPS), bukan hanya di pratinjau lokal/sementara.
+15. Untuk Tahap 8 dan seterusnya, bagian 5.6 sampai 5.8 `PRD.md` dan bagian 12 `DESAIN.md` berlaku penuh. Kerjakan hanya tahap yang diminta.
+16. **Jangan pernah menyimpan atau mengunggah audio** dari verifikasi bacaan (tanpa `MediaRecorder`, tanpa `Blob` audio, tanpa berkas di Drive atau cadangan). Mikrofon hanya dianalisis di perangkat lalu dibuang.
+17. **Jangan menulis atau mengarang teks Al-Qur'an, ayat harian, maupun terjemahan dari ingatan.** Gunakan hanya data dari berkas sumber yang disediakan pemilik; jika data belum ada, berhenti dan minta data.
+18. Teks dan perilaku Baku tidak boleh menyalahkan atau menakut-nakuti pengguna: tidak ada hukuman, kematian, atau pesan "streak hilang". Kata "yokai" tidak dipakai di teks aplikasi. Warna Baku memakai token `--baku-*`, bukan token palet.
 
 ## Format laporan setelah setiap tahap
 
