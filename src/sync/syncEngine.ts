@@ -14,6 +14,7 @@ import {
   type CatatanRecord,
   type MediaRecord,
   type OutboxRecord,
+  type PoinRecord,
 } from '../db/database';
 import {
   ensureDriveAndSpreadsheetWorkspace,
@@ -21,15 +22,18 @@ import {
   GoogleApiError,
   readAllMediaRows,
   readAllNoteRows,
+  readAllPoinRows,
   readAllSettingsRows,
   trashDriveFiles,
   uploadMediaFileToDrive,
   upsertMediaRow,
   upsertNoteRow,
+  upsertPoinRow,
   upsertSettingRow,
   type DriveWorkspaceIds,
 } from '../google/driveSheetsService';
 import { clearActiveAccessToken, getActiveAccessToken } from '../google/gisAuth';
+import { gabungPoinRecord, pilihMulaiPadaTerawal } from '../utils/bakuLogika';
 import { extractPlainText, sanitizeCatatanHtml } from '../utils/catatanHelpers';
 import {
   computeNextRetryTimestamp,
@@ -299,16 +303,66 @@ export async function runFullSync(options?: {
         );
       }
 
-      // 2. Tarik catatan & media remote lalu deteksi konflik
-      const [remoteNotes, remoteMedia, localNotes, localMedia, outboxItems, syncedVersions] =
+      // 1c. Sinkronkan `baku_mulai_pada` (jika dua perangkat berbeda, paling awal menang)
+      const localMulaiPada = await getMetaValue(META_KEYS.BAKU_MULAI_PADA);
+      const remoteMulaiRow = settingsRows.get('baku_mulai_pada');
+      const winnerMulaiPada = pilihMulaiPadaTerawal(localMulaiPada, remoteMulaiRow?.value);
+      if (winnerMulaiPada) {
+        if (winnerMulaiPada !== (localMulaiPada?.trim() || null)) {
+          await setMetaValue(META_KEYS.BAKU_MULAI_PADA, winnerMulaiPada);
+          pulledCount += 1;
+        }
+        if (winnerMulaiPada !== (remoteMulaiRow?.value?.trim() || null)) {
+          await upsertSettingRow(
+            accessToken,
+            workspace.spreadsheetId,
+            'baku_mulai_pada',
+            winnerMulaiPada,
+            remoteMulaiRow?.rowNumber
+          );
+        }
+      }
+
+      // 2. Tarik catatan, media, & poin remote lalu deteksi konflik
+      const [remoteNotes, remoteMedia, remotePoin, localNotes, localMedia, localPoin, outboxItems, syncedVersions] =
         await Promise.all([
           readAllNoteRows(accessToken, workspace.spreadsheetId),
           readAllMediaRows(accessToken, workspace.spreadsheetId),
+          readAllPoinRows(accessToken, workspace.spreadsheetId),
           db.catatan.toArray(),
           db.media.toArray(),
+          db.poin.toArray(),
           db.outbox.toArray(),
           readSyncedNoteVersions(),
         ]);
+
+      const localPoinMap = new Map(localPoin.map((p) => [p.id, p]));
+      const pendingPoinOutboxIds = new Set(
+        outboxItems.filter((x) => x.entitas === 'poin').map((x) => x.entitasId)
+      );
+
+      for (const [poinId, remotePoinRow] of remotePoin.entries()) {
+        const localRow = localPoinMap.get(poinId);
+        const merged = gabungPoinRecord(localRow, remotePoinRow.record);
+        if (!localRow || merged.poin !== localRow.poin || merged.updatedAt !== localRow.updatedAt) {
+          await db.poin.put(merged);
+          pulledCount += 1;
+        }
+        if (
+          localRow &&
+          merged.jenis === 'dapat' &&
+          merged.poin > remotePoinRow.record.poin &&
+          !pendingPoinOutboxIds.has(poinId)
+        ) {
+          await enqueueOutboxRecord('poin', merged.id, 'upsert', merged);
+        }
+      }
+
+      for (const localPoinRow of localPoin) {
+        if (!remotePoin.has(localPoinRow.id) && !pendingPoinOutboxIds.has(localPoinRow.id)) {
+          await enqueueOutboxRecord('poin', localPoinRow.id, 'upsert', localPoinRow);
+        }
+      }
 
       const localMediaMap = new Map(localMedia.map((m) => [m.id, m]));
       const pendingMediaOutboxIds = new Set(
@@ -453,12 +507,13 @@ export async function runFullSync(options?: {
         }
       }
 
-      // 3. Kuras antrean outbox dengan urutan aman: media -> catatan -> settings
+      // 3. Kuras antrean outbox dengan urutan aman: media -> catatan -> poin -> settings
       const now = Date.now();
       const priorityRank: Record<OutboxRecord['entitas'], number> = {
         media: 0,
         catatan: 1,
-        settings: 2,
+        poin: 2,
+        settings: 3,
       };
       const latestOutbox = (await db.outbox.toArray()).sort((a, b) => {
         const diffRank = priorityRank[a.entitas] - priorityRank[b.entitas];
@@ -590,12 +645,41 @@ export async function runFullSync(options?: {
             }
           });
           pushedCount += 1;
+        } else if (item.entitas === 'poin') {
+          const freshLocal = await db.poin.get(item.entitasId);
+          const localPoinToPush = freshLocal ?? (JSON.parse(item.payloadJson) as PoinRecord);
+          const existingPoinRow = remotePoin.get(localPoinToPush.id);
+          const mergedPoinToPush = existingPoinRow
+            ? gabungPoinRecord(localPoinToPush, existingPoinRow.record)
+            : localPoinToPush;
+
+          await upsertPoinRow(
+            accessToken,
+            workspace.spreadsheetId,
+            mergedPoinToPush,
+            existingPoinRow?.rowNumber
+          );
+          if (
+            !freshLocal ||
+            mergedPoinToPush.poin !== freshLocal.poin ||
+            mergedPoinToPush.updatedAt !== freshLocal.updatedAt
+          ) {
+            await db.poin.put(mergedPoinToPush);
+          }
+          await db.outbox.delete(item.id);
+          pushedCount += 1;
         } else if (item.entitas === 'settings') {
           const payload = JSON.parse(item.payloadJson) as { key?: string; value?: string };
           const key = payload.key ?? item.entitasId;
-          const value = payload.value ?? '';
+          let value = payload.value ?? '';
           if (key) {
             const existingSetting = settingsRows.get(key);
+            if (key === 'baku_mulai_pada') {
+              value = pilihMulaiPadaTerawal(value, existingSetting?.value) ?? value;
+              if (value) {
+                await setMetaValue(META_KEYS.BAKU_MULAI_PADA, value);
+              }
+            }
             await upsertSettingRow(
               accessToken,
               workspace.spreadsheetId,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { CatatanRecord } from '../db/database';
+import type { CatatanRecord, PoinRecord } from '../db/database';
 import {
   BACKUP_APP_ID,
   BACKUP_FORMAT_VERSION,
@@ -158,6 +158,53 @@ describe('planBackupMerge', () => {
       expect(parsed.notes[0].statusCatatan).toBe('diarsipkan');
       expect(parsed.notes[0].isDeleted).toBe(false);
       expect(parsed.notes[0].deletedAt).toBeNull();
+    }
+  });
+
+  it('tetap mengimpor cadangan formatVersion 1 tanpa poin dan memvalidasi formatVersion 2 dengan poin', () => {
+    const v1Json = JSON.stringify({
+      app: BACKUP_APP_ID,
+      formatVersion: 1,
+      exportedAt: '2026-12-02T03:00:00.000Z',
+      totalCatatan: 1,
+      catatan: [makeSampleNote({ teksPolos: 'satu '.repeat(30).trim() })],
+    });
+    const parsedV1 = parseAndValidateBackupJson(v1Json);
+    expect(parsedV1.ok).toBe(true);
+    if (parsedV1.ok) {
+      // Impor v1 tidak membuat/menambah baris poin baru dari teks catatan
+      expect(parsedV1.poin).toEqual([]);
+    }
+
+    const poinRows: PoinRecord[] = [
+      {
+        id: 'dapat:catatan:note-1',
+        tanggal: '2026-12-09',
+        jenis: 'dapat',
+        sumber: 'catatan',
+        refId: 'note-1',
+        poin: 3,
+        createdAt: '2026-12-09T01:00:00.000Z',
+        updatedAt: '2026-12-09T01:00:00.000Z',
+      },
+      {
+        id: 'dapat:catatan:note-1',
+        tanggal: '2026-12-09',
+        jenis: 'dapat',
+        sumber: 'catatan',
+        refId: 'note-1',
+        poin: 5,
+        createdAt: '2026-12-09T01:00:00.000Z',
+        updatedAt: '2026-12-09T02:00:00.000Z',
+      },
+    ];
+    const v2Payload = buildBackupPayload([makeSampleNote()], undefined, poinRows);
+    expect(v2Payload.formatVersion).toBe(2);
+    const parsedV2 = parseAndValidateBackupJson(JSON.stringify(v2Payload));
+    expect(parsedV2.ok).toBe(true);
+    if (parsedV2.ok) {
+      expect(parsedV2.poin).toHaveLength(1);
+      expect(parsedV2.poin[0].poin).toBe(5);
     }
   });
 });

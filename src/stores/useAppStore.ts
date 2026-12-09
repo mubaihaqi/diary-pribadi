@@ -47,8 +47,16 @@ import {
   META_KEYS,
   setMetaValue,
   type CatatanRecord,
+  type PoinRecord,
 } from '../db/database';
 import { cacheDownloadedMediaBlob, softDeleteMediaForCatatan } from '../db/mediaRepo';
+import {
+  batalkanPoinMakanBelumTerkirim,
+  beriPoinCatatanJikaLayak,
+  buatPoinMakanTransaksi,
+  listSemuaPoin,
+  mergeImportedPoinWithOutbox,
+} from '../db/poinRepo';
 import {
   clearActiveAccessToken,
   getActiveAccessToken,
@@ -59,6 +67,7 @@ import {
 } from '../google/gisAuth';
 import {
   downloadDriveMediaBlob,
+  fetchGoogleServerNowIso,
   fetchGoogleUserProfile,
   GoogleApiError,
 } from '../google/driveSheetsService';
@@ -69,6 +78,12 @@ import {
   runFullSync,
   type SyncHealthStatus,
 } from '../sync/syncEngine';
+import {
+  bisaBeriMakan,
+  bisaMulaiTelur,
+  persediaan as hitungPersediaanBaku,
+  PESAN_BAKU_BUTUH_INTERNET,
+} from '../utils/bakuLogika';
 import { hashPin, verifyPin } from '../utils/pinCrypto';
 import {
   applyUiScaleToDocument,
@@ -129,7 +144,8 @@ export type ActiveScreen =
     }
   | { name: 'search' }
   | { name: 'arsip' }
-  | { name: 'sampah' };
+  | { name: 'sampah' }
+  | { name: 'baku' };
 
 export interface SnackbarState {
   message: string;
@@ -180,6 +196,9 @@ interface AppState {
   catatanList: CatatanRecord[];
   arsipList: CatatanRecord[];
   sampahList: CatatanRecord[];
+  bakuPoinList: PoinRecord[];
+  bakuMulaiPada: string | null;
+  isBakuBusy: boolean;
   isLoadingNotes: boolean;
   mediaVersion: number;
   mediaUploadProgress: Record<string, number>;
@@ -230,7 +249,11 @@ interface AppState {
   openSearch: () => void;
   openArsip: () => void;
   openSampah: () => void;
+  openBaku: () => void;
   closeSubScreen: () => void;
+  loadBakuState: () => Promise<void>;
+  mulaiTelurBaku: () => Promise<{ ok: boolean; message: string }>;
+  beriMakanBaku: () => Promise<{ ok: boolean; message: string; fedAmount?: number }>;
 
   setFilterKategori: (kategori: FilterKategori) => void;
   setFilterKoleksiId: (id: string | null) => void;
@@ -374,6 +397,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   catatanList: [],
   arsipList: [],
   sampahList: [],
+  bakuPoinList: [],
+  bakuMulaiPada: null,
+  isBakuBusy: false,
   isLoadingNotes: false,
   mediaVersion: 0,
   mediaUploadProgress: {},
@@ -400,6 +426,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         storedBerandaKartuMode,
         storedHomeBgImage,
         storedHomeBgSettings,
+        storedBakuMulaiPada,
+        initialPoinList,
         outboxCount,
       ] = await Promise.all([
         getMetaValue(META_KEYS.PIN_HASH),
@@ -421,6 +449,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         getMetaValue(META_KEYS.BERANDA_KARTU_MODE),
         getMetaValue(META_KEYS.HOME_BG_IMAGE),
         getMetaValue(META_KEYS.HOME_BG_SETTINGS),
+        getMetaValue(META_KEYS.BAKU_MULAI_PADA),
+        listSemuaPoin(),
         db.outbox.count(),
       ]);
 
@@ -498,6 +528,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         showCalendarCard: resolvedShowCalendarCard,
         showMotivationCard: resolvedShowMotivationCard,
         berandaKartuMode: resolvedBerandaKartuMode,
+        bakuPoinList: initialPoinList,
+        bakuMulaiPada: storedBakuMulaiPada?.trim() || null,
         outboxCount,
         syncStatus: initialSyncStatus,
         syncMessage: isGoogleConnected
@@ -1176,6 +1208,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadNotes: async () => {
     set({ isLoadingNotes: true });
     void get().loadKoleksi();
+    void get().loadBakuState();
     try {
       const buckets = await loadNoteBuckets();
       set({
@@ -1189,11 +1222,16 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   saveCatatanLocal: async (input) => {
     const saved = await saveCatatan(input);
-    const buckets = await loadNoteBuckets();
+    await beriPoinCatatanJikaLayak(saved);
+    const [buckets, bakuPoinList] = await Promise.all([
+      loadNoteBuckets(),
+      listSemuaPoin(),
+    ]);
 
     const { googleConnected, isOnline } = get();
     set({
       ...buckets,
+      bakuPoinList,
       syncStatus: resolvePendingSyncStatus(googleConnected, isOnline),
     });
 
@@ -1394,7 +1432,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         return { ok: false, totalCount: 0, message };
       }
 
-      const payload = buildBackupPayload(notes, await loadKoleksiState());
+      const [koleksiState, poinList] = await Promise.all([loadKoleksiState(), listSemuaPoin()]);
+      const payload = buildBackupPayload(notes, koleksiState, poinList);
       triggerJsonDownload(payload);
       const message = `Berhasil mengekspor ${notes.length} catatan ke berkas cadangan (.json).`;
       set({ snackbar: { message } });
@@ -1422,15 +1461,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       }
 
       const result = await mergeImportedCatatanWithOutbox(validation.notes);
+      const poinMergeResult = await mergeImportedPoinWithOutbox(validation.poin);
       const mergedKoleksi = unionKoleksi(await loadKoleksiState(), validation.koleksi);
       if (mergedKoleksi) {
         await persistKoleksiState(mergedKoleksi);
         set({ koleksiList: mergedKoleksi.items });
       }
-      const buckets = await loadNoteBuckets();
+      const [buckets, bakuPoinList] = await Promise.all([
+        loadNoteBuckets(),
+        listSemuaPoin(),
+      ]);
 
       const { googleConnected, isOnline } = get();
-      const changedCount = result.addedCount + result.updatedCount;
+      const changedCount =
+        result.addedCount +
+        result.updatedCount +
+        poinMergeResult.addedCount +
+        poinMergeResult.updatedCount;
       const parts: string[] = [];
       if (result.addedCount > 0) parts.push(`${result.addedCount} ditambahkan`);
       if (result.updatedCount > 0) parts.push(`${result.updatedCount} diperbarui`);
@@ -1447,6 +1494,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       set({
         ...buckets,
+        bakuPoinList,
         syncStatus: !googleConnected
           ? 'lokal'
           : buckets.outboxCount > 0
@@ -1579,7 +1627,166 @@ export const useAppStore = create<AppState>((set, get) => ({
     ensureSubViewHistoryEntry('sampah');
     set({ activeScreen: { name: 'sampah' } });
   },
+  openBaku: () => {
+    ensureSubViewHistoryEntry('baku');
+    void get().loadBakuState();
+    set({ activeScreen: { name: 'baku' } });
+  },
   closeSubScreen: () => set({ activeScreen: { name: 'main' } }),
+
+  loadBakuState: async () => {
+    const [bakuPoinList, storedMulai] = await Promise.all([
+      listSemuaPoin(),
+      getMetaValue(META_KEYS.BAKU_MULAI_PADA),
+    ]);
+    set({
+      bakuPoinList,
+      bakuMulaiPada: storedMulai?.trim() || null,
+    });
+  },
+
+  mulaiTelurBaku: async () => {
+    const state = get();
+    if (state.isBakuBusy) {
+      return { ok: false, message: 'Sedang memproses permintaan Baku.' };
+    }
+    const cekAwal = bisaMulaiTelur({
+      online: state.isOnline,
+      google: state.googleConnected,
+      tersinkron: state.syncStatus === 'tersinkron' && state.outboxCount === 0,
+      mulaiPada: state.bakuMulaiPada,
+    });
+    if (!cekAwal.boleh) {
+      return { ok: false, message: cekAwal.alasan ?? PESAN_BAKU_BUTUH_INTERNET };
+    }
+
+    set({ isBakuBusy: true });
+    try {
+      await get().syncNow();
+      await get().loadBakuState();
+
+      const setelahPull = get();
+      if (setelahPull.bakuMulaiPada) {
+        return { ok: true, message: 'Telur sudah dimulai sebelumnya dan diselaraskan.' };
+      }
+      if (
+        !setelahPull.isOnline ||
+        !setelahPull.googleConnected ||
+        setelahPull.syncStatus !== 'tersinkron' ||
+        setelahPull.outboxCount > 0
+      ) {
+        return { ok: false, message: PESAN_BAKU_BUTUH_INTERNET };
+      }
+
+      const token = getActiveAccessToken();
+      const startedAt = token ? await fetchGoogleServerNowIso(token) : new Date().toISOString();
+
+      await setMetaValue(META_KEYS.BAKU_MULAI_PADA, startedAt);
+      await enqueueSettingSync('baku_mulai_pada', startedAt);
+      const pendingOutboxCount = await db.outbox.count();
+      set({ bakuMulaiPada: startedAt, outboxCount: pendingOutboxCount });
+
+      await get().syncNow();
+      const akhir = get();
+      if (akhir.syncStatus !== 'tersinkron') {
+        const outboxSetting = (await db.outbox.where('entitasId').equals('baku_mulai_pada').toArray()).filter(
+          (item) => item.entitas === 'settings',
+        );
+        if (outboxSetting.length > 0) {
+          await db.outbox.bulkDelete(outboxSetting.map((x) => x.id));
+          await deleteMetaValue(META_KEYS.BAKU_MULAI_PADA);
+          const countAfterRollback = await db.outbox.count();
+          set({ bakuMulaiPada: null, outboxCount: countAfterRollback });
+          return {
+            ok: false,
+            message: 'Gagal menyinkronkan waktu mulai telur ke Google Sheets. Coba lagi.',
+          };
+        }
+      }
+
+      await get().loadBakuState();
+      return { ok: true, message: 'Telur Baku dimulai! Akan menetas dalam 24 jam.' };
+    } finally {
+      set({ isBakuBusy: false });
+    }
+  },
+
+  beriMakanBaku: async () => {
+    const state = get();
+    if (state.isBakuBusy) {
+      return { ok: false, message: 'Sedang memproses makan Baku.' };
+    }
+    const cekAwal = bisaBeriMakan({
+      online: state.isOnline,
+      google: state.googleConnected,
+      tersinkron: state.syncStatus === 'tersinkron' && state.outboxCount === 0,
+      persediaan: hitungPersediaanBaku(state.bakuPoinList),
+    });
+    if (!cekAwal.boleh) {
+      return { ok: false, message: cekAwal.alasan ?? PESAN_BAKU_BUTUH_INTERNET };
+    }
+
+    set({ isBakuBusy: true });
+    try {
+      // Langkah 2 PRD 5.7: sinkronkan dulu untuk menarik data terbaru lintas perangkat
+      await get().syncNow();
+      await get().loadBakuState();
+
+      const setelahPull = get();
+      const jumlahPersediaan = hitungPersediaanBaku(setelahPull.bakuPoinList);
+      const cekSetelahPull = bisaBeriMakan({
+        online: setelahPull.isOnline,
+        google: setelahPull.googleConnected,
+        tersinkron:
+          setelahPull.syncStatus === 'tersinkron' && setelahPull.outboxCount === 0,
+        persediaan: jumlahPersediaan,
+      });
+      if (!cekSetelahPull.boleh) {
+        return { ok: false, message: cekSetelahPull.alasan ?? PESAN_BAKU_BUTUH_INTERNET };
+      }
+
+      // Langkah 4 PRD 5.7: tulis satu baris makan + outbox dalam satu transaksi Dexie
+      const makanRecord = await buatPoinMakanTransaksi(jumlahPersediaan, getTodayIsoDate());
+      const [poinTerbaru, outboxTerbaru] = await Promise.all([
+        listSemuaPoin(),
+        db.outbox.count(),
+      ]);
+      set({
+        bakuPoinList: poinTerbaru,
+        outboxCount: outboxTerbaru,
+        syncStatus: resolvePendingSyncStatus(setelahPull.googleConnected, setelahPull.isOnline),
+      });
+
+      // Langkah 5 PRD 5.7: sinkronkan ke Sheets; batalkan baris lokal jika gagal & belum menyentuh Sheets
+      await get().syncNow();
+      const akhir = get();
+      if (akhir.syncStatus !== 'tersinkron') {
+        const dibatalkan = await batalkanPoinMakanBelumTerkirim(makanRecord.id);
+        await get().loadBakuState();
+        const sisaOutbox = await db.outbox.count();
+        set({ outboxCount: sisaOutbox });
+        if (dibatalkan) {
+          return {
+            ok: false,
+            message: 'Gagal menyinkronkan makan ke Google Sheets. Cookies dikembalikan ke persediaan.',
+          };
+        }
+        return {
+          ok: false,
+          message: 'Sinkronisasi makan masih tertunda; akan diselesaikan otomatis saat terhubung.',
+        };
+      }
+
+      await get().loadBakuState();
+      return {
+        ok: true,
+        fedAmount: jumlahPersediaan,
+        message: `Baku menyantap ${jumlahPersediaan} cookies!`,
+      };
+    } finally {
+      set({ isBakuBusy: false });
+    }
+  },
 
   setFilterKategori: (kategori) => set({ filterKategori: kategori }),
 

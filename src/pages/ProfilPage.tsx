@@ -47,6 +47,7 @@ export function ProfilPage({ variant = 'page' }: { variant?: 'page' | 'pane' } =
   const lockApp = useAppStore((s) => s.lockApp);
   const openArsip = useAppStore((s) => s.openArsip);
   const openSampah = useAppStore((s) => s.openSampah);
+  const openBaku = useAppStore((s) => s.openBaku);
   const catatanList = useAppStore((s) => s.catatanList);
   const arsipList = useAppStore((s) => s.arsipList);
   const sampahList = useAppStore((s) => s.sampahList);
@@ -1355,6 +1356,25 @@ export function ProfilPage({ variant = 'page' }: { variant?: 'page' | 'pane' } =
           aria-label="Data dan info aplikasi"
           className="soft-card w-full bg-[var(--sketch-paper)] divide-y divide-[var(--md-outline-variant)] overflow-hidden"
         >
+          {/* Baku (UI sementara Tahap 9) */}
+          <button
+            type="button"
+            onClick={openBaku}
+            data-testid="profile-open-baku-button"
+            className="w-full px-4 py-3.5 flex items-center gap-3 text-left hover:bg-[var(--sketch-soft)] transition-colors"
+          >
+            <span className="w-9 h-9 rounded-full bg-[var(--accent-yellow-soft)] text-on-surface flex items-center justify-center shrink-0">
+              <MaterialIcon name="egg" className="text-[20px]" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[15px] font-extrabold text-on-surface">Baku</span>
+              <span className="block text-[12px] text-on-surface-variant">
+                Buku poin, cookies &amp; status telur
+              </span>
+            </span>
+            <MaterialIcon name="chevron_right" className="text-on-surface-variant shrink-0" />
+          </button>
+
           {/* Arsip */}
           <button
             type="button"

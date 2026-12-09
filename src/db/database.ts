@@ -96,9 +96,23 @@ export interface MediaRecord {
   deletedAt?: string | null;
 }
 
+export type PoinJenis = 'dapat' | 'makan';
+export type PoinSumber = 'catatan' | 'quran' | 'quran-streak' | 'makan';
+
+export interface PoinRecord {
+  id: string;
+  tanggal: string;
+  jenis: PoinJenis;
+  sumber: PoinSumber;
+  refId: string;
+  poin: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface OutboxRecord {
   id: string;
-  entitas: 'catatan' | 'media' | 'settings';
+  entitas: 'catatan' | 'media' | 'settings' | 'poin';
   entitasId: string;
   aksi: 'upsert' | 'delete';
   payloadJson: string;
@@ -118,6 +132,7 @@ class DiaryDatabase extends Dexie {
   media!: Table<MediaRecord, string>;
   outbox!: Table<OutboxRecord, string>;
   meta!: Table<MetaRecord, string>;
+  poin!: Table<PoinRecord, string>;
 
   constructor() {
     super('diary-pribadi-db');
@@ -138,6 +153,13 @@ class DiaryDatabase extends Dexie {
       media: 'id, catatanId, tipe, statusUnggah, isDeleted',
       outbox: 'id, entitas, entitasId, berikutnyaPada',
       meta: 'key',
+    });
+    this.version(4).stores({
+      catatan: 'id, tanggal, kategori, updatedAt, isDeleted, statusCatatan',
+      media: 'id, catatanId, tipe, statusUnggah, isDeleted',
+      outbox: 'id, entitas, entitasId, berikutnyaPada',
+      meta: 'key',
+      poin: 'id, tanggal, jenis, sumber',
     });
   }
 }
@@ -183,6 +205,13 @@ export const META_KEYS = {
   // Latar belakang foto Beranda & Profil (lokal perangkat, tidak disinkronkan)
   HOME_BG_IMAGE: 'home_bg_image',
   HOME_BG_SETTINGS: 'home_bg_settings',
+
+  // Baku (Tahap 9–10): waktu mulai disinkronkan; sisanya lokal per perangkat
+  BAKU_MULAI_PADA: 'baku_mulai_pada',
+  BAKU_FLOAT_VISIBLE: 'baku_float_visible',
+  BAKU_TERAKHIR_DIBUKA: 'baku_terakhir_dibuka',
+  BAKU_PENETASAN_DILIHAT: 'baku_penetasan_dilihat',
+  BAKU_TAHAP_DILIHAT: 'baku_tahap_dilihat',
 } as const;
 
 export async function getMetaValue(key: string): Promise<string | null> {

@@ -10,10 +10,11 @@ import {
   WarnaCatatanSchema,
 } from '../db/catatanSchemas';
 import { parseKoleksiState, type KoleksiState } from '../db/koleksiRepo';
-import type { CatatanRecord } from '../db/database';
+import type { CatatanRecord, PoinRecord } from '../db/database';
+import { gabungPoinRecord } from './bakuLogika';
 import { extractPlainText, sanitizeCatatanHtml } from './catatanHelpers';
 
-export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FORMAT_VERSION = 2;
 export const BACKUP_APP_ID = 'mindnotes';
 const ACCEPTED_BACKUP_APP_IDS = new Set([BACKUP_APP_ID, 'diary-pribadi']);
 export const MAX_BACKUP_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
@@ -39,6 +40,17 @@ const RawImportedNoteSchema = z.object({
   teksturKertas: TeksturKertasSchema.nullable().optional(),
 });
 
+const RawImportedPoinSchema = z.object({
+  id: z.string().trim().min(1, 'ID poin kosong'),
+  tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal poin harus YYYY-MM-DD'),
+  jenis: z.enum(['dapat', 'makan']),
+  sumber: z.enum(['catatan', 'quran', 'quran-streak', 'makan']),
+  refId: z.string().default(''),
+  poin: z.number().int().nonnegative(),
+  createdAt: z.string().min(1, 'createdAt poin tidak boleh kosong'),
+  updatedAt: z.string().min(1, 'updatedAt poin tidak boleh kosong'),
+});
+
 const BackupEnvelopeSchema = z.object({
   app: z.string().optional(),
   formatVersion: z.number().int().optional(),
@@ -46,6 +58,7 @@ const BackupEnvelopeSchema = z.object({
   totalCatatan: z.number().int().nonnegative().optional(),
   catatan: z.array(z.unknown()),
   koleksi: z.unknown().optional(),
+  poin: z.array(z.unknown()).optional(),
 });
 
 export interface DiaryBackupPayload {
@@ -56,6 +69,8 @@ export interface DiaryBackupPayload {
   catatan: CatatanRecord[];
   /** Daftar koleksi saat ekspor (opsional untuk berkas lama). */
   koleksi?: KoleksiState;
+  /** Buku poin Baku (format v2, opsional). */
+  poin?: PoinRecord[];
 }
 
 export interface BackupValidationResult {
@@ -63,6 +78,7 @@ export interface BackupValidationResult {
   notes: CatatanRecord[];
   exportedAt: string | null;
   koleksi: KoleksiState | null;
+  poin: PoinRecord[];
 }
 
 export interface BackupValidationError {
@@ -81,7 +97,11 @@ export interface BackupMergePlan {
  * Menyusun objek cadangan `.json` dari seluruh catatan lokal IndexedDB.
  * Tidak menyertakan rahasia (PIN hash atau token Google).
  */
-export function buildBackupPayload(notes: readonly CatatanRecord[], koleksi?: KoleksiState): DiaryBackupPayload {
+export function buildBackupPayload(
+  notes: readonly CatatanRecord[],
+  koleksi?: KoleksiState,
+  poin?: readonly PoinRecord[],
+): DiaryBackupPayload {
   const sorted = [...notes].sort((a, b) => {
     if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal);
     return b.updatedAt.localeCompare(a.updatedAt);
@@ -94,6 +114,7 @@ export function buildBackupPayload(notes: readonly CatatanRecord[], koleksi?: Ko
     totalCatatan: sorted.length,
     catatan: sorted,
     ...(koleksi ? { koleksi } : {}),
+    ...(poin && poin.length > 0 ? { poin: [...poin] } : {}),
   };
 }
 
@@ -229,11 +250,28 @@ export function parseAndValidateBackupJson(
     }
   }
 
+  const dedupedPoinById = new Map<string, PoinRecord>();
+  if (envelope.poin) {
+    for (let i = 0; i < envelope.poin.length; i += 1) {
+      const poinResult = RawImportedPoinSchema.safeParse(envelope.poin[i]);
+      if (!poinResult.success) {
+        const issue = poinResult.error.issues[0]?.message ?? 'struktur poin tidak sesuai';
+        return {
+          ok: false,
+          errorMessage: `Data poin ke-${i + 1} tidak valid (${issue}). Impor dibatalkan agar data lokal tetap aman.`,
+        };
+      }
+      const row = poinResult.data;
+      dedupedPoinById.set(row.id, gabungPoinRecord(dedupedPoinById.get(row.id), row));
+    }
+  }
+
   return {
     ok: true,
     notes: Array.from(dedupedById.values()),
     exportedAt: envelope.exportedAt ?? null,
     koleksi: envelope.koleksi ? parseKoleksiState(JSON.stringify(envelope.koleksi)) : null,
+    poin: Array.from(dedupedPoinById.values()),
   };
 }
 

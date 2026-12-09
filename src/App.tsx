@@ -7,6 +7,7 @@ import { SearchView } from './components/SearchView';
 import { SyncStatusDialog } from './components/SyncStatusDialog';
 import { useIsTabletUp } from './hooks/useIsTabletUp';
 import { ArsipPage } from './pages/ArsipPage';
+import { BakuPage } from './pages/BakuPage';
 import { BerandaPage } from './pages/BerandaPage';
 import { EditorPage } from './pages/EditorPage';
 import { ProfilPage } from './pages/ProfilPage';
@@ -233,6 +234,21 @@ export function App() {
     };
   }, [authStage]);
 
+  useEffect(() => {
+    if (authStage !== 'unlocked') return undefined;
+    const syncBakuHash = () => {
+      if (window.location.hash === '#baku') {
+        const state = useAppStore.getState();
+        if (state.activeScreen.name !== 'baku') {
+          state.openBaku();
+        }
+      }
+    };
+    syncBakuHash();
+    window.addEventListener('hashchange', syncBakuHash);
+    return () => window.removeEventListener('hashchange', syncBakuHash);
+  }, [authStage]);
+
   if (authStage === 'loading') {
     return <LoadingScreen />;
   }
@@ -268,6 +284,8 @@ export function App() {
         <ArsipPage />
       ) : activeScreen.name === 'sampah' ? (
         <SampahPage />
+      ) : activeScreen.name === 'baku' ? (
+        <BakuPage />
       ) : (
         <AppShell
           supportingPane={

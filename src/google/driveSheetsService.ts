@@ -4,6 +4,9 @@ import type {
   KategoriCatatan,
   MediaRecord,
   MoodCatatan,
+  PoinJenis,
+  PoinRecord,
+  PoinSumber,
   StatusCatatan,
   TeksturKertasCatatan,
   TemaLatarCatatan,
@@ -30,6 +33,7 @@ export const SHEET_TABS = {
   NOTES: 'notes',
   MEDIA: 'media',
   SETTINGS: 'settings',
+  POIN: 'poin',
 } as const;
 
 export const NOTES_HEADERS = [
@@ -71,6 +75,17 @@ export const MEDIA_HEADERS = [
 
 export const SETTINGS_HEADERS = ['key', 'value', 'updated_at'] as const;
 
+export const POIN_HEADERS = [
+  'id',
+  'tanggal',
+  'jenis',
+  'sumber',
+  'ref_id',
+  'poin',
+  'created_at',
+  'updated_at',
+] as const;
+
 export class GoogleApiError extends Error {
   readonly status: number;
 
@@ -105,6 +120,11 @@ export interface RemoteSettingRow {
   key: string;
   value: string;
   updatedAt: string;
+}
+
+export interface RemotePoinRow {
+  rowNumber: number;
+  record: PoinRecord;
 }
 
 async function googleFetch<T>(url: string, accessToken: string, init?: RequestInit): Promise<T> {
@@ -251,9 +271,12 @@ async function ensureSpreadsheetStructure(
       .filter((t): t is string => Boolean(t))
   );
 
-  const missingTabs = [SHEET_TABS.NOTES, SHEET_TABS.MEDIA, SHEET_TABS.SETTINGS].filter(
-    (tab) => !existingTitles.has(tab)
-  );
+  const missingTabs = [
+    SHEET_TABS.NOTES,
+    SHEET_TABS.MEDIA,
+    SHEET_TABS.SETTINGS,
+    SHEET_TABS.POIN,
+  ].filter((tab) => !existingTitles.has(tab));
 
   if (missingTabs.length > 0) {
     await googleFetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, accessToken, {
@@ -273,7 +296,7 @@ async function ensureSpreadsheetStructure(
       `${SHEET_TABS.NOTES}!A1:${NOTES_LAST_COLUMN}1`
     )}&ranges=${encodeURIComponent(`${SHEET_TABS.MEDIA}!A1:K1`)}&ranges=${encodeURIComponent(
       `${SHEET_TABS.SETTINGS}!A1:C1`
-    )}`,
+    )}&ranges=${encodeURIComponent(`${SHEET_TABS.POIN}!A1:H1`)}`,
     accessToken
   );
 
@@ -296,6 +319,9 @@ async function ensureSpreadsheetStructure(
   }
   if (!ranges[2]?.values?.[0]?.length) {
     updates.push({ range: `${SHEET_TABS.SETTINGS}!A1:C1`, values: [[...SETTINGS_HEADERS]] });
+  }
+  if ((ranges[3]?.values?.[0]?.length ?? 0) < POIN_HEADERS.length) {
+    updates.push({ range: `${SHEET_TABS.POIN}!A1:H1`, values: [[...POIN_HEADERS]] });
   }
 
   if (updates.length > 0) {
@@ -357,6 +383,7 @@ export async function ensureDriveAndSpreadsheetWorkspace(
             { properties: { title: SHEET_TABS.NOTES } },
             { properties: { title: SHEET_TABS.MEDIA } },
             { properties: { title: SHEET_TABS.SETTINGS } },
+            { properties: { title: SHEET_TABS.POIN } },
           ],
         }),
       }
@@ -756,6 +783,122 @@ export async function upsertMediaRow(
       body: JSON.stringify({ values }),
     }
   );
+}
+
+function parsePoinJenis(raw: string | undefined): PoinJenis {
+  return raw === 'makan' ? 'makan' : 'dapat';
+}
+
+function parsePoinSumber(raw: string | undefined): PoinSumber {
+  if (raw === 'quran' || raw === 'quran-streak' || raw === 'makan') return raw;
+  return 'catatan';
+}
+
+export function serializePoinRow(record: PoinRecord): string[] {
+  return [
+    record.id,
+    record.tanggal,
+    record.jenis,
+    record.sumber,
+    record.refId,
+    String(Math.max(0, Math.floor(record.poin))),
+    record.createdAt,
+    record.updatedAt,
+  ];
+}
+
+export async function readAllPoinRows(
+  accessToken: string,
+  spreadsheetId: string
+): Promise<Map<string, RemotePoinRow>> {
+  const data = await googleFetch<{ values?: string[][] }>(
+    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+      `${SHEET_TABS.POIN}!A2:H`
+    )}`,
+    accessToken
+  );
+
+  const map = new Map<string, RemotePoinRow>();
+  const rows = data.values ?? [];
+
+  rows.forEach((row, index) => {
+    const id = (row[0] ?? '').trim();
+    if (!id) return;
+
+    const poinParsed = Number.parseInt(row[5] ?? '0', 10);
+    const record: PoinRecord = {
+      id,
+      tanggal: (row[1] ?? '').trim() || new Date().toISOString().slice(0, 10),
+      jenis: parsePoinJenis(row[2]),
+      sumber: parsePoinSumber(row[3]),
+      refId: row[4] ?? '',
+      poin: Number.isFinite(poinParsed) && poinParsed > 0 ? poinParsed : 0,
+      createdAt: row[6] || new Date().toISOString(),
+      updatedAt: row[7] || row[6] || new Date().toISOString(),
+    };
+
+    map.set(id, {
+      rowNumber: index + 2,
+      record,
+    });
+  });
+
+  return map;
+}
+
+export async function upsertPoinRow(
+  accessToken: string,
+  spreadsheetId: string,
+  poin: PoinRecord,
+  existingRowNumber?: number
+): Promise<void> {
+  const values = [serializePoinRow(poin)];
+  if (existingRowNumber && existingRowNumber >= 2) {
+    await googleFetch(
+      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+        `${SHEET_TABS.POIN}!A${existingRowNumber}:H${existingRowNumber}`
+      )}?valueInputOption=RAW`,
+      accessToken,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ values }),
+      }
+    );
+    return;
+  }
+
+  await googleFetch(
+    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(
+      `${SHEET_TABS.POIN}!A:H`
+    )}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    accessToken,
+    {
+      method: 'POST',
+      body: JSON.stringify({ values }),
+    }
+  );
+}
+
+/**
+ * Mengambil waktu server dari header HTTP `Date` respons Google API bila tersedia,
+ * agar waktu mulai telur tidak mudah dipercepat lewat perubahan jam perangkat.
+ */
+export async function fetchGoogleServerNowIso(accessToken: string): Promise<string> {
+  try {
+    const res = await fetch(`${DRIVE_API_BASE}/about?fields=user(emailAddress)`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const dateHeader = res.headers?.get?.('date') || res.headers?.get?.('Date');
+    if (dateHeader) {
+      const parsedMs = Date.parse(dateHeader);
+      if (Number.isFinite(parsedMs)) {
+        return new Date(parsedMs).toISOString();
+      }
+    }
+  } catch {
+    // Fallback ke waktu lokal perangkat
+  }
+  return new Date().toISOString();
 }
 
 async function uploadMediaMultipart(
