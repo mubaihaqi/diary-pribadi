@@ -959,52 +959,62 @@ article.catatan-content ul[data-type='taskList'] li[data-type='taskItem'][data-c
 }
 
 .baku-sprite-wrap[data-state='idle'] .baku-anim-breath {
-  transform-origin: 80px 132px;
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
   animation: baku-breath 3.2s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='idle'] .baku-anim-head {
-  transform-origin: 80px 92px;
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
   animation: baku-head-sway 6.4s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='idle'] .baku-anim-blink {
-  transform-origin: 80px 73px;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
   animation: baku-blink 4.6s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='tap'] .baku-anim-bounce {
-  transform-origin: 80px 132px;
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
   animation: baku-bounce 0.6s ease-out infinite;
 }
 
 .baku-sprite-wrap[data-state='tap'] .baku-anim-egg-wobble {
-  transform-origin: 80px 136px;
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
   animation: baku-egg-wobble 0.6s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='makan'] .baku-anim-munch {
-  transform-origin: 80px 132px;
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
   animation: baku-munch 0.8s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='mengantuk'] .baku-anim-sleep {
-  transform-origin: 80px 92px;
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
   animation: baku-sleep-nod 3s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='mengantuk'] .baku-anim-zz {
-  transform-origin: 125px 38px;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
   animation: baku-zz-float 2.4s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='kangen'] .baku-anim-wave {
-  transform-origin: 54px 104px;
+  transform-box: fill-box;
+  transform-origin: 85% 85%;
   animation: baku-wave 0.9s ease-in-out infinite;
 }
 
 .baku-sprite-wrap[data-state='tap'] .baku-anim-sparkle,
 .baku-sprite-wrap[data-state='kangen'] .baku-anim-sparkle {
-  transform-origin: 28px 82px;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
   animation: baku-sparkle-pulse 1.2s ease-in-out infinite;
 }

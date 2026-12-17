@@ -156,7 +156,7 @@ export function BakuPage() {
         <div className="min-w-0 flex-1">
           <h1 className="text-[20px] font-extrabold text-on-surface truncate">Baku</h1>
           <p className="text-[11px] font-semibold text-on-surface-variant">
-            Pendamping membaca &amp; menulis (Pratinjau Tahap 10a)
+            Pendamping membaca &amp; menulis (Pratinjau Tahap 10b)
           </p>
         </div>
       </header>
@@ -176,7 +176,7 @@ export function BakuPage() {
               className="rounded-3xl p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
               <BakuSprite
-                tahap={!bakuMulaiPada || !menetas ? 'telur' : 'bayi'}
+                tahap={!bakuMulaiPada || !menetas ? 'telur' : tahap}
                 state={liveTap ? 'tap' : 'idle'}
                 tampilan="scene"
                 retak={retakLive}
@@ -343,7 +343,7 @@ export function BakuPage() {
           )}
         </section>
 
-        {/* Pratinjau Sprite Sementara (Tahap 10a: Telur & Bayi + 5 Ekspresi) */}
+        {/* Pratinjau Sprite Sementara (Tahap 10b: Seluruh Tahap & 5 Ekspresi) */}
         <section
           data-testid="baku-preview-card"
           className="soft-card bg-[var(--sketch-paper)] p-4 space-y-3"
@@ -351,10 +351,10 @@ export function BakuPage() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-[13px] font-extrabold text-on-surface">
-                Pratinjau Sprite (Tahap 10a)
+                Pratinjau Sprite (Tahap 10b)
               </h3>
               <p className="text-[11px] text-on-surface-variant">
-                Bandingkan rupa Telur &amp; Bayi (mode scene &amp; stiker) dengan acuan karakter
+                Bandingkan Telur, Bayi, Anak, Remaja, &amp; Dewasa (mode scene &amp; stiker) dengan acuan
               </p>
             </div>
           </div>
@@ -389,20 +389,28 @@ export function BakuPage() {
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pilih tahap pratinjau">
-              {(['telur', 'bayi'] as const).map((t) => (
+              {(
+                [
+                  { id: 'telur', label: 'Telur' },
+                  { id: 'bayi', label: 'Bayi' },
+                  { id: 'anak', label: 'Anak' },
+                  { id: 'remaja', label: 'Remaja' },
+                  { id: 'dewasa', label: 'Dewasa' },
+                ] as const
+              ).map((item) => (
                 <button
-                  key={t}
+                  key={item.id}
                   type="button"
-                  aria-pressed={previewTahap === t}
-                  onClick={() => setPreviewTahap(t)}
-                  data-testid={`baku-preview-tahap-${t}`}
+                  aria-pressed={previewTahap === item.id}
+                  onClick={() => setPreviewTahap(item.id)}
+                  data-testid={`baku-preview-tahap-${item.id}`}
                   className={`h-8 px-3 rounded-full text-[12px] font-bold transition-colors ${
-                    previewTahap === t
+                    previewTahap === item.id
                       ? 'bg-primary text-on-primary'
                       : 'bg-[var(--sketch-soft)] text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  {t === 'telur' ? 'Telur' : 'Bayi'}
+                  {item.label}
                 </button>
               ))}
 
